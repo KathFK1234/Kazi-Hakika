@@ -25,6 +25,15 @@ const EMPTY: ApplicationInput = {
 
 const NOTES_MAX = 5000
 
+/** What the person changed. Sending the rest too would undo a change made
+ *  meanwhile in another tab or by a connected app. */
+function changes(from: ApplicationInput, to: ApplicationInput): Partial<ApplicationInput> {
+  const keys = Object.keys(to) as (keyof ApplicationInput)[]
+  return Object.fromEntries(
+    keys.filter((k) => JSON.stringify(from[k]) !== JSON.stringify(to[k])).map((k) => [k, to[k]]),
+  )
+}
+
 function toInput(a: ApplicationDetail): ApplicationInput {
   return {
     role_title: a.role_title,
@@ -87,7 +96,10 @@ export function ApplicationPage() {
     setProblem(null)
     try {
       const input = { ...form, tags: parseTags(tagText) }
-      const saved = isNew ? await api.createApplication(input) : await api.updateApplication(id, input)
+      const saved =
+        isNew || !detail
+          ? await api.createApplication(input)
+          : await api.updateApplication(id, changes(toInput(detail), input))
       const newlyRejected = saved.stage === 'rejected' && (isNew || detail?.stage !== 'rejected')
       if (dira && newlyRejected) {
         setRejected({ id: saved.id, title: saved.role_title })

@@ -239,30 +239,40 @@ RECRUIT_RE = re.compile(
 )
 
 
-def _clean_text(text: str) -> str:
-    """As a person sees it: full-width letters folded, and invisible
-    characters, which can split a word the rules look for, taken out."""
-    folded = unicodedata.normalize("NFKC", text[:MAX_TEXT]).lower()
-    return "".join(c for c in folded if unicodedata.category(c) != "Cf")
+# Letters and symbols that show nothing (Hangul fillers, the Braille blank).
+_BLANKS = frozenset("\u115f\u1160\u2800\u3164")
+
+
+def _invisible(char: str) -> bool:
+    return unicodedata.category(char) == "Cf" or char in _BLANKS
+
+
+def _readings(text: str) -> tuple[str, str]:
+    """As a person sees it: full-width and accented letters folded. Invisible
+    characters can split a word the rules look for ("f-ee"), or be all that
+    parts two words, so it's read both ways: without them, and as spaces."""
+    folded = unicodedata.normalize("NFKD", text[:MAX_TEXT]).lower()
+    seen = [c for c in folded if unicodedata.category(c) not in ("Mn", "Me")]
+    joined = "".join(c for c in seen if not _invisible(c))
+    parted = "".join(" " if _invisible(c) else c for c in seen)
+    return joined, parted
 
 
 def fee_phrases(text: str) -> list[str]:
-    t = _clean_text(text)
-    return [label for label, pattern in FEE_PATTERNS if pattern.search(t)]
+    readings = _readings(text)
+    return [label for label, pattern in FEE_PATTERNS if any(map(pattern.search, readings))]
 
 
 def email_domains(text: str) -> list[str]:
-    return sorted(set(EMAIL_RE.findall(_clean_text(text))))
+    return sorted({domain for t in _readings(text) for domain in EMAIL_RE.findall(t)})
 
 
 def has_phone_or_whatsapp(text: str) -> bool:
-    t = _clean_text(text)
-    return bool(PHONE_RE.search(t) or WHATSAPP_RE.search(t))
+    return any(PHONE_RE.search(t) or WHATSAPP_RE.search(t) for t in _readings(text))
 
 
 def is_overseas_recruitment(text: str) -> bool:
-    t = _clean_text(text)
-    return bool(OVERSEAS_RE.search(t) and RECRUIT_RE.search(t))
+    return any(OVERSEAS_RE.search(t) and RECRUIT_RE.search(t) for t in _readings(text))
 
 
 # --- the checks ----------------------------------------------------------

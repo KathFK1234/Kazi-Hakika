@@ -350,3 +350,22 @@ def test_a_host_longer_than_any_name_is_refused() -> None:
     assert parse_link(f"https://{'a' * 253}/") is not None
     assert parse_link(f"https://{'a' * 254}/") is None
     assert parse_link(f"https://{'a' * 250}.co.ke/") is None
+
+
+@pytest.mark.parametrize(
+    "invisible",
+    ["ZERO WIDTH SPACE", "COMBINING GRAPHEME JOINER", "HANGUL FILLER", "VARIATION SELECTOR-16"],
+)
+def test_invisible_characters_inside_words(invisible: str) -> None:
+    import unicodedata
+
+    hidden = unicodedata.lookup(invisible)
+    assert verify.fee_phrases(f"Pay a registration f{hidden}ee today")
+    assert "gmail.com" in verify.email_domains(f"jobs@gma{hidden}il.com")
+
+
+def test_invisible_characters_between_words() -> None:
+    gap = "\N{ZERO WIDTH SPACE}"
+    assert "gmail.com" in verify.email_domains(f"jobs@gmail.com{gap}Apply now")
+    assert verify.fee_phrases(f"registration{gap}fee")
+    assert verify.is_overseas_recruitment(f"Jobs in{gap}Qatar, visa provided")

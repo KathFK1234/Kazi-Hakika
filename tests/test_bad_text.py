@@ -27,3 +27,27 @@ def test_nul_characters_get_422_everywhere(
     assert "database error" not in caplog.text
     # The connection is still good.
     assert me.get("/api/applications").status_code == 200
+
+
+def test_lone_surrogates_get_422_in_values_and_names(client: TestClient) -> None:
+    headers = {"content-type": "application/json"}
+    for body in (
+        rb'{"email":"\ud800","password":"x","handle":"abc"}',
+        rb'{"\ud800":1}',
+        rb'"\ud800"',
+        b"\xff\xfe",
+    ):
+        r = client.post("/api/auth/signup", content=body, headers=headers)
+        assert r.status_code in (400, 422), body
+
+
+def test_a_refused_value_is_never_sent_back(client: TestClient) -> None:
+    typed = "x" * 5
+    r = client.post(
+        "/api/auth/signup",
+        json={"email": "not-an-address-zq", "password": typed, "handle": "zq-handle!"},
+    )
+    assert r.status_code == 422
+    for e in r.json()["detail"]:
+        assert set(e) == {"type", "loc", "msg"}
+    assert typed not in r.text and "zq-handle!" not in r.text

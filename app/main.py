@@ -9,13 +9,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import DBAPIError
 from starlette.types import Scope
 
 from app.config import Settings, get_settings
-from app.errors import database_error_handler
+from app.errors import database_error_handler, validation_error_handler
 from app.middleware import (
     BodySizeLimitMiddleware,
     SameOriginMiddleware,
@@ -84,6 +85,7 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     )
     app.state.settings = settings
     app.state.limiter = RateLimiter()
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(DBAPIError, database_error_handler)
 
     app.include_router(health.router)

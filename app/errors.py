@@ -7,6 +7,7 @@ Postgres puts the failing row in its error detail ("Failing row contains
 import logging
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
 
@@ -30,6 +31,26 @@ def is_unstorable(exc: BaseException) -> bool:
     """Text Postgres refuses (a NUL character), caught before it was sent:
     the caller's mistake, not a fault."""
     return isinstance(exc, DataError) and getattr(exc.orig, "sqlstate", None) is None
+
+
+def _printable(value: object) -> str:
+    """Lone surrogates can't be sent as UTF-8; a field's name may hold one."""
+    return str(value).encode("utf-8", "replace").decode()[:200]
+
+
+async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """FastAPI's answer, without the value that was refused: it may be a
+    password, or text that can't be encoded."""
+    errors = exc.errors() if isinstance(exc, RequestValidationError) else []
+    detail = [
+        {
+            "type": e["type"],
+            "loc": [p if isinstance(p, int) else _printable(p) for p in e["loc"]],
+            "msg": _printable(e["msg"]),
+        }
+        for e in errors[:20]
+    ]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 async def database_error_handler(request: Request, exc: Exception) -> JSONResponse:

@@ -111,7 +111,7 @@ def password_reset(brand: Brand, to: str, token: str) -> EmailMessage:
         f"Reset your {brand.name} password",
         [
             "Use the link below to choose a new password. It works for 1 hour and only once.",
-            "Resetting signs you out everywhere. "
+            "Resetting signs you out everywhere and disconnects any apps. "
             "If you didn't ask for this, ignore this email; your password stays the same.",
         ],
         ("Choose a new password", url),

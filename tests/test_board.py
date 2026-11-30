@@ -431,3 +431,16 @@ def test_lookups_pause_when_every_slot_is_busy(
     assert r.json()["paused_reason"] == "busy"
     # Slots are given back: the next post looks things up again.
     assert _post(me, job_url="https://www.tausi.co.ke/next").json()["lookups_paused"] is False
+
+
+def test_deleting_posts_does_not_make_room_for_more_that_day(
+    board_client: TestClient, outbox: list[EmailMessage]
+) -> None:
+    me = _join(board_client, outbox, "reposter")
+    codes = []
+    for i in range(7):
+        r = _post(me, job_url=f"https://www.tausi.co.ke/{i}")
+        codes.append(r.status_code)
+        if r.status_code == 201:
+            assert me.delete(f"/api/board/{r.json()['role']['id']}").status_code == 204
+    assert codes == [201] * 5 + [429] * 2

@@ -42,6 +42,7 @@ APPROVED_POSTS_TO_SKIP_REVIEW = 2
 AD_TEXT_MAX = 10_000
 DELETED_HANDLE = "deleted-user"
 BOARD_READ_PER_IP = Limit("board-read-ip", 120, 60)
+POSTS_PER_USER = Limit("board-post", POSTS_PER_DAY, 86400)
 REPORTS_PER_USER = Limit("board-report", 20, 86400)
 Reason = Literal["fee", "fake", "expired", "duplicate", "other"]
 Viewer = Annotated[Auth | None, Depends(optional_auth)]
@@ -304,6 +305,8 @@ def share_role(
     share_role_to_board. `db` is RLS-bound to user_id, whose email the caller
     has checked is confirmed."""
     now = datetime.now(UTC)
+    if limiter.blocked(POSTS_PER_USER, str(user_id)):
+        raise _enough_for_today()
     _refuse_past_daily_posts(db, user_id, now)
     _refuse_duplicate(db, body.job_url)
 
@@ -350,6 +353,8 @@ def share_role(
     except IntegrityError:
         db.rollback()
         raise _already_posted() from None
+    # Counted here as well: a deleted post leaves no row for the count above.
+    limiter.hit(POSTS_PER_USER, str(user_id))
     db.refresh(role)
 
     if run.verdict == "flagged":
@@ -378,10 +383,14 @@ def _refuse_past_daily_posts(db: Session, user_id: uuid.UUID, now: datetime) -> 
         .where(BoardRole.posted_by == user_id, BoardRole.created_at > now - timedelta(days=1))
     )
     if (recent or 0) >= POSTS_PER_DAY:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"You can share up to {POSTS_PER_DAY} roles a day. Thank you for sharing!",
-        )
+        raise _enough_for_today()
+
+
+def _enough_for_today() -> HTTPException:
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=f"You can share up to {POSTS_PER_DAY} roles a day. Thank you for sharing!",
+    )
 
 
 def _already_posted() -> HTTPException:

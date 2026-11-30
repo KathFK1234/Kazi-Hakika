@@ -626,6 +626,11 @@ input[type='radio'] {
   margin-top: 1.5rem;
 }
 
+.prose h3 {
+  font-size: 1.05rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
 /* Landing page (signed-out visitors at /) */
 .landing section {
   margin: 2.5rem 0;
@@ -1311,6 +1316,10 @@ input[type='radio'] {
   padding: 0.25rem 0.9rem 0.5rem;
   margin: 1rem 0;
   min-width: 0;
+}
+
+.consent .form-actions {
+  margin-top: 1rem;
 }
 
 .consent-scopes legend {

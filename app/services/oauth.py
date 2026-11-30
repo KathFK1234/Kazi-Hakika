@@ -454,8 +454,15 @@ def exchange_code(
                     )
                     .returning(OAuthGrant.id)
                 ).all()
-                if revoked:
-                    log.warning("oauth: an authorization code was replayed; grant revoked")
+                if not revoked:
+                    # Its first use may still be creating the grant: without
+                    # its code it can't.
+                    db.execute(
+                        delete(OAuthCode).where(
+                            OAuthCode.code_hash == code_hash, OAuthCode.user_id == owner
+                        )
+                    )
+                log.warning("oauth: an authorization code was replayed; grant revoked")
         if (
             row is None
             or row.expires_at <= now

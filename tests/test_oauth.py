@@ -856,3 +856,20 @@ def test_a_password_reset_during_an_exchange_wins(
     assert flow.token(code=code).json()["error"] == "invalid_grant"
     assert _count(owner_engine, "oauth_grants") == 0
     assert _count(owner_engine, "oauth_tokens") == 0
+
+
+def test_a_replay_during_the_first_exchange_stops_it(
+    me: TestClient, monkeypatch: pytest.MonkeyPatch, owner_engine: Engine
+) -> None:
+    flow = Flow(me)
+    code = flow.code()
+    form = {"client_id": flow.client_id, "code": code, "code_verifier": flow.verifier}
+
+    def replay() -> None:
+        with pytest.raises(oauth.OAuthError):
+            oauth.exchange_code(_sessions(me), RESOURCE, form)
+
+    _in_the_middle_of_an_exchange(monkeypatch, replay)
+    with pytest.raises(oauth.OAuthError, match="invalid_grant"):
+        oauth.exchange_code(_sessions(me), RESOURCE, form)
+    assert _count(owner_engine, "oauth_grants") == 0

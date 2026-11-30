@@ -1,8 +1,9 @@
 import { useTitle } from '../useTitle'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth-context'
+import { comeBackTo } from '../comeBack'
 import { Field, FormError } from '../components/Field'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 
@@ -28,6 +29,7 @@ export function LoginPage() {
   useTitle('Sign in')
   const { refresh } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const { error, busy, submit } = useSubmit(
@@ -35,7 +37,7 @@ export function LoginPage() {
       await api.login(email, password)
       await refresh()
     },
-    () => navigate('/'),
+    () => navigate(comeBackTo(state)),
   )
   return (
     <section className="auth-card">
@@ -52,7 +54,10 @@ export function LoginPage() {
         <Link to="/forgot-password">Forgot your password?</Link>
       </p>
       <p>
-        New here? <Link to="/signup">Create a free account</Link>
+        New here?{' '}
+        <Link to="/signup" state={state}>
+          Create a free account
+        </Link>
       </p>
     </section>
   )
@@ -60,6 +65,8 @@ export function LoginPage() {
 
 export function SignupPage() {
   useTitle('Create your account')
+  // Came from an app's connect request: signing in goes back to it.
+  const { state } = useLocation()
   const [email, setEmail] = useState('')
   const [handle, setHandle] = useState('')
   const [password, setPassword] = useState('')
@@ -74,7 +81,11 @@ export function SignupPage() {
         <h1>Check your email</h1>
         <p>{done} The link works for 24 hours.</p>
         <p>
-          You can <Link to="/login">sign in</Link> straight away; reminders start once your email is confirmed.
+          You can{' '}
+          <Link to="/login" state={state}>
+            sign in
+          </Link>{' '}
+          straight away; reminders start once your email is confirmed.
         </p>
       </section>
     )
@@ -122,7 +133,10 @@ export function SignupPage() {
         </button>
       </form>
       <p>
-        Already have an account? <Link to="/login">Sign in</Link>
+        Already have an account?{' '}
+        <Link to="/login" state={state}>
+          Sign in
+        </Link>
       </p>
     </section>
   )

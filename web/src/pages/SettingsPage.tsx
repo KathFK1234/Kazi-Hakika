@@ -1,6 +1,6 @@
 import { useTitle } from '../useTitle'
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, type CheckinInterval, type DigestPreview, type DiraSettings } from '../api'
 import { useAuth } from '../auth-context'
 import { Field, FormError } from '../components/Field'
@@ -112,11 +112,19 @@ export function SettingsPage() {
 
       {dira && <CheckinSettings />}
 
+      <section aria-labelledby="apps-h">
+        <h2 id="apps-h">Connected apps</h2>
+        <p>See which AI apps you have allowed into your account, and disconnect them.</p>
+        <Link className="button" to="/connected-apps">
+          Manage connected apps
+        </Link>
+      </section>
+
       <section aria-labelledby="export-h">
         <h2 id="export-h">Your data</h2>
         <p>
           Download everything we hold about you: your account details, every application and its stage history, the
-          roles you shared on the board and the reports you filed, as JSON.
+          roles you shared on the board, the reports you filed and the apps you connected, as JSON.
         </p>
         <a className="button" href="/api/account/export" download>
           Download my data

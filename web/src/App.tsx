@@ -19,6 +19,9 @@ import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage, VerifyEma
 import { PrivacyPage } from './pages/PrivacyPage'
 import { GoodbyePage, SettingsPage } from './pages/SettingsPage'
 import { TrackerPage } from './pages/TrackerPage'
+import { comeBackTo } from './comeBack'
+import { ConnectedAppsPage } from './pages/ConnectedAppsPage'
+import { ConsentPage } from './pages/ConsentPage'
 import { useTitle } from './useTitle'
 
 const FALLBACK: Meta = { name: 'Kazi Hakika', tagline: 'verified roles, tracked your way.' }
@@ -42,10 +45,12 @@ function useMeta(): Meta {
   return meta
 }
 
-function RequireAuth({ children }: { children: ReactNode }) {
+/** With comeBack, signing in returns here (the consent page, mid-connection). */
+function RequireAuth({ children, comeBack = false }: { children: ReactNode; comeBack?: boolean }) {
   const { me, loading } = useAuth()
+  const { pathname, search } = useLocation()
   if (loading) return <p aria-busy="true">Loading…</p>
-  if (!me) return <Navigate to="/login" replace />
+  if (!me) return <Navigate to="/login" replace state={comeBack ? { from: pathname + search } : null} />
   return children
 }
 
@@ -58,8 +63,9 @@ function Home() {
 
 function GuestOnly({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth()
+  const { state } = useLocation()
   if (loading) return <p aria-busy="true">Loading…</p>
-  if (me) return <Navigate to="/" replace />
+  if (me) return <Navigate to={comeBackTo(state)} replace />
   return children
 }
 
@@ -150,9 +156,10 @@ function useFocusMainOnNavigate() {
 export function AppRoutes() {
   const meta = useMeta()
   const dira = meta.features?.dira ?? false
+  const connector = meta.features?.connector ?? false
   useFocusMainOnNavigate()
   return (
-    <FeaturesContext.Provider value={{ dira }}>
+    <FeaturesContext.Provider value={{ dira, connector }}>
     <div className="shell">
       <a className="skip-link" href="#main">
         Skip to content
@@ -165,6 +172,8 @@ export function AppRoutes() {
           <Route path="/applications/new" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
           <Route path="/applications/:id" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
           <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+          <Route path="/connected-apps" element={<RequireAuth><ConnectedAppsPage /></RequireAuth>} />
+          <Route path="/oauth/authorize" element={<RequireAuth comeBack><ConsentPage /></RequireAuth>} />
           <Route path="/board" element={<BoardPage />} />
           <Route path="/board/new" element={<RequireAuth><BoardPostPage /></RequireAuth>} />
           <Route path="/board/mine" element={<RequireAuth><MyPostsPage /></RequireAuth>} />

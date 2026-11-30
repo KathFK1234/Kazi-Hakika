@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { api, SCOPE_LABELS, type ConnectedApp } from '../api'
+import { FormError } from '../components/Field'
+import { errorMessage } from '../errors'
+import { formatDate } from '../dates'
+import { useFeatures } from '../features'
+import { useTitle } from '../useTitle'
+
+const day = (iso: string) => formatDate(iso.slice(0, 10))
+
+export function ConnectedAppsPage() {
+  useTitle('Connected apps')
+  const { connector } = useFeatures()
+  const [apps, setApps] = useState<ConnectedApp[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    api.connections().then(setApps, (e: unknown) => setError(errorMessage(e)))
+  }, [])
+
+  async function disconnect(app: ConnectedApp) {
+    if (!window.confirm(`Disconnect ${app.client_name}? It loses access straight away.`)) return
+    setError(null)
+    try {
+      await api.disconnect(app.id)
+      setApps((list) => (list ?? []).filter((a) => a.id !== app.id))
+      setNotice(`${app.client_name} is disconnected.`)
+      // The button that had focus is gone.
+      heading.current?.focus()
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
+
+  return (
+    <section className="form-page">
+      <p>
+        <Link to="/settings">← Settings</Link>
+      </p>
+      <h1 ref={heading} tabIndex={-1}>
+        Connected apps
+      </h1>
+      <p>AI apps you have allowed into your account. Disconnecting one ends its access straight away.</p>
+      <FormError message={error} />
+      {notice && <p role="status">{notice}</p>}
+      {apps === null && !error && <p aria-busy="true">Loading…</p>}
+      {apps?.length === 0 && (
+        <p className="empty">
+          {connector ? 'No apps are connected.' : "No apps are connected. Connecting AI apps isn't switched on yet."}
+        </p>
+      )}
+      {apps && apps.length > 0 && (
+        <ul className="app-list">
+          {apps.map((app) => (
+            <li key={app.id}>
+              <h2>{app.client_name}</h2>
+              <p className="hint">
+                Sends you back to {app.redirect_hosts.join(', ')}. Connected {day(app.created_at)},{' '}
+                {app.last_used_at ? `last used ${day(app.last_used_at)}` : 'not used yet'}.
+              </p>
+              <p>It may: {app.scopes.map((s) => SCOPE_LABELS[s].label.toLowerCase()).join('; ')}.</p>
+              <button
+                type="button"
+                className="danger"
+                aria-label={`Disconnect ${app.client_name}, connected ${day(app.created_at)}`}
+                onClick={() => void disconnect(app)}
+              >
+                Disconnect
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="hint">Resetting your password disconnects every app.</p>
+    </section>
+  )
+}

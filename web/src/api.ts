@@ -1,4 +1,4 @@
-export type Features = { dira: boolean }
+export type Features = { dira: boolean; connector?: boolean }
 export type Meta = { name: string; tagline: string; features?: Features }
 
 export const STAGES = [
@@ -165,14 +165,57 @@ export type Patterns = {
   ideal_role: string | null
 }
 
+export const SCOPES = ['tracker:read', 'tracker:write', 'board:write'] as const
+export type Scope = (typeof SCOPES)[number]
+export const SCOPE_LABELS: Record<Scope, { label: string; detail: string }> = {
+  'tracker:read': {
+    label: 'Read your applications',
+    detail: 'Roles, stages, deadlines, salary notes and notes. Also search the board and check whether a job looks real.',
+  },
+  'tracker:write': {
+    label: 'Add and update applications',
+    detail: 'Add a role, or change its stage, deadline, salary note and notes.',
+  },
+  'board:write': {
+    label: 'Share roles on the public board',
+    detail: 'Posts under your handle, with the same checks and the same 5 a day as you have here.',
+  },
+}
+export type ConsentParams = Partial<
+  Record<
+    | 'client_id'
+    | 'redirect_uri'
+    | 'response_type'
+    | 'code_challenge'
+    | 'code_challenge_method'
+    | 'scope'
+    | 'resource'
+    | 'state',
+    string
+  >
+>
+export type ConsentInfo = { client_name: string; redirect_host: string; loopback: boolean; scopes: Scope[] }
+export type ConnectedApp = {
+  id: string
+  client_name: string
+  redirect_hosts: string[]
+  scopes: Scope[]
+  created_at: string
+  last_used_at: string | null
+  expires_at: string
+}
+
 export class ApiError extends Error {
   readonly status: number
+  /** What the server sent as `detail`, for the few callers that need more than the message. */
+  readonly detail?: unknown
   /** The request field the server rejected, when it named one. */
   readonly field?: string
-  constructor(status: number, message: string, field?: string) {
+  constructor(status: number, message: string, field?: string, detail?: unknown) {
     super(message)
     this.status = status
     this.field = field
+    this.detail = detail
   }
 }
 
@@ -247,13 +290,15 @@ export async function request<T>(
         ? 'Too many attempts. Please wait a minute.'
         : 'Something went wrong. Please try again.'
     let field: string | undefined
+    let detail: unknown
     try {
       const data = (await response.json()) as { detail?: unknown }
-      ;({ message, field } = describe(data.detail, message))
+      detail = data.detail
+      ;({ message, field } = describe(detail, message))
     } catch {
       // keep the generic message
     }
-    throw new ApiError(response.status, message, field)
+    throw new ApiError(response.status, message, field, detail)
   }
   if (response.status === 204) return undefined as T
   try {
@@ -322,6 +367,12 @@ export const api = {
   updateEntry: (id: string, patch: { text?: string; done?: boolean }) =>
     request<Entry>('PATCH', `/api/dira/entries/${encodeURIComponent(id)}`, patch),
   deleteEntry: (id: string) => request<void>('DELETE', `/api/dira/entries/${encodeURIComponent(id)}`),
+
+  consentRequest: (params: ConsentParams) => request<ConsentInfo>('POST', '/api/oauth/request', params),
+  consentDecision: (input: ConsentParams & { approve: boolean; scopes: Scope[] }) =>
+    request<{ return_to: string }>('POST', '/api/oauth/decision', input),
+  connections: () => getJson<ConnectedApp[]>('/api/connections'),
+  disconnect: (id: string) => request<void>('DELETE', `/api/connections/${encodeURIComponent(id)}`),
 
   moderationQueue: () => getJson<ModerationQueue>('/api/admin/queue'),
   moderate: (id: string, action: 'approve' | 'hide' | 'restore') =>

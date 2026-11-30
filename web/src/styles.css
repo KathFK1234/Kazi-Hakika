@@ -1292,3 +1292,58 @@ input[type='radio'] {
   padding: 0.6rem 0.8rem;
   border-radius: var(--radius);
 }
+
+/* Connecting AI apps */
+.consent .client-name {
+  overflow-wrap: anywhere;
+}
+
+.consent-host {
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  margin: 0.5rem 0;
+}
+
+.consent-scopes {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.25rem 0.9rem 0.5rem;
+  margin: 1rem 0;
+  min-width: 0;
+}
+
+.consent-scopes legend {
+  font-weight: 600;
+  padding: 0 0.3rem;
+}
+
+.auth-card.consent button.primary {
+  width: auto;
+}
+
+button.link.inline {
+  padding: 0.5rem 0;
+  min-height: 44px;
+  text-decoration: underline;
+}
+
+.app-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.app-list li {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.app-list h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}

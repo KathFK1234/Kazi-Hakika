@@ -207,7 +207,13 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
         <button
           type="button"
           className="link inline"
-          onClick={() => void logout().then(() => navigate('/login', { state: { from: pathname + search } }))}
+          onClick={() => {
+            setError(null)
+            logout().then(
+              () => navigate('/login', { state: { from: pathname + search } }),
+              () => setError("We couldn't sign you out. Please try again."),
+            )
+          }}
         >
           Use another account
         </button>

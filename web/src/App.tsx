@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api, type Meta } from './api'
 import { AuthProvider } from './auth'
+import { FormError } from './components/Field'
 import { ThemeSwitch } from './components/ThemeSwitch'
 import { useAuth } from './auth-context'
 import { AdminPage } from './pages/AdminPage'
@@ -73,6 +74,16 @@ function GuestOnly({ children }: { children: ReactNode }) {
 function Header({ meta, dira }: { meta: Meta; dira: boolean }) {
   const { me, logout } = useAuth()
   const navigate = useNavigate()
+  const [stuck, setStuck] = useState(false)
+
+  function signOut() {
+    setStuck(false)
+    logout().then(
+      () => navigate('/login'),
+      () => setStuck(true),
+    )
+  }
+
   return (
     <header className="site-header">
       <div className="brand-block">
@@ -92,13 +103,7 @@ function Header({ meta, dira }: { meta: Meta; dira: boolean }) {
             {dira && <NavLink to="/dira">Dira</NavLink>}
             {me.is_admin && <NavLink to="/admin">Moderation</NavLink>}
             <NavLink to="/settings">Settings</NavLink>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                void logout().then(() => navigate('/login'))
-              }}
-            >
+            <button type="button" className="link" onClick={signOut}>
               Sign out
             </button>
           </nav>
@@ -113,6 +118,7 @@ function Header({ meta, dira }: { meta: Meta; dira: boolean }) {
         )}
         <ThemeSwitch />
       </div>
+      <FormError message={me && stuck ? "We couldn't sign you out, so you're still signed in. Please try again." : null} />
     </header>
   )
 }

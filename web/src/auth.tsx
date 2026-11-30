@@ -28,10 +28,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await api.logout()
-    } finally {
-      setCsrfToken('')
-      setMe(null)
+    } catch (error) {
+      // Only the server can end the session: until it has, they're signed in,
+      // and on a shared computer they need to know.
+      if (!(error instanceof ApiError && error.status === 401)) throw error
     }
+    setCsrfToken('')
+    setMe(null)
   }, [])
 
   useEffect(() => {

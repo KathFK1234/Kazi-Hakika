@@ -873,3 +873,14 @@ def test_a_replay_during_the_first_exchange_stops_it(
     with pytest.raises(oauth.OAuthError, match="invalid_grant"):
         oauth.exchange_code(_sessions(me), RESOURCE, form)
     assert _count(owner_engine, "oauth_grants") == 0
+
+
+def test_disconnecting_also_cancels_an_approval_not_yet_used(me: TestClient) -> None:
+    flow = Flow(me)
+    flow.connect()
+    again = Flow(me, client_id=flow.client_id)
+    pending = again.code()
+    grant = me.get("/api/connections").json()[0]["id"]
+    assert me.delete(f"/api/connections/{grant}").status_code == 204
+    assert again.token(code=pending).json()["error"] == "invalid_grant"
+    assert me.get("/api/connections").json() == []

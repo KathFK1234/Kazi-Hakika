@@ -698,13 +698,22 @@ def connections(db: Session, user_id: uuid.UUID) -> list[Connection]:
 
 
 def disconnect(db: Session, user_id: uuid.UUID, grant_id: uuid.UUID) -> bool:
-    removed = db.execute(
-        delete(OAuthGrant)
-        .where(OAuthGrant.id == grant_id, OAuthGrant.user_id == user_id)
-        .returning(OAuthGrant.id)
-    ).one_or_none()
+    """Ends the connection, and any approval of the same app not yet used."""
+    client_pk = db.scalar(
+        select(OAuthGrant.client_id).where(OAuthGrant.id == grant_id, OAuthGrant.user_id == user_id)
+    )
+    if client_pk is None:
+        db.rollback()
+        return False
+    # Codes first, as in disconnect_all.
+    db.execute(
+        delete(OAuthCode).where(OAuthCode.user_id == user_id, OAuthCode.client_id == client_pk)
+    )
+    db.execute(
+        delete(OAuthGrant).where(OAuthGrant.user_id == user_id, OAuthGrant.client_id == client_pk)
+    )
     db.commit()
-    return removed is not None
+    return True
 
 
 def disconnect_all(sessions: sessionmaker[Session], user_id: uuid.UUID) -> None:

@@ -20,7 +20,12 @@ MAX_ITEMS = 20
 
 def today_eat() -> date:
     """Kenya is UTC+3 all year; deadlines are calendar dates there."""
-    return (datetime.now(UTC) + timedelta(hours=3)).date()
+    return eat_date(datetime.now(UTC))
+
+
+def eat_date(at: datetime) -> date:
+    """The calendar date in Kenya, whatever zone the database answers in."""
+    return (at.astimezone(UTC) + timedelta(hours=3)).date()
 
 
 @dataclass(frozen=True)

@@ -141,3 +141,20 @@ def test_it_is_neither_stored_nor_logged(
 def test_packs_are_rate_limited(me: TestClient) -> None:
     codes = [me.get("/api/context-pack").status_code for _ in range(61)]
     assert codes[:60] == [200] * 60 and codes[60] == 429
+
+
+def test_history_dates_are_kenyan_whatever_the_database_zone() -> None:
+    import uuid
+    from datetime import UTC, date, datetime
+
+    from app.routers.applications import ApplicationDetail, StageEventOut
+    from app.services.context_pack import _role
+
+    late = datetime(2026, 11, 29, 22, 30, tzinfo=UTC)  # 01:30 on the 30th in Nairobi
+    role = ApplicationDetail(
+        id=uuid.uuid4(), role_title="R", company_name="C", job_url=None, source="own",
+        board_role_id=None, stage="saved", deadline=None, applied_on=None, salary_note=None,
+        notes="", tags=[], created_at=late, updated_at=late,
+        events=[StageEventOut(from_stage=None, to_stage="saved", at=late)],
+    )  # fmt: skip
+    assert "- 2026-11-30: added as saved" in _role(role, date(2026, 11, 30))

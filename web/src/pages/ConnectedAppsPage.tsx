@@ -3,11 +3,12 @@ import { Link } from 'react-router'
 import { api, SCOPE_LABELS, type ConnectedApp } from '../api'
 import { FormError } from '../components/Field'
 import { errorMessage } from '../errors'
-import { formatDate } from '../dates'
+import { formatDate, todayIso } from '../dates'
 import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
-const day = (iso: string) => formatDate(iso.slice(0, 10))
+// A moment, shown as the day it was here (its first 10 letters are the UTC day).
+const day = (iso: string) => formatDate(todayIso(new Date(iso)))
 
 export function ConnectedAppsPage() {
   useTitle('Connected apps')

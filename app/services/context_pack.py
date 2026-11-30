@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models import STAGES, Application
 from app.routers.applications import ApplicationDetail
-from app.services.digest import ACTIVE_STAGES
+from app.services.digest import ACTIVE_STAGES, eat_date
 
 MAX_ROLES = 50
 
@@ -61,7 +61,7 @@ def _role(app: ApplicationDetail, today: date) -> list[str]:
     lines += ["", "Stage history:", ""]
     for e in app.events:
         moved = f"{e.from_stage} to {e.to_stage}" if e.from_stage else f"added as {e.to_stage}"
-        lines.append(f"- {e.at.date().isoformat()}: {moved}")
+        lines.append(f"- {eat_date(e.at).isoformat()}: {moved}")
     if app.notes.strip():
         lines += ["", "My notes:", "", _fenced(app.notes.strip())]
     return [*lines, ""]

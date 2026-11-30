@@ -44,6 +44,7 @@ describe('consent page', () => {
     mockApi(BASE)
     renderAt('/oauth/authorize' + QUERY)
     expect(await screen.findByText('Assistant')).toBeInTheDocument()
+    expect(screen.getByText('Assistant').tagName).toBe('BDI')
     expect(screen.getByText('app.example')).toBeInTheDocument()
     expect(screen.getByText(/haven't checked this app/)).toBeInTheDocument()
     const boxes = within(screen.getByRole('group', { name: 'It may' })).getAllByRole('checkbox')

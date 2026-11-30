@@ -148,7 +148,10 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
     <section className="auth-card consent">
       <h1>Connect an AI app?</h1>
       <p>
-        An app that calls itself <strong className="client-name">{info.client_name}</strong> wants to use your Kazi
+        An app that calls itself {/* bdi: a right-to-left name can't rearrange our words around it. */}
+        <strong>
+          <bdi>{info.client_name}</bdi>
+        </strong> wants to use your Kazi
         Hakika account. Your answer goes to:
       </p>
       <p className="consent-host">{info.redirect_host}</p>

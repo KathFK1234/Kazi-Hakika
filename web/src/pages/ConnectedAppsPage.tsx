@@ -56,7 +56,9 @@ export function ConnectedAppsPage() {
         <ul className="app-list">
           {apps.map((app) => (
             <li key={app.id}>
-              <h2>{app.client_name}</h2>
+              <h2>
+                <bdi>{app.client_name}</bdi>
+              </h2>
               <p className="hint">
                 Sends you back to {app.redirect_hosts.join(', ')}. Connected {day(app.created_at)},{' '}
                 {app.last_used_at ? `last used ${day(app.last_used_at)}` : 'not used yet'}.

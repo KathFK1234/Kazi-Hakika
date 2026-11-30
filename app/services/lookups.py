@@ -259,11 +259,12 @@ class Fetcher:
                     body += chunk
                     if len(body) > RDAP_MAX_BYTES or monotonic() > deadline:
                         return False, None
-        except Blocked, Unreachable, TimeoutError, httpx.HTTPError, httpx.InvalidURL, OSError:
+        except Blocked, Unreachable, httpx.HTTPError, httpx.InvalidURL, OSError, ValueError:
+            # ValueError: a redirect to something that isn't an address.
             return False, None
         try:
             data = json.loads(body)
-        except ValueError:
+        except ValueError, RecursionError:
             return False, None
         return True, registration_date(data)
 
@@ -271,7 +272,8 @@ class Fetcher:
 def registration_date(data: object) -> date | None:
     if not isinstance(data, dict):
         return None
-    for event in data.get("events") or []:
+    events = data.get("events")
+    for event in events if isinstance(events, list) else []:
         if isinstance(event, dict) and event.get("eventAction") == "registration":
             try:
                 return datetime.fromisoformat(str(event.get("eventDate"))).date()

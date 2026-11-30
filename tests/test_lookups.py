@@ -256,3 +256,17 @@ def test_internationalised_names_are_sent_as_punycode() -> None:
 def test_malformed_names_never_crash(url: str) -> None:
     ok = fetcher(lambda r: httpx.Response(200), {})
     assert ok.link_opens(url) is False
+
+
+@pytest.mark.parametrize("events", ["5", '"x"', "true", "{}"])
+def test_rdap_events_that_are_not_a_list(events: str) -> None:
+    body = b'{"events": %s}' % events.encode()
+    rdap = fetcher(lambda request: httpx.Response(200, content=body))
+    assert rdap.rdap_registered_on("tausi.co.ke") == (True, None)
+
+
+def test_rdap_answers_nobody_should_send() -> None:
+    nested = fetcher(lambda request: httpx.Response(200, content=b"[" * 200_000))
+    assert nested.rdap_registered_on("tausi.co.ke") == (False, None)
+    astray = fetcher(lambda request: httpx.Response(302, headers={"location": "http://[bad"}))
+    assert astray.rdap_registered_on("tausi.co.ke") == (False, None)

@@ -768,3 +768,16 @@ def test_a_client_that_hangs_up_mid_request_is_no_error(
     assert ai.http.portal is not None
     ai.http.portal.call(ai.http.app, scope, receive, send)
     assert sent == [] and "Traceback" not in caplog.text
+
+
+def test_posting_many_at_once_cannot_pass_five_a_day(ai: Caller, owner_engine: Engine) -> None:
+    def share(i: int) -> None:
+        ai.raw("share_role_to_board", **{**ROLE, "job_url": f"https://www.tausi.co.ke/{i}"})
+
+    threads = [threading.Thread(target=share, args=(i,)) for i in range(10)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    with owner_engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM board_roles")).scalar_one() == 5

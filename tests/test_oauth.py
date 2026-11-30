@@ -667,6 +667,26 @@ def test_at_most_twenty_connected_apps(me: TestClient, monkeypatch: pytest.Monke
     Flow(me, client_id=flows[0].client_id).connect()
 
 
+def test_codes_approved_below_the_cap_cannot_be_exchanged_past_it(
+    me: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(oauth, "MAX_GRANTS_PER_USER", 2)
+    flows = [Flow(me) for _ in range(4)]
+    codes = [f.code() for f in flows]
+    answers: list[int] = []
+
+    def exchange(flow: Flow, code: str) -> None:
+        answers.append(flow.token(code=code).status_code)
+
+    threads = [threading.Thread(target=exchange, args=p) for p in zip(flows, codes, strict=True)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(answers) == [200, 200, 400, 400]
+    assert len(me.get("/api/connections").json()) == 2
+
+
 def test_abandoned_codes_do_not_pile_up(me: TestClient, owner_engine: Engine) -> None:
     flow = Flow(me)
     for _ in range(15):

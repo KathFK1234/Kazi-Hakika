@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import Select, delete, func, or_, select
+from sqlalchemy import Select, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -304,16 +304,7 @@ def share_role(
     share_role_to_board. `db` is RLS-bound to user_id, whose email the caller
     has checked is confirmed."""
     now = datetime.now(UTC)
-    recent = db.scalar(
-        select(func.count())
-        .select_from(BoardRole)
-        .where(BoardRole.posted_by == user_id, BoardRole.created_at > now - timedelta(days=1))
-    )
-    if (recent or 0) >= POSTS_PER_DAY:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"You can share up to {POSTS_PER_DAY} roles a day. Thank you for sharing!",
-        )
+    _refuse_past_daily_posts(db, user_id, now)
     _refuse_duplicate(db, body.job_url)
 
     ad = Ad(body.job_url, body.ad_text, body.company_name, body.agency_name)
@@ -347,6 +338,12 @@ def share_role(
         approved_at=None if needs_review or run.verdict == "flagged" else now,
         checked_at=now,
     )
+    # Counted again with this person's posts one at a time: several at once
+    # (an AI app can do that) all passed the first count. Ends with the commit.
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"post:{user_id}"}
+    )
+    _refuse_past_daily_posts(db, user_id, now)
     db.add(role)
     try:
         db.commit()
@@ -372,6 +369,19 @@ def share_role(
         lookups_paused=run.lookups_paused,
         paused_reason=run.paused,
     )
+
+
+def _refuse_past_daily_posts(db: Session, user_id: uuid.UUID, now: datetime) -> None:
+    recent = db.scalar(
+        select(func.count())
+        .select_from(BoardRole)
+        .where(BoardRole.posted_by == user_id, BoardRole.created_at > now - timedelta(days=1))
+    )
+    if (recent or 0) >= POSTS_PER_DAY:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"You can share up to {POSTS_PER_DAY} roles a day. Thank you for sharing!",
+        )
 
 
 def _already_posted() -> HTTPException:

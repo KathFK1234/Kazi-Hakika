@@ -280,6 +280,16 @@ def parse_authorize(
     )
 
 
+def _at_cap(db: Session, user_id: uuid.UUID, client_pk: uuid.UUID) -> bool:
+    """Connecting an app already connected replaces it, so that one isn't counted."""
+    others = db.scalar(
+        select(func.count())
+        .select_from(OAuthGrant)
+        .where(OAuthGrant.user_id == user_id, OAuthGrant.client_id != client_pk)
+    )
+    return (others or 0) >= MAX_GRANTS_PER_USER
+
+
 def issue_code(
     sessions: sessionmaker[Session], user_id: uuid.UUID, req: AuthorizeRequest, scopes: list[str]
 ) -> str:
@@ -293,12 +303,7 @@ def issue_code(
                     OAuthGrant.user_id == user_id, OAuthGrant.expires_at <= now
                 )
             )
-            others = db.scalar(
-                select(func.count())
-                .select_from(OAuthGrant)
-                .where(OAuthGrant.user_id == user_id, OAuthGrant.client_id != req.client_pk)
-            )
-            if (others or 0) >= MAX_GRANTS_PER_USER:
+            if _at_cap(db, user_id, req.client_pk):
                 raise OAuthError(
                     "access_denied",
                     f"You already have {MAX_GRANTS_PER_USER} connected apps. "
@@ -458,6 +463,14 @@ def exchange_code(
         if not same_resource(asked, row.resource) or row.resource != expected_resource:
             raise OAuthError("invalid_target", "That isn't the resource the code was issued for.")
         with db.begin():
+            # One at a time per person: several codes approved below the cap
+            # must not be exchanged past it.
+            db.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+                {"k": f"oauth:{owner}"},
+            )
+            if _at_cap(db, owner, client_pk):
+                raise OAuthError("invalid_grant", "Too many apps are connected already.")
             # Connecting the same app again replaces the old connection.
             db.execute(
                 delete(OAuthGrant).where(

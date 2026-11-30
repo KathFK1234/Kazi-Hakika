@@ -3,6 +3,7 @@ session is RLS-bound to that user as well, so a missed filter still leaks nothin
 
 import re
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -181,7 +182,7 @@ def _record_stage(
         app.applied_on = _today()
 
 
-def _owned(db: UserDb, user_id: uuid.UUID, app_id: uuid.UUID) -> Application:
+def _owned(db: Session, user_id: uuid.UUID, app_id: uuid.UUID) -> Application:
     app = db.scalar(
         select(Application).where(Application.id == app_id, Application.user_id == user_id)
     )
@@ -201,7 +202,31 @@ def list_applications(
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
 ) -> ApplicationPage:
-    query: Select[Application] = select(Application).where(Application.user_id == auth.user_id)
+    return find_applications(
+        db,
+        auth.user_id,
+        stage=stage,
+        due_within_days=due_within_days,
+        include_overdue=include_overdue,
+        sort=sort,
+        offset=offset,
+        limit=limit,
+    )
+
+
+def find_applications(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    stage: Sequence[str] | None = None,
+    due_within_days: int | None = None,
+    include_overdue: bool = False,
+    sort: Literal["deadline", "updated"] = "deadline",
+    offset: int = 0,
+    limit: int = PAGE_SIZE,
+) -> ApplicationPage:
+    """Also what the connector's tools call. `db` is RLS-bound to user_id."""
+    query: Select[Application] = select(Application).where(Application.user_id == user_id)
     if stage:
         query = query.where(Application.stage.in_(stage))
     if due_within_days is not None:
@@ -265,8 +290,14 @@ def get_application(app_id: uuid.UUID, auth: AuthDep, db: UserDb) -> Application
 def update_application(
     app_id: uuid.UUID, body: ApplicationPatch, auth: AuthDep, db: UserDb
 ) -> ApplicationDetail:
-    app = _owned(db, auth.user_id, app_id)
-    changes = body.model_dump(exclude_unset=True)
+    return change_application(db, auth.user_id, app_id, body.model_dump(exclude_unset=True))
+
+
+def change_application(
+    db: Session, user_id: uuid.UUID, app_id: uuid.UUID, changes: dict[str, Any]
+) -> ApplicationDetail:
+    """Apply validated changes and record a stage change. Also used by the connector."""
+    app = _owned(db, user_id, app_id)
     for required in ("role_title", "company_name", "stage", "notes", "tags"):
         if required in changes and changes[required] is None:
             raise HTTPException(
@@ -277,9 +308,9 @@ def update_application(
         setattr(app, field, value)
     if app.stage != old_stage:
         # Respect an applied_on the user set (or cleared) in this same request.
-        _record_stage(db, app, auth.user_id, old_stage, fill_applied_on="applied_on" not in changes)
+        _record_stage(db, app, user_id, old_stage, fill_applied_on="applied_on" not in changes)
     db.commit()
-    return detail(db, auth.user_id, app_id)
+    return detail(db, user_id, app_id)
 
 
 @router.delete("/{app_id}", status_code=status.HTTP_204_NO_CONTENT)

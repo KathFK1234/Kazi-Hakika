@@ -1,0 +1,239 @@
+"""/mcp: what stands between the network and the MCP SDK.
+
+Each POST is one request with one short JSON answer: no sessions, no GET
+stream, no subscriptions, so nothing is held open and the service still
+sleeps when idle. In order: Host, Origin, method, rate limit, bearer token,
+body shape, the tool's scopes; only then the SDK."""
+
+import json
+import logging
+import re
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+from urllib.parse import urlsplit
+
+import anyio
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
+from starlette.exceptions import HTTPException
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.config import Settings
+from app.db import get_sessionmaker
+from app.deps import client_ip, get_fetcher, get_limiter
+from app.mcp.server import ACCESS_KEY, CONTEXT_KEY, build_server
+from app.mcp.tools import TOOLS, ToolContext
+from app.models import OAUTH_SCOPES
+from app.services.oauth import Access, check_access
+from app.services.ratelimit import Limit
+
+log = logging.getLogger(__name__)
+
+# Refused tokens only. AI companies call from a few shared addresses, and
+# every app's first call has no token, so this is generous.
+BAD_TOKEN_PER_IP = Limit("mcp-bad-token-ip", 120, 60)
+# Every request, tool call or not.
+REQUESTS_PER_USER = Limit("mcp-requests", 300, 60)
+# Lookups take up to about 10 s; nothing else comes near this.
+MAX_SECONDS = 30
+_BEARER = re.compile(r"[Bb][Ee][Aa][Rr][Ee][Rr] +([A-Za-z0-9._~+/=-]{1,200}) *")
+
+
+def _rpc_error(status: int, code: int, message: str, headers: dict[str, str]) -> Response:
+    return JSONResponse(
+        {"jsonrpc": "2.0", "id": None, "error": {"code": code, "message": message}},
+        status_code=status,
+        headers=headers,
+    )
+
+
+class MCPEndpoint:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.host = urlsplit(settings.issuer).netloc
+        self.metadata = f"{settings.issuer}/.well-known/oauth-protected-resource/mcp"
+        self.manager: StreamableHTTPSessionManager | None = None
+        # The SDK's log lines can quote what clients send; ours never do.
+        logging.getLogger("mcp").setLevel(logging.CRITICAL + 1)
+
+    @asynccontextmanager
+    async def run(self) -> AsyncIterator[None]:
+        """One manager per start of the app (it can't be restarted)."""
+        manager = StreamableHTTPSessionManager(
+            build_server(self.settings),
+            json_response=True,
+            stateless=True,
+            max_request_body_size=self.settings.max_body_bytes,
+        )
+        async with manager.run():
+            self.manager = manager
+            try:
+                yield
+            finally:
+                self.manager = None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        headers = Headers(scope=scope)
+        origin = headers.get("origin")
+        if headers.get("host") != self.host:
+            await Response(status_code=421)(scope, receive, send)
+            return
+        if origin is not None and origin not in self.settings.mcp_origins:
+            await _rpc_error(403, -32600, "Origin not allowed", {})(scope, receive, send)
+            return
+        cors = self._cors(origin)
+        if scope["method"] == "OPTIONS" and origin is not None:
+            await Response(status_code=204, headers=cors)(scope, receive, send)
+            return
+        if scope["method"] != "POST":
+            # No GET stream to listen on, and no session to DELETE.
+            await Response(status_code=405, headers={"Allow": "POST", **cors})(scope, receive, send)
+            return
+        answer = await self._refuse_or_serve(scope, headers, receive, send, cors)
+        if answer is not None:
+            await answer(scope, receive, send)
+
+    async def _refuse_or_serve(
+        self, scope: Scope, headers: Headers, receive: Receive, send: Send, cors: dict[str, str]
+    ) -> Response | None:
+        request = Request(scope, receive)
+        limiter = get_limiter(request)
+        ip = client_ip(request)
+        if limiter.blocked(BAD_TOKEN_PER_IP, ip):
+            return _rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
+        access = await self._access(request, headers)
+        if access is None:
+            limiter.hit(BAD_TOKEN_PER_IP, ip)
+            return self._unauthorized("authorization" in headers, cors)
+        if not limiter.hit(REQUESTS_PER_USER, str(access.user_id)):
+            return _rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
+
+        try:
+            body = await request.body()
+        except HTTPException:
+            return _rpc_error(413, -32600, "Request body too large", cors)
+        try:
+            message = json.loads(body)
+        except ValueError, RecursionError:
+            return _rpc_error(400, -32700, "Parse error", cors)
+        if not isinstance(message, dict):
+            return _rpc_error(400, -32600, "Send one JSON-RPC message", cors)
+        if message.get("method") == "subscriptions/listen":
+            return _rpc_error(404, -32601, "Method not found", cors)
+        missing = _missing_scopes(message, access)
+        if missing:
+            return self._forbidden(missing, cors)
+
+        scope[ACCESS_KEY] = access
+        scope[CONTEXT_KEY] = ToolContext(
+            sessions=get_sessionmaker(request),
+            fetcher=get_fetcher(request),
+            limiter=limiter,
+            user_id=access.user_id,
+        )
+        return await self._serve(scope, body, receive, send, cors)
+
+    async def _access(self, request: Request, headers: Headers) -> Access | None:
+        values = headers.getlist("authorization")
+        match = _BEARER.fullmatch(values[0]) if len(values) == 1 else None
+        if match is None:
+            return None
+        return await run_in_threadpool(
+            check_access, get_sessionmaker(request), self.settings.mcp_resource, match[1]
+        )
+
+    async def _serve(
+        self, scope: Scope, body: bytes, receive: Receive, send: Send, cors: dict[str, str]
+    ) -> Response | None:
+        if self.manager is None:
+            return _rpc_error(503, -32000, "Starting up", {"Retry-After": "5", **cors})
+        sent = False
+        delivered = False
+
+        async def replay() -> Message:
+            nonlocal delivered
+            if not delivered:
+                delivered = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        async def send_with_cors(message: Message) -> None:
+            nonlocal sent
+            if message["type"] == "http.response.start":
+                sent = True
+                extra = [(k.lower().encode(), v.encode()) for k, v in cors.items()]
+                extra.append((b"cache-control", b"no-store"))
+                message["headers"] = [
+                    (k, v) for k, v in message.get("headers", []) if k.lower() != b"cache-control"
+                ] + extra
+            await send(message)
+
+        with anyio.move_on_after(MAX_SECONDS):
+            await self.manager.handle_request(scope, replay, send_with_cors)
+        if not sent:
+            log.warning("mcp: a request ran past %d s and was dropped", MAX_SECONDS)
+            return _rpc_error(504, -32000, "That took too long. Please try again.", cors)
+        return None
+
+    def _cors(self, origin: str | None) -> dict[str, str]:
+        """For the few allowed web pages. No cookies are ever read here, so
+        none are allowed either."""
+        if origin is None:
+            return {}
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Vary": "Origin",
+            "Access-Control-Allow-Methods": "POST",
+            "Access-Control-Allow-Headers": (
+                "authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name"
+            ),
+            "Access-Control-Expose-Headers": "WWW-Authenticate",
+            "Access-Control-Max-Age": "600",
+        }
+
+    def _unauthorized(self, sent_one: bool, cors: dict[str, str]) -> Response:
+        parts = [f'resource_metadata="{self.metadata}"', f'scope="{" ".join(OAUTH_SCOPES)}"']
+        if sent_one:
+            parts.insert(0, 'error="invalid_token"')
+        challenge = {"WWW-Authenticate": "Bearer " + ", ".join(parts), **cors}
+        return _rpc_error(401, -32000, "Sign in to connect.", challenge)
+
+    def _forbidden(self, needed: list[str], cors: dict[str, str]) -> Response:
+        challenge = (
+            f'Bearer error="insufficient_scope", scope="{" ".join(needed)}", '
+            f'resource_metadata="{self.metadata}", '
+            'error_description="This connection was not given that permission"'
+        )
+        return _rpc_error(
+            403, -32000, "Permission not granted.", {"WWW-Authenticate": challenge, **cors}
+        )
+
+
+def _missing_scopes(message: dict[str, Any], access: Access) -> list[str]:
+    """Every scope the called tool needs, if this token lacks any of them."""
+    params = message.get("params")
+    if message.get("method") != "tools/call" or not isinstance(params, dict):
+        return []
+    name = params.get("name")
+    tool = TOOLS.get(name) if isinstance(name, str) else None
+    if tool is None or tool.scopes <= access.scopes:
+        return []
+    return [s for s in OAUTH_SCOPES if s in tool.scopes]
+
+
+class MCPRoute:
+    """Sends /mcp to the endpoint and everything else on to the app."""
+
+    def __init__(self, app: ASGIApp, *, endpoint: MCPEndpoint) -> None:
+        self.app = app
+        self.endpoint = endpoint
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == "/mcp":
+            await self.endpoint(scope, receive, send)
+            return
+        await self.app(scope, receive, send)

@@ -1,8 +1,10 @@
-"""FastAPI entry point: API, built frontend and (later) the MCP endpoint in one service."""
+"""FastAPI entry point: API, built frontend and the MCP endpoint in one service."""
 
 import html
 import logging
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -54,7 +56,23 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     settings = settings or get_settings()
     configure_logging(settings)
 
+    endpoint = None
+    if settings.connector_enabled:
+        # Imported only when on: the MCP SDK costs start-up time and memory.
+        from app.mcp.endpoint import MCPEndpoint, MCPRoute
+
+        endpoint = MCPEndpoint(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if endpoint is None:
+            yield
+            return
+        async with endpoint.run():
+            yield
+
     app = FastAPI(
+        lifespan=lifespan,
         title=settings.app_name,
         description=f"{settings.app_name}: {settings.app_tagline}",
         # No public schema browser in production.
@@ -81,6 +99,8 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
 
     _mount_frontend(app, settings, static_dir)
 
+    if endpoint is not None:
+        app.add_middleware(MCPRoute, endpoint=endpoint)
     # Outermost last: the size cap runs before anything reads the body.
     app.add_middleware(SameOriginMiddleware, allowed_origins=_allowed_origins(settings))
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)

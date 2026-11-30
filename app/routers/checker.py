@@ -9,12 +9,14 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm import Session
 
 from app.deps import FetcherDep, SystemDb, client_ip, enforce, get_limiter
 from app.routers.board import CheckOut
 from app.services.checking import run_checks
 from app.services.digest import today_eat
-from app.services.ratelimit import Limit
+from app.services.lookups import Fetcher
+from app.services.ratelimit import Limit, RateLimiter
 from app.services.verify import MAX_TEXT, Ad, parse_link
 
 router = APIRouter(prefix="/api", tags=["checker"])
@@ -60,13 +62,20 @@ class CheckResult(BaseModel):
 def check_job(body: CheckIn, request: Request, db: SystemDb, fetcher: FetcherDep) -> CheckResult:
     ip = client_ip(request)
     enforce(request, CHECKS_PER_IP, ip)
+    return check_ad(db, fetcher, get_limiter(request), f"ip:{ip}", body)
+
+
+def check_ad(
+    db: Session, fetcher: Fetcher, limiter: RateLimiter, actor: str, body: CheckIn
+) -> CheckResult:
+    """The one way a job is checked: here, and by the connector's check_job."""
     if not body.url and not body.text.strip():
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Paste the job link, the ad's text, or both.",
         )
     ad = Ad(body.url, body.text, body.company, body.agency)
-    run = run_checks(db, fetcher, get_limiter(request), f"ip:{ip}", ad, today_eat())
+    run = run_checks(db, fetcher, limiter, actor, ad, today_eat())
     return CheckResult(
         verdict=run.verdict,
         summary=SUMMARIES[run.verdict],

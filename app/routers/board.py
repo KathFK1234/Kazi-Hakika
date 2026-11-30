@@ -29,7 +29,8 @@ from app.models import VISIBLE_STATUSES, Application, BoardRole, Report, User
 from app.routers.applications import ApplicationDetail, add_application, detail
 from app.services.checking import run_checks
 from app.services.digest import today_eat
-from app.services.ratelimit import Limit
+from app.services.lookups import Fetcher
+from app.services.ratelimit import Limit, RateLimiter
 from app.services.verify import Ad, parse_link
 
 router = APIRouter(prefix="/api/board", tags=["board"])
@@ -184,6 +185,32 @@ def list_board(
     """Public: no sign-in. The session has no identity, so RLS shows only
     approved, visible posts whatever the filters say."""
     enforce(request, BOARD_READ_PER_IP, client_ip(request))
+    return search_board(
+        db,
+        viewer.user_id if viewer else None,
+        remote=remote,
+        location=location,
+        q=q,
+        due_within_days=due_within_days,
+        verified_only=verified_only,
+        offset=offset,
+        limit=limit,
+    )
+
+
+def search_board(
+    db: Session,
+    viewer: uuid.UUID | None,
+    *,
+    remote: bool | None,
+    location: str | None,
+    q: str | None,
+    due_within_days: int | None,
+    verified_only: bool,
+    offset: int,
+    limit: int,
+) -> BoardPage:
+    """Also what the connector's search_board calls. `db` has no identity."""
     today = today_eat()
     query: Select[Any] = select(BoardRole).where(
         BoardRole.approved_at.is_not(None),
@@ -211,7 +238,7 @@ def list_board(
         .offset(offset)
         .limit(limit)
     ).all()
-    items = [role_out(r, h, viewer.user_id if viewer else None) for r, h in rows]
+    items = [role_out(r, h, viewer) for r, h in rows]
     next_offset = offset + len(items) if offset + len(items) < total else None
     return BoardPage(items=items, total=total, next_offset=next_offset)
 
@@ -261,11 +288,25 @@ def post_role(
     system_db: SystemDb,
     fetcher: FetcherDep,
 ) -> PostResult:
+    return share_role(db, system_db, fetcher, get_limiter(request), auth.user_id, body)
+
+
+def share_role(
+    db: Session,
+    system_db: Session,
+    fetcher: Fetcher,
+    limiter: RateLimiter,
+    user_id: uuid.UUID,
+    body: BoardPostIn,
+) -> PostResult:
+    """The one way a role is posted: here, and by the connector's
+    share_role_to_board. `db` is RLS-bound to user_id, whose email the caller
+    has checked is confirmed."""
     now = datetime.now(UTC)
     recent = db.scalar(
         select(func.count())
         .select_from(BoardRole)
-        .where(BoardRole.posted_by == auth.user_id, BoardRole.created_at > now - timedelta(days=1))
+        .where(BoardRole.posted_by == user_id, BoardRole.created_at > now - timedelta(days=1))
     )
     if (recent or 0) >= POSTS_PER_DAY:
         raise HTTPException(
@@ -275,13 +316,13 @@ def post_role(
     _refuse_duplicate(db, body.job_url)
 
     ad = Ad(body.job_url, body.ad_text, body.company_name, body.agency_name)
-    run = run_checks(db, fetcher, get_limiter(request), f"user:{auth.user_id}", ad, today_eat())
-    signed_up = system_db.scalar(select(User.created_at).where(User.id == auth.user_id))
+    run = run_checks(db, fetcher, limiter, f"user:{user_id}", ad, today_eat())
+    signed_up = system_db.scalar(select(User.created_at).where(User.id == user_id))
     system_db.rollback()
     approved_before = db.scalar(
         select(func.count())
         .select_from(BoardRole)
-        .where(BoardRole.posted_by == auth.user_id, BoardRole.approved_at.is_not(None))
+        .where(BoardRole.posted_by == user_id, BoardRole.approved_at.is_not(None))
     )
     needs_review = (
         signed_up is None
@@ -292,7 +333,7 @@ def post_role(
     if link is None:  # the model already refused these; kept for the type checker
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Check the link.")
     role = BoardRole(
-        posted_by=auth.user_id,
+        posted_by=user_id,
         title=body.title,
         company_name=body.company_name,
         job_url=body.job_url,
@@ -322,10 +363,10 @@ def post_role(
         message = "Thank you! A moderator will look at it before it appears on the board."
     else:
         message = "Thank you! It's on the board now."
-    users_handle = system_db.scalar(select(User.handle).where(User.id == auth.user_id))
+    users_handle = system_db.scalar(select(User.handle).where(User.id == user_id))
     system_db.rollback()
     return PostResult(
-        role=role_out(role, users_handle, auth.user_id),
+        role=role_out(role, users_handle, user_id),
         message=message,
         lookups_paused=run.lookups_paused,
     )

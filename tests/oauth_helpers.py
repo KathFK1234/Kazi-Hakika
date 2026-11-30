@@ -16,8 +16,11 @@ ALL_SCOPES = "tracker:read tracker:write board:write"
 
 
 def bare(client: TestClient) -> TestClient:
-    """The AI app's own HTTP client: no cookies, no CSRF token."""
-    return TestClient(client.app, base_url="http://localhost:8000")
+    """The AI app's own HTTP client: no cookies, no CSRF token. It runs on the
+    started app's event loop, as a real server has only one."""
+    other = TestClient(client.app, base_url="http://localhost:8000")
+    other.portal = client.portal
+    return other
 
 
 def pkce() -> tuple[str, str]:

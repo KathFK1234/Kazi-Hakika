@@ -96,3 +96,19 @@ def test_changing_ipv6_address_does_not_reset_a_limit(client: TestClient) -> Non
         for i in range(1, 13)
     ]
     assert codes[:10] == [200] * 10 and codes[10:] == [429, 429]
+
+
+def test_a_flood_of_keys_does_not_reset_a_day_long_limit() -> None:
+    limiter = RateLimiter(max_keys=10)
+    clock = [0.0]
+    limiter._now = lambda: clock[0]
+    day = Limit("day", 1, 86400)
+    assert limiter.hit(day, "me") and not limiter.hit(day, "me")
+    for hour in range(1, 20):
+        clock[0] = hour * 3601.0
+        for i in range(40):
+            limiter.hit(Limit("short", 5, 60), f"{hour}-{i}")
+        assert not limiter.hit(day, "me"), hour
+    assert len(limiter._hits) <= 10
+    clock[0] = 86400.0
+    assert limiter.hit(day, "me")

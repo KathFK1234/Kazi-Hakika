@@ -19,7 +19,8 @@ class Limit:
 
 class RateLimiter:
     def __init__(self, max_keys: int = 50_000) -> None:
-        self._hits: dict[tuple[str, str], tuple[float, int]] = {}
+        # (limit, key) -> (window start, count, window length)
+        self._hits: dict[tuple[str, str], tuple[float, int, int]] = {}
         self._lock = threading.Lock()
         self._max_keys = max_keys
         self._now = time.monotonic
@@ -29,26 +30,26 @@ class RateLimiter:
         now = self._now()
         bucket = (limit.name, key)
         with self._lock:
-            start, count = self._hits.get(bucket, (now, 0))
+            start, count, _ = self._hits.get(bucket, (now, 0, 0))
             if now - start >= limit.seconds:
                 start, count = now, 0
             if count >= limit.count:
                 return False
             if bucket not in self._hits and len(self._hits) >= self._max_keys:
                 self._evict(now)
-            self._hits[bucket] = (start, count + 1)
+            self._hits[bucket] = (start, count + 1, limit.seconds)
             return True
 
     def blocked(self, limit: Limit, key: str) -> bool:
         """True if the key is at its limit, without counting an attempt."""
         now = self._now()
         with self._lock:
-            start, count = self._hits.get((limit.name, key), (now, 0))
+            start, count, _ = self._hits.get((limit.name, key), (now, 0, 0))
         return now - start < limit.seconds and count >= limit.count
 
     def retry_after(self, limit: Limit, key: str) -> int:
         with self._lock:
-            start, _ = self._hits.get((limit.name, key), (self._now(), 0))
+            start, _, _ = self._hits.get((limit.name, key), (self._now(), 0, 0))
         return max(int(limit.seconds - (self._now() - start)) + 1, 1)
 
     def reset(self) -> None:
@@ -56,12 +57,13 @@ class RateLimiter:
             self._hits.clear()
 
     def _evict(self, now: float) -> None:
-        # Drop windows older than an hour; if still full, drop the oldest half.
-        stale = [k for k, (start, _) in self._hits.items() if now - start > 3600]
-        for k in stale:
+        # Drop finished windows; if still full, the half that finish soonest.
+        # A day-long limit outlives any flood of short ones.
+        for k in [k for k, (start, _, secs) in self._hits.items() if now - start >= secs]:
             del self._hits[k]
         if len(self._hits) >= self._max_keys:
-            for k in sorted(self._hits, key=lambda k: self._hits[k][0])[: self._max_keys // 2]:
+            soonest = sorted(self._hits, key=lambda k: self._hits[k][0] + self._hits[k][2])
+            for k in soonest[: max(self._max_keys // 2, 1)]:
                 del self._hits[k]
 
 

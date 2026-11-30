@@ -1000,3 +1000,18 @@ def test_refreshing_does_not_wait_for_others_on_a_shared_registration(
         started = time.monotonic()
         assert flow.refresh(tokens["refresh_token"]).status_code == 200
         assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize("gone", ["oauth_clients", "users"])
+def test_what_an_exchange_refers_to_can_vanish_meanwhile(
+    me: TestClient, monkeypatch: pytest.MonkeyPatch, owner_engine: Engine, gone: str
+) -> None:
+    flow = Flow(me)
+    code = flow.code()
+    _in_the_middle_of_an_exchange(
+        monkeypatch,
+        lambda: _run(owner_engine, f"DELETE FROM {gone}"),  # noqa: S608
+    )
+    r = flow.token(code=code)
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    assert _count(owner_engine, "oauth_tokens") == 0

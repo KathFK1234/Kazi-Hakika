@@ -22,6 +22,7 @@ from urllib.parse import urlencode, urlsplit
 
 from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import set_session_token, set_session_user
@@ -458,6 +459,17 @@ INVALID_REFRESH = ("invalid_grant", "The refresh token is wrong, expired or alre
 
 
 def exchange_code(
+    sessions: sessionmaker[Session], expected_resource: str, form: dict[str, str]
+) -> TokenPair:
+    try:
+        return _exchange_code(sessions, expected_resource, form)
+    except IntegrityError:
+        # The app's registration or the account was deleted meanwhile, and
+        # what was being stored refers to it.
+        raise OAuthError(*INVALID_CODE) from None
+
+
+def _exchange_code(
     sessions: sessionmaker[Session], expected_resource: str, form: dict[str, str]
 ) -> TokenPair:
     client_pk = _client_pk(sessions, form.get("client_id", ""))

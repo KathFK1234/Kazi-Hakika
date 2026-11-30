@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.deps import AuthDep, SettingsDep, SystemDb, UserDb, enforce
 from app.models import Application, BoardRole, Checkin, Entry, Report, User, UserSession
 from app.services import oauth
-from app.services.digest import today_eat, upcoming
+from app.services.digest import MAX_ITEMS, today_eat, upcoming
 from app.services.ratelimit import Limit
 from app.services.sessions import clear_session_cookie
 
@@ -259,6 +259,6 @@ def digest_preview(auth: AuthDep, db: SystemDb, user_db: UserDb) -> dict[str, An
                 "stage": i.stage,
                 "deadline": i.deadline.isoformat(),
             }
-            for i in items
+            for i in items[:MAX_ITEMS]
         ],
     }

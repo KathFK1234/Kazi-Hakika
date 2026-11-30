@@ -42,7 +42,7 @@ def upcoming(db: Session, user_id: uuid.UUID, today: date) -> list[DigestItem]:
             Application.deadline <= today + timedelta(days=DIGEST_DAYS),
         )
         .order_by(Application.deadline, Application.role_title)
-        .limit(MAX_ITEMS)
+        .limit(MAX_ITEMS + 1)  # one over, to know there are more
     ).all()
     return [
         DigestItem(a.role_title, a.company_name, a.stage, a.deadline)
@@ -70,10 +70,14 @@ def digest_message(
     checkin_due: bool = False,
 ) -> EmailMessage:
     """With checkin_due, the Dira reminder rides along (still one email a day)."""
-    count = len(items)
-    subject = f"{count} deadline{'s' if count != 1 else ''} coming up: {brand.name}"
+    more = len(items) > MAX_ITEMS
+    items = items[:MAX_ITEMS]
+    count = f"{MAX_ITEMS}+" if more else str(len(items))
+    subject = f"{count} deadline{'s' if count != '1' else ''} coming up: {brand.name}"
     lines = [f"- {i.role_title} at {i.company_name} ({i.stage}): due {_when(i.deadline, today)}"
              for i in items]  # fmt: skip
+    if more:
+        lines.append("- and more: see your tracker")
     app_url = f"{brand.base_url}/"
     settings_url = f"{brand.base_url}/settings"
     checkin_text = (
@@ -106,6 +110,8 @@ def digest_message(
         f"({escape(i.stage)}): due {escape(_when(i.deadline, today))}</li>"
         for i in items
     )
+    if more:
+        rows += "<li>and more: see your tracker</li>"
     html = layout(
         brand,
         f"<p>Hi {escape(handle)},</p><p>These deadlines are in the next 3 days:</p>"

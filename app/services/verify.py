@@ -223,7 +223,9 @@ FEE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("send money", re.compile(r"\bsend\s+(?:the\s+)?money\b")),
 )  # fmt: skip
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
-PHONE_RE = re.compile(r"(?:\+|\b00)?\b(?:254|0)\s?[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}\b|\+\d{10,14}\b")
+PHONE_RE = re.compile(
+    r"(?<!\d)(?:\+|00)?(?:254|0)\s?[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}\b|\+\d{10,14}\b"
+)
 WHATSAPP_RE = re.compile(r"\bwhats\s?app\b|\bwa\.me\b", re.IGNORECASE)
 OVERSEAS_RE = re.compile(
     r"\b(?:abroad|overseas|gulf|middle east|saudi|ksa|riyadh|jeddah|qatar|doha|dubai|uae"
@@ -236,7 +238,10 @@ RECRUIT_RE = re.compile(
 
 
 def _clean_text(text: str) -> str:
-    return unicodedata.normalize("NFKC", text[:MAX_TEXT]).lower()
+    """As a person sees it: full-width letters folded, and invisible
+    characters, which can split a word the rules look for, taken out."""
+    folded = unicodedata.normalize("NFKC", text[:MAX_TEXT]).lower()
+    return "".join(c for c in folded if unicodedata.category(c) != "Cf")
 
 
 def fee_phrases(text: str) -> list[str]:
@@ -245,11 +250,11 @@ def fee_phrases(text: str) -> list[str]:
 
 
 def email_domains(text: str) -> list[str]:
-    return sorted({m.lower() for m in EMAIL_RE.findall(text[:MAX_TEXT])})
+    return sorted(set(EMAIL_RE.findall(_clean_text(text))))
 
 
 def has_phone_or_whatsapp(text: str) -> bool:
-    t = text[:MAX_TEXT]
+    t = _clean_text(text)
     return bool(PHONE_RE.search(t) or WHATSAPP_RE.search(t))
 
 

@@ -322,3 +322,25 @@ def test_fixture_ads_get_the_expected_label(
     assert verdict(c.result for c in checks) == expected, [
         (c.id, c.result) for c in checks if c.result != "pass"
     ]
+
+
+def test_disguised_letters_are_read_as_people_see_them() -> None:
+    assert verify.fee_phrases("Pay a registration f\N{ZERO WIDTH SPACE}ee today")
+    assert verify.fee_phrases("registra\N{SOFT HYPHEN}tion fee")
+    assert verify.email_domains(
+        "Write to jobs\N{FULLWIDTH COMMERCIAL AT}gma\N{ZERO WIDTH SPACE}il.com"
+    ) == ["gmail.com"]
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        "00254712345678",
+        "+254 712 345 678",
+        "0712-345-678",
+        "\N{FULLWIDTH DIGIT ZERO}712345678",
+    ],
+)
+def test_phone_numbers_however_written(number: str) -> None:
+    assert verify.has_phone_or_whatsapp(f"Call {number} only")
+    assert not verify.has_phone_or_whatsapp("Ref 9900254712345678, 1200712345678")

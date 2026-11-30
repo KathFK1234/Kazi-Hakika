@@ -62,6 +62,28 @@ def main(base_url: str) -> None:
         r = c.post("/api/board", json={}, headers={"Origin": base_url.rstrip("/")})
         check(r.status_code == 401, "posting needs an account")
 
+        r = c.get("/api/rules")
+        check(
+            r.status_code == 200
+            and "1. Coach, never apply." in r.text
+            and "attachment" in r.headers.get("content-disposition", ""),
+            "coaching rules download",
+        )
+        connector = c.get("/api/meta").json()["features"]["connector"]
+        r = c.get("/.well-known/oauth-protected-resource/mcp")
+        if connector:
+            resource = f"{base_url.rstrip('/')}/mcp"
+            check(r.status_code == 200 and r.json()["resource"] == resource, "connector: discovery")
+            r = c.post("/mcp", json={})
+            check(
+                r.status_code == 401 and "resource_metadata" in r.headers["www-authenticate"],
+                "connector: /mcp asks for sign-in",
+            )
+        else:
+            check(r.status_code == 404, "connector off: no discovery document")
+            check(c.get("/mcp").status_code == 404, "connector off: no /mcp")
+            check(c.get("/oauth/token").status_code == 404, "connector off: no OAuth")
+
         r = c.post(
             "/api/auth/signup", json={"email": email, "password": password, "handle": handle}
         )
@@ -88,6 +110,13 @@ def main(base_url: str) -> None:
             preview = c.get("/api/account/digest-preview").json()
             titles = [item["role_title"] for item in preview["items"]]
             check("Smoke test role" in titles, "application shows in the digest preview")
+
+            pack = c.get("/api/context-pack")
+            check(
+                pack.status_code == 200 and "- Smoke test role at Smoke" in pack.text,
+                "context pack lists the application",
+            )
+            check(c.get("/api/connections").json() == [], "no apps connected")
 
             other = c.get("/api/applications/00000000-0000-0000-0000-000000000000")
             check(other.status_code == 404, "unknown application is 404")

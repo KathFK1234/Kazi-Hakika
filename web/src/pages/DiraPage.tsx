@@ -176,6 +176,7 @@ function Compare({ checkins }: { checkins: Checkin[] }) {
   )
 }
 
+const ENTRY_PAGE = 100
 const KIND_LABELS: Record<EntryKind, string> = { win: 'Win', learning: 'Learning', goal: 'Goal' }
 
 function Entries() {
@@ -186,10 +187,30 @@ function Entries() {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  // The API sends 100 at a time; a full page means there may be older ones.
+  const [more, setMore] = useState(false)
+
   const load = useCallback(() => {
-    api.entries(new URLSearchParams()).then(setEntries, (e: unknown) => setError(errorMessage(e)))
+    api.entries(new URLSearchParams()).then(
+      (list) => {
+        setEntries(list)
+        setMore(list.length === ENTRY_PAGE)
+      },
+      (e: unknown) => setError(errorMessage(e)),
+    )
   }, [])
   useEffect(load, [load])
+
+  async function older() {
+    setError(null)
+    try {
+      const next = await api.entries(new URLSearchParams({ offset: String(entries?.length ?? 0) }))
+      setEntries((list) => [...(list ?? []), ...next])
+      setMore(next.length === ENTRY_PAGE)
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
 
   async function add(event: FormEvent) {
     event.preventDefault()
@@ -262,6 +283,11 @@ function Entries() {
           </li>
         ))}
       </ul>
+      {more && (
+        <button type="button" onClick={() => void older()}>
+          Show older entries
+        </button>
+      )}
     </section>
   )
 }

@@ -203,3 +203,19 @@ describe('parseTags', () => {
     expect(parseTags(' Backend, AI  infra,, ')).toEqual(['backend', 'ai-infra'])
   })
 })
+
+it('reaches entries past the first hundred', async () => {
+  const entry = (i: number) => ({ id: `e${i}`, kind: 'win', text: `Entry ${i}`, happened_on: '2026-11-01', application_id: null, done_at: null })
+  mockApi({
+    'GET /api/meta': ON,
+    'GET /api/auth/me': ME,
+    'GET /api/dira': { settings: { checkin_interval_weeks: null, next_checkin_on: null, weekly_target: null }, due: false, week: { target: null, applied_this_week: 0 }, checkins: [] },
+    'GET /api/dira/entries': (_init, url) => ({
+      body: url.searchParams.get('offset') === '100' ? [entry(100)] : Array.from({ length: 100 }, (_, i) => entry(i)),
+    }),
+  })
+  renderAt('/dira')
+  await userEvent.click(await screen.findByRole('button', { name: 'Show older entries' }))
+  expect(await screen.findByText(/Entry 100/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Show older entries' })).toBeNull()
+})

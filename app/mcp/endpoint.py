@@ -15,16 +15,19 @@ from urllib.parse import urlsplit
 
 import anyio
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
-from starlette.requests import Request
+from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings
 from app.db import get_sessionmaker
 from app.deps import client_ip, get_fetcher, get_limiter
+from app.errors import describe_db_error
 from app.mcp.server import ACCESS_KEY, CONTEXT_KEY, build_server
 from app.mcp.tools import TOOLS, ToolContext
 from app.models import OAUTH_SCOPES
@@ -93,7 +96,15 @@ class MCPEndpoint:
             # No GET stream to listen on, and no session to DELETE.
             await Response(status_code=405, headers={"Allow": "POST", **cors})(scope, receive, send)
             return
-        answer = await self._refuse_or_serve(scope, headers, receive, send, cors)
+        try:
+            answer = await self._refuse_or_serve(scope, headers, receive, send, cors)
+        except ClientDisconnect:
+            return
+        except (DBAPIError, PoolTimeout) as exc:
+            # Outside FastAPI's handlers: without this the server would log
+            # the whole traceback, message included.
+            log.error("database error on /mcp: %s", describe_db_error(exc))
+            answer = _rpc_error(503, -32000, "Please try again.", {"Retry-After": "5", **cors})
         if answer is not None:
             await answer(scope, receive, send)
 

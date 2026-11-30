@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import OperationalError
 
 from app.mcp import endpoint, tools
 from app.mcp.rules import coaching_rules
@@ -731,3 +732,39 @@ def test_nothing_personal_or_secret_is_logged(
     )
     assert SENTINEL not in ours and str(ai.token) not in ours and "wanjiru" not in ours
     assert "tool upcoming_deadlines failed: RuntimeError" in ours
+
+
+def test_a_database_fault_is_a_plain_503_logged_by_code_only(
+    ai: Caller, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def down(*_: Any) -> None:
+        raise OperationalError("SELECT x", {}, Exception(f"host {SENTINEL} refused"))
+
+    monkeypatch.setattr(endpoint, "check_access", down)
+    with caplog.at_level(logging.DEBUG):
+        r = ai.rpc("ping")
+    assert r.status_code == 503 and "Retry-After" in r.headers
+    assert "database error on /mcp: Exception sqlstate=unknown" in caplog.text
+    assert SENTINEL not in caplog.text and SENTINEL not in r.text
+
+
+def test_a_client_that_hangs_up_mid_request_is_no_error(
+    ai: Caller, caplog: pytest.LogCaptureFixture
+) -> None:
+    sent: list[Any] = []
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        sent.append(message)
+
+    headers = [(b"host", b"localhost:8000"), (b"authorization", f"Bearer {ai.token}".encode())]
+    scope = {
+        "type": "http", "http_version": "1.1", "method": "POST", "scheme": "http",
+        "path": "/mcp", "raw_path": b"/mcp", "query_string": b"", "headers": headers,
+        "client": ("test", 1), "server": ("localhost", 8000), "state": {},
+    }  # fmt: skip
+    assert ai.http.portal is not None
+    ai.http.portal.call(ai.http.app, scope, receive, send)
+    assert sent == [] and "Traceback" not in caplog.text

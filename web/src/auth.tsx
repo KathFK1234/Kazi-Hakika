@@ -38,7 +38,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       // Only the server can end the session: until it has, they're signed in,
       // and on a shared computer they need to know.
-      if (!(error instanceof ApiError && error.status === 401)) throw error
+      const status = error instanceof ApiError ? error.status : 0
+      // 403: they signed in again in another tab, so our token is the old one.
+      if (status === 403 && (await fetchMe())) await api.logout()
+      else if (status !== 401 && status !== 403) throw error
     }
     forget()
   }, [forget])

@@ -1369,3 +1369,11 @@ button.link.inline {
 .pack-panel h2 {
   font-size: 1.15rem;
 }
+
+.server-address code {
+  display: inline-block;
+  padding: 0.5rem 0.7rem;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}

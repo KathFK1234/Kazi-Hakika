@@ -225,3 +225,33 @@ describe('connected apps', () => {
     expect(await screen.findByText(/isn't switched on yet/)).toBeInTheDocument()
   })
 })
+
+describe('docs page', () => {
+  it('never says the connector works while it is off', async () => {
+    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME })
+    renderAt('/connect')
+    expect(await screen.findByText(/built but not switched on/)).toBeInTheDocument()
+    const main = screen.getByRole('main')
+    expect(main).not.toHaveTextContent('/mcp')
+    expect(main).not.toHaveTextContent('custom connector')
+    expect(main).not.toHaveTextContent('The connector lets your assistant')
+    expect(screen.getByRole('button', { name: 'Copy context pack' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Download the rules/ })).toHaveAttribute('href', '/api/rules')
+  })
+
+  it('gives the server address, the steps, the plans and when they were checked once it is on', async () => {
+    mockApi({ 'GET /api/meta': ON, 'GET /api/auth/me': ME })
+    renderAt('/connect')
+    expect(await screen.findByText(`${window.location.origin}/mcp`)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Claude' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ChatGPT' })).toBeInTheDocument()
+    expect(screen.getAllByText(/checked\s+30 November 2026/)).toHaveLength(2)
+  })
+
+  it('works for visitors', async () => {
+    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': () => ({ status: 401, body: { detail: 'Please sign in.' } }) })
+    renderAt('/connect')
+    expect(await screen.findByRole('heading', { name: 'Use your own AI' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy context pack' })).toBeNull()
+  })
+})

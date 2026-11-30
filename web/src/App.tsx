@@ -20,6 +20,7 @@ import { PrivacyPage } from './pages/PrivacyPage'
 import { GoodbyePage, SettingsPage } from './pages/SettingsPage'
 import { TrackerPage } from './pages/TrackerPage'
 import { comeBackTo } from './comeBack'
+import { ConnectPage } from './pages/ConnectPage'
 import { ConnectedAppsPage } from './pages/ConnectedAppsPage'
 import { ConsentPage } from './pages/ConsentPage'
 import { useTitle } from './useTitle'
@@ -172,6 +173,7 @@ export function AppRoutes() {
           <Route path="/applications/new" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
           <Route path="/applications/:id" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
           <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+          <Route path="/connect" element={<ConnectPage />} />
           <Route path="/connected-apps" element={<RequireAuth><ConnectedAppsPage /></RequireAuth>} />
           <Route path="/oauth/authorize" element={<RequireAuth comeBack><ConsentPage /></RequireAuth>} />
           <Route path="/board" element={<BoardPage />} />
@@ -201,6 +203,8 @@ export function AppRoutes() {
         <p>
           {meta.name}: {meta.tagline} We never apply for you and never promise a job.{' '}
           <Link to="/privacy">Your data</Link>
+          {' · '}
+          <Link to="/connect">Use your own AI</Link>
           {dira && (
             <>
               {' · '}

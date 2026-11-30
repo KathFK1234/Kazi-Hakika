@@ -154,7 +154,7 @@ export function TrackerPage() {
         <h2 id="pack-heading">Use this with any chatbot</h2>
         <p>
           Copy a context pack: the coaching rules and a summary of your applications, to paste into the AI you already
-          use. Nothing is sent anywhere until you paste it.
+          use. Nothing is sent anywhere until you paste it. <Link to="/connect">How to use it</Link>
         </p>
         <ContextPackButton label="Copy context pack" />
       </section>

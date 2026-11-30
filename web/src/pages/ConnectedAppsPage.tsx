@@ -74,7 +74,9 @@ export function ConnectedAppsPage() {
           ))}
         </ul>
       )}
-      <p className="hint">Resetting your password disconnects every app.</p>
+      <p className="hint">
+        Resetting your password disconnects every app. <Link to="/connect">How connecting works</Link>
+      </p>
     </section>
   )
 }

@@ -1,4 +1,8 @@
+import pytest
+from fastapi.testclient import TestClient
+
 from app.services.ratelimit import Limit, RateLimiter
+from tests.conftest import make_settings
 
 LIMIT = Limit("test", 3, 60)
 
@@ -59,3 +63,36 @@ def test_memory_is_capped_and_live_counters_survive() -> None:
     for i in range(100):
         limiter.hit(LIMIT, f"flood{i}")
     assert len(limiter._hits) <= 10
+
+
+@pytest.mark.parametrize(
+    ("address", "counted_as"),
+    [
+        ("203.0.113.7", "203.0.113.7"),
+        ("2001:db8:1:2::1", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::/64"),
+        ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+        ("::ffff:203.0.113.7", "203.0.113.7"),
+        ("fe80::1%eth0", "fe80::/64"),
+        ("testclient", "testclient"),
+        ("x" * 500, "x" * 64),
+    ],
+)
+def test_limits_count_an_ipv6_network_as_one_address(address: str, counted_as: str) -> None:
+    from app.deps import _network
+
+    assert _network(address) == counted_as
+
+
+def test_changing_ipv6_address_does_not_reset_a_limit(client: TestClient) -> None:
+    client.app.state.settings = make_settings(  # type: ignore[attr-defined]
+        trusted_proxy_hops=1,
+        database_url=client.app.state.settings.database_url,  # type: ignore[attr-defined]
+    )
+    codes = [
+        client.post(
+            "/api/check", json={"text": "hi"}, headers={"X-Forwarded-For": f"2001:db8::{i:x}"}
+        ).status_code
+        for i in range(1, 13)
+    ]
+    assert codes[:10] == [200] * 10 and codes[10:] == [429, 429]

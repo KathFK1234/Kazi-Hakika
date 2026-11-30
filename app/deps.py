@@ -1,6 +1,7 @@
 """Request-scoped dependencies: who is signed in, their RLS-bound DB session, CSRF."""
 
 import hmac
+import ipaddress
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -38,8 +39,22 @@ def client_ip(request: Request) -> str:
         parts = [p.strip() for p in forwarded.split(",") if p.strip()]
         # Each trusted proxy appends the address it saw; read from the right.
         if len(parts) >= hops:
-            return parts[-hops]
-    return request.client.host if request.client else "unknown"
+            return _network(parts[-hops])
+    return _network(request.client.host) if request.client else "unknown"
+
+
+def _network(address: str) -> str:
+    """Who a per-address limit counts. One IPv6 customer gets a whole /64 and
+    can use a new address for every request, so the /64 is the "address"."""
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return address[:64]
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network((ip, 64), strict=False))
+    return str(ip)
 
 
 def get_limiter(request: Request) -> RateLimiter:

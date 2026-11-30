@@ -33,6 +33,7 @@ PUBLIC_READS = {
     "/api/board",
     "/api/board/{role_id}",
     "/api/auth/me",
+    "/api/rules",
     "/.well-known/oauth-protected-resource",
     "/.well-known/oauth-protected-resource/mcp",
     "/.well-known/oauth-authorization-server",

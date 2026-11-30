@@ -34,6 +34,7 @@ from app.routers import (
     health,
     meta,
     oauth,
+    rules,
 )
 from app.services.ratelimit import RateLimiter
 
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     app.include_router(dira.router)
     app.include_router(connections.router)
     app.include_router(context.router)
+    app.include_router(rules.router)
     if settings.connector_enabled:
         app.include_router(oauth.router)
 

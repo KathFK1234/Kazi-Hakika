@@ -4,6 +4,7 @@ import { api, type CheckerResult, type CheckInput } from '../api'
 import { CheckList } from '../components/Checks'
 import { Field, FormError } from '../components/Field'
 import { fieldError, formError, toProblem, type Problem } from '../errors'
+import { pausedText } from '../checks'
 import { useTitle } from '../useTitle'
 
 const EMPTY: CheckInput = { url: null, text: '', company: '', agency: null }
@@ -91,7 +92,7 @@ export function CheckerPage() {
           </h2>
           <p>{result.summary}</p>
           {result.lookups_paused && (
-            <p className="hint">You've run many checks this hour, so the website lookups were skipped this time.</p>
+            <p className="hint">{pausedText(result.paused_reason)}</p>
           )}
           <CheckList checks={result.checks} />
           <p className="hint">

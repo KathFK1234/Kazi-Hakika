@@ -9,3 +9,10 @@ export function checkSummary(checks: Check[]): string {
   if (warns) parts.push(`${warns} warning${warns === 1 ? '' : 's'}`)
   return parts.length ? parts.join(', ') : 'no warnings'
 }
+
+/** Why the website lookups were skipped this time. */
+export function pausedText(reason: 'limit' | 'busy' | null | undefined): string {
+  return reason === 'limit'
+    ? "You've run many checks this hour, so the website lookups were skipped this time."
+    : 'Many checks are running right now, so the website lookups were skipped this time. Try again in a minute.'
+}

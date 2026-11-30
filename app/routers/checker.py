@@ -56,6 +56,7 @@ class CheckResult(BaseModel):
     summary: str
     checks: list[CheckOut]
     lookups_paused: bool
+    paused_reason: Literal["limit", "busy"] | None
 
 
 @router.post("/check")
@@ -81,4 +82,5 @@ def check_ad(
         summary=SUMMARIES[run.verdict],
         checks=[CheckOut.model_validate(c.as_dict()) for c in run.checks],
         lookups_paused=run.lookups_paused,
+        paused_reason=run.paused,
     )

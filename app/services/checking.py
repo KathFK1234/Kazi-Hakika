@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -49,8 +50,13 @@ _link_pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_LOOKUPS, thread_name_
 class CheckRun:
     checks: list[Check]
     verdict: Verdict
-    # True when the caps stopped the network lookups this time.
-    lookups_paused: bool
+    # Why the network lookups were skipped, if they were: this person's hourly
+    # cap ("limit"), or too many going on overall ("busy").
+    paused: Literal["limit", "busy"] | None
+
+    @property
+    def lookups_paused(self) -> bool:
+        return self.paused is not None
 
 
 def nea_keys(db: Session) -> frozenset[str]:
@@ -63,13 +69,16 @@ def run_checks(
 ) -> CheckRun:
     link = parse_link(ad.url) if ad.url else None
     facts = Lookups()
-    paused = False
+    paused: Literal["limit", "busy"] | None = None
     if link is not None and ad.url:
         if not _lookup_slots.acquire(blocking=False):
-            paused = True
-        elif not (limiter.hit(OUTBOUND_PER_ACTOR, actor) and limiter.hit(OUTBOUND_ALL, "all")):
+            paused = "busy"
+        elif not limiter.hit(OUTBOUND_PER_ACTOR, actor):
             _lookup_slots.release()
-            paused = True
+            paused = "limit"
+        elif not limiter.hit(OUTBOUND_ALL, "all"):
+            _lookup_slots.release()
+            paused = "busy"
         else:
             try:
                 facts = _look_up(db, fetcher, link, ad.url)

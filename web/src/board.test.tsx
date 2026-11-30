@@ -257,3 +257,18 @@ describe('chunkCsv', () => {
     expect(chunkCsv('Name\n')).toEqual(['Name'])
   })
 })
+
+it.each([
+  ['limit', /You've run many checks this hour/],
+  ['busy', /Many checks are running right now/],
+])('says why the lookups were skipped: %s', async (paused_reason, says) => {
+  mockApi({
+    'GET /api/meta': META,
+    'GET /api/auth/me': signedOut,
+    'POST /api/check': { verdict: 'unverified', summary: 'x', checks: [], lookups_paused: true, paused_reason },
+  })
+  renderAt('/check')
+  await userEvent.type(await screen.findByLabelText("The ad's text"), 'hello')
+  await userEvent.click(screen.getByRole('button', { name: 'Check this job' }))
+  expect(await screen.findByText(says)).toBeInTheDocument()
+})

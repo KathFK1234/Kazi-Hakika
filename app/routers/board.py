@@ -129,6 +129,7 @@ class PostResult(BaseModel):
     role: BoardRoleOut
     message: str
     lookups_paused: bool
+    paused_reason: Literal["limit", "busy"] | None
 
 
 class ReportIn(BaseModel):
@@ -369,6 +370,7 @@ def share_role(
         role=role_out(role, users_handle, user_id),
         message=message,
         lookups_paused=run.lookups_paused,
+        paused_reason=run.paused,
     )
 
 

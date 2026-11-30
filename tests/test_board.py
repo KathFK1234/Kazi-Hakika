@@ -398,6 +398,7 @@ def test_outbound_lookups_pause_past_the_cap(
         limiter.hit(OUTBOUND_PER_ACTOR, actor)
     r = _post(me)
     assert r.json()["lookups_paused"] is True
+    assert r.json()["paused_reason"] == "limit"
     resolves = next(c for c in r.json()["role"]["checks"] if c["id"] == "link_resolves")
     assert resolves["result"] == "unknown"
 
@@ -427,5 +428,6 @@ def test_lookups_pause_when_every_slot_is_busy(
             checking._lookup_slots.release()
     assert taken == checking.MAX_CONCURRENT_LOOKUPS
     assert r.status_code == 201 and r.json()["lookups_paused"] is True
+    assert r.json()["paused_reason"] == "busy"
     # Slots are given back: the next post looks things up again.
     assert _post(me, job_url="https://www.tausi.co.ke/next").json()["lookups_paused"] is False

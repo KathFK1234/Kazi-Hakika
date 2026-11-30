@@ -104,11 +104,11 @@ export type BoardPostInput = {
   ad_text: string
   agency_name: string | null
 }
-export type PostResult = { role: BoardRole; message: string; lookups_paused: boolean }
+export type PostResult = { role: BoardRole; message: string; lookups_paused: boolean; paused_reason?: 'limit' | 'busy' | null }
 export type ReportReason = 'fee' | 'fake' | 'expired' | 'duplicate' | 'other'
 
 export type CheckInput = { url: string | null; text: string; company: string; agency: string | null }
-export type CheckerResult = { verdict: Verdict; summary: string; checks: Check[]; lookups_paused: boolean }
+export type CheckerResult = { verdict: Verdict; summary: string; checks: Check[]; lookups_paused: boolean; paused_reason?: 'limit' | 'busy' | null }
 
 export type AdminRole = BoardRole & {
   report_count: number

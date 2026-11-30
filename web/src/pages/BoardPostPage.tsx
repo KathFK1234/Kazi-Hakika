@@ -56,8 +56,10 @@ export function BoardPostPage() {
         <p role="status">{result.message}</p>
         {result.lookups_paused && (
           <p className="hint">
-            You've run many checks this hour, so we skipped the website lookups this time. The daily check will look at
-            the link again.
+            {result.paused_reason === 'limit'
+              ? "You've run many checks this hour, so we skipped the website lookups this time."
+              : 'Many checks are running right now, so we skipped the website lookups this time.'}{' '}
+            The daily check will look at the link again.
           </p>
         )}
         <RoleSummary role={result.role} />

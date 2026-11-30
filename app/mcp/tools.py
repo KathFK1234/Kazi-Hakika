@@ -282,6 +282,7 @@ def share_role_to_board(ctx: ToolContext, args: ShareArgs) -> dict[str, Any]:
         "message": posted.message,
         "role": _role(posted.role),
         "lookups_paused": posted.lookups_paused,
+        "paused_reason": posted.paused_reason,
     }
 
 

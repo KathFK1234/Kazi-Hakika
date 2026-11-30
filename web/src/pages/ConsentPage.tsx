@@ -49,6 +49,12 @@ function toProblem(error: unknown): Problem {
 export function ConsentPage() {
   useTitle('Connect an AI app')
   const { search } = useLocation()
+  // One request, one page: Back to another app's request must start afresh,
+  // not keep this app's name and ticks.
+  return <Request key={search} search={search} />
+}
+
+function Request({ search }: { search: string }) {
   const params = useMemo(() => readParams(search), [search])
   const [info, setInfo] = useState<ConsentInfo | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)

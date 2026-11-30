@@ -132,7 +132,9 @@ class MCPEndpoint:
         try:
             body = await request.body()
         except HTTPException as exc:
-            return _rpc_error(exc.status_code, -32600, str(exc.detail), cors)
+            return _rpc_error(
+                exc.status_code, -32600, str(exc.detail), {**cors, **(exc.headers or {})}
+            )
         try:
             message = json.loads(body)
         except ValueError, RecursionError:

@@ -80,7 +80,9 @@ def test_a_body_that_never_finishes_is_cut_off(
         with socket.create_connection(address, timeout=5) as s:
             s.sendall(head.encode() + b"{")
             started = time.monotonic()
-            answer = s.recv(200)
+            answer = b""
+            while chunk := s.recv(4096):  # until the server closes it
+                answer += chunk
         assert answer.startswith((b"HTTP/1.1 408", b"HTTP/1.1 400")), answer
         assert time.monotonic() - started < 3
     finally:

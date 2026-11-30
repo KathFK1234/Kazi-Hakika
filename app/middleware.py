@@ -146,7 +146,12 @@ class BodySizeLimitMiddleware:
                     message = await receive()
             except TimeoutError:
                 too_slow = True
-                raise HTTPException(status_code=408, detail="Request body too slow") from None
+                # Close it: a kept-alive connection would go on counting.
+                raise HTTPException(
+                    status_code=408,
+                    detail="Request body too slow",
+                    headers={"Connection": "close"},
+                ) from None
             complete = not message.get("more_body", False)
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
@@ -171,12 +176,12 @@ class BodySizeLimitMiddleware:
             if response_started or not (too_large or too_slow):
                 raise
             if too_slow:
-                await _reject(send, 408, b'{"detail":"Request body too slow"}')
+                await _reject(send, 408, b'{"detail":"Request body too slow"}', close=True)
             else:
                 await _reject(send, 413, b'{"detail":"Request body too large"}')
 
 
-async def _reject(send: Send, status: int, body: bytes) -> None:
+async def _reject(send: Send, status: int, body: bytes, *, close: bool = False) -> None:
     await send(
         {
             "type": "http.response.start",
@@ -184,6 +189,7 @@ async def _reject(send: Send, status: int, body: bytes) -> None:
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(body)).encode()),
+                *([(b"connection", b"close")] if close else []),
             ],
         }
     )

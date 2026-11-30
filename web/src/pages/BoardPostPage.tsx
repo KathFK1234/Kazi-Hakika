@@ -172,12 +172,31 @@ export function MyPostsPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
+  const [nextOffset, setNextOffset] = useState<number | null>(null)
+  const [loading, setLoading] = useState(false)
+
   useEffect(() => {
     api.myPosts().then(
-      (page) => setPosts(page.items),
+      (page) => {
+        setPosts(page.items)
+        setNextOffset(page.next_offset)
+      },
       (e: unknown) => setError(errorMessage(e)),
     )
   }, [])
+
+  async function more(offset: number) {
+    setLoading(true)
+    try {
+      const page = await api.myPosts(offset)
+      setPosts((list) => [...(list ?? []), ...page.items])
+      setNextOffset(page.next_offset)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function remove(role: BoardRole) {
     if (!window.confirm(`Delete your post "${role.title}" from the board?`)) return
@@ -185,6 +204,8 @@ export function MyPostsPage() {
     try {
       await api.deletePost(role.id)
       setPosts((list) => (list ?? []).filter((p) => p.id !== role.id))
+      // Everything after it moved up one place.
+      setNextOffset((o) => (o === null ? null : o - 1))
       setNotice(`Deleted "${role.title}".`)
     } catch (e) {
       setError(errorMessage(e))
@@ -234,6 +255,11 @@ export function MyPostsPage() {
           </li>
         ))}
       </ul>
+      {nextOffset !== null && (
+        <button type="button" disabled={loading} onClick={() => void more(nextOffset)}>
+          {loading ? 'Loading…' : 'Show more posts'}
+        </button>
+      )}
     </section>
   )
 }

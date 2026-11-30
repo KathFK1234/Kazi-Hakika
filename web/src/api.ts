@@ -350,7 +350,7 @@ export const api = {
     request<void>('DELETE', '/api/account', { confirm_handle, remove_posts }),
 
   listBoard: (params: URLSearchParams) => getJson<BoardPage>(`/api/board?${params.toString()}`),
-  myPosts: () => getJson<BoardPage>('/api/board/mine'),
+  myPosts: (offset = 0) => getJson<BoardPage>(`/api/board/mine?offset=${offset}`),
   postRole: (input: BoardPostInput) => request<PostResult>('POST', '/api/board', input),
   deletePost: (id: string) => request<void>('DELETE', `/api/board/${encodeURIComponent(id)}`),
   saveRole: (id: string) =>

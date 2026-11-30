@@ -272,3 +272,23 @@ it.each([
   await userEvent.click(screen.getByRole('button', { name: 'Check this job' }))
   expect(await screen.findByText(says)).toBeInTheDocument()
 })
+
+it('reaches every post of mine, also after deleting one', async () => {
+  const calls = mockApi({
+    'GET /api/meta': META,
+    'GET /api/auth/me': ME,
+    'GET /api/board/mine': (_init, url) =>
+      url.searchParams.get('offset') === '0'
+        ? { body: { items: [role({ mine: true }), role({ id: 'r2', title: 'Second' })], total: 3, next_offset: 2 } }
+        : { body: page([role({ id: 'r3', title: 'Oldest post' })]) },
+    'DELETE /api/board/r1': () => ({ status: 204 }),
+  })
+  vi.stubGlobal('confirm', () => true)
+  renderAt('/board/mine')
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Delete post' }))[0])
+  await screen.findByText(/Deleted/)
+  await userEvent.click(screen.getByRole('button', { name: 'Show more posts' }))
+  expect(await screen.findByRole('article', { name: 'Oldest post' })).toBeInTheDocument()
+  expect(calls.some((c) => c.path === '/api/board/mine?offset=1')).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Show more posts' })).toBeNull()
+})

@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode, urlsplit
 
 from sqlalchemy import delete, func, or_, select, text, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import set_session_token, set_session_user
@@ -44,11 +45,21 @@ MAX_REDIRECT_URIS = 10
 MAX_REDIRECT_URI = 512
 MAX_CLIENT_NAME = 60
 MAX_STATE = 4096
-# Registered but never approved by anyone: gone after a day (sooner if the
-# table is full); unused for this long after that: gone too.
+# Registered but never connected by anyone: gone after a day (sooner if the
+# table is full). Connected once, but by nobody for this long: gone too.
 UNUSED_CLIENT_TTL = timedelta(days=1)
 EVICTABLE_AFTER = timedelta(hours=1)
-IDLE_CLIENT_TTL = timedelta(days=90)
+IDLE_CLIENT_TTL = timedelta(days=7)
+
+# The two apps /connect explains, by the one address each registers with. An
+# answer sent there reaches nobody else, so the name is true, everyone can
+# share one registration, and a flood of other registrations can't crowd them
+# out: they skip the caps and limits, and are never purged (ChatGPT keeps its
+# client_id for as long as the connection lasts).
+KNOWN_APPS = {
+    "https://claude.ai/api/mcp/auth_callback": "Claude",
+    "https://chatgpt.com/connector_platform_oauth_redirect": "ChatGPT",
+}
 
 # Prefixes say what a leaked value is (and let secret scanners spot it).
 CODE_PREFIX = "khc_"
@@ -130,6 +141,28 @@ class Registered:
     created_at: datetime
 
 
+def known_app(redirect_uris: object) -> str | None:
+    """The address, if this is exactly one of KNOWN_APPS and nothing more."""
+    match redirect_uris:
+        case [str(uri)] if uri in KNOWN_APPS:
+            return uri
+    return None
+
+
+def _register_known(sessions: sessionmaker[Session], uri: str) -> Registered:
+    """The shared registration for a known app, made the first time."""
+    # The same id every time, and not a secret: public clients have none.
+    client_id = KNOWN_APPS[uri].lower()
+    with sessions() as db, db.begin():
+        db.execute(
+            insert(OAuthClient)
+            .values(client_id=client_id, client_name=KNOWN_APPS[uri], redirect_uris=[uri])
+            .on_conflict_do_nothing(index_elements=["client_id"])
+        )
+        client = db.scalars(select(OAuthClient).where(OAuthClient.client_id == client_id)).one()
+        return Registered(client_id, client.client_name, [uri], client.created_at)
+
+
 def register(
     sessions: sessionmaker[Session], client_name: object, redirect_uris: object
 ) -> Registered:
@@ -142,6 +175,8 @@ def register(
             "invalid_redirect_uri",
             f"Send 1 to {MAX_REDIRECT_URIS} redirect URIs: https, or http on localhost.",
         )
+    if (uri := known_app(redirect_uris)) is not None:
+        return _register_known(sessions, uri)
     now = datetime.now(UTC)
     with sessions() as db, db.begin():
         # One registration at a time, so the cap can't be raced past.
@@ -349,9 +384,6 @@ def issue_code(
                     resource=req.resource,
                     expires_at=now + CODE_TTL,
                 )
-            )
-            db.execute(
-                update(OAuthClient).where(OAuthClient.id == req.client_pk).values(last_used_at=now)
             )
     return code
 
@@ -759,11 +791,14 @@ def purge(db: Session, now: datetime) -> Purged:
     grants = db.execute(delete(OAuthGrant).where(OAuthGrant.expires_at <= now))
     clients = db.execute(
         delete(OAuthClient).where(
+            OAuthClient.client_id.not_in([name.lower() for name in KNOWN_APPS.values()]),
             or_(
                 (OAuthClient.last_used_at.is_(None))
                 & (OAuthClient.created_at < now - UNUSED_CLIENT_TTL),
                 OAuthClient.last_used_at < now - IDLE_CLIENT_TTL,
-            )
+            ),
+            # Somebody is still connected (this session may read every grant).
+            ~select(OAuthGrant.id).where(OAuthGrant.client_id == OAuthClient.id).exists(),
         )
     )
     return Purged(*(r.rowcount for r in (codes, tokens, grants, clients)))  # type: ignore[attr-defined]

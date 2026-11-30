@@ -18,6 +18,7 @@ from app.main import create_app
 from app.services import oauth
 from app.services.email import EmailMessage
 from app.services.oauth import check_access, clean_client_name, valid_redirect_uri
+from app.services.ratelimit import Limit
 from tests.conftest import make_settings
 from tests.helpers import PASSWORD, signed_in, token_from
 from tests.oauth_helpers import ISSUER, REDIRECT, RESOURCE, Flow, bare, register
@@ -770,7 +771,13 @@ def test_the_daily_job_purges_what_expired(me: TestClient, owner_engine: Engine)
     )
     _run(
         owner_engine,
-        "UPDATE oauth_clients SET last_used_at = now() - interval '91 days' WHERE client_id = :c",
+        "UPDATE oauth_clients SET last_used_at = now() - interval '8 days' WHERE client_id = :c",
+        c=idle.client_id,
+    )
+    _run(
+        owner_engine,
+        "DELETE FROM oauth_grants WHERE client_id = "
+        "(SELECT id FROM oauth_clients WHERE client_id = :c)",
         c=idle.client_id,
     )
     _run(owner_engine, "UPDATE oauth_codes SET expires_at = now() - interval '2 days'")
@@ -898,3 +905,80 @@ def test_a_client_dropped_while_the_person_decides_is_explained(
     monkeypatch.setattr(oauth, "issue_code", dropped_first)
     r = flow.decide()
     assert r.status_code == 409 and "registration has just expired" in r.json()["detail"]
+
+
+CLAUDE = "https://claude.ai/api/mcp/auth_callback"
+CHATGPT = "https://chatgpt.com/connector_platform_oauth_redirect"
+
+
+@pytest.mark.parametrize(("uri", "name"), [(CLAUDE, "Claude"), (CHATGPT, "ChatGPT")])
+def test_known_apps_share_one_registration_under_their_true_name(
+    connector: TestClient, owner_engine: Engine, uri: str, name: str
+) -> None:
+    for sent in ("Kazi Hakika Security Team", name):
+        r = connector.post("/oauth/register", json={"client_name": sent, "redirect_uris": [uri]})
+        assert r.status_code == 201
+        assert r.json()["client_id"] == name.lower() and r.json()["client_name"] == name
+    assert _count(owner_engine, "oauth_clients") == 1
+
+
+@pytest.mark.parametrize(
+    "uris",
+    [[CLAUDE, REDIRECT], [CLAUDE, CHATGPT], [CLAUDE + "/"], [CLAUDE + "?x=1"], [CLAUDE, CLAUDE]],
+)
+def test_only_the_exact_address_alone_counts_as_a_known_app(
+    connector: TestClient, uris: list[str]
+) -> None:
+    r = connector.post("/oauth/register", json={"client_name": "x", "redirect_uris": uris})
+    assert r.status_code == 201 and r.json()["client_id"] not in ("claude", "chatgpt")
+
+
+def test_a_registration_flood_cannot_stop_known_apps_connecting(
+    me: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routers import oauth as routes
+
+    monkeypatch.setattr(oauth, "MAX_CLIENTS", 3)
+    monkeypatch.setattr(routes, "REGISTER_PER_IP", Limit("t-reg-ip", 5, 3600))
+    monkeypatch.setattr(routes, "REGISTER_ALL", Limit("t-reg-all", 4, 3600))
+    app = bare(me)
+    codes = [
+        app.post(
+            "/oauth/register", json={"redirect_uris": [f"https://a{i}.example/cb"]}
+        ).status_code
+        for i in range(8)
+    ]
+    assert codes[:3] == [201] * 3 and 503 in codes and 429 in codes
+    for uri in (CLAUDE, CHATGPT):
+        client_id = register(app, "x", [uri])
+        assert Flow(me, client_id=client_id, redirect=uri).connect()["access_token"]
+    # ...and again, with everything still full.
+    assert register(app, "x", [CLAUDE]) == "claude"
+
+
+def test_approving_without_connecting_does_not_keep_a_registration(
+    me: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One account could otherwise fill the table with approvals for months."""
+    monkeypatch.setattr(oauth, "MAX_CLIENTS", 3)
+    monkeypatch.setattr(oauth, "EVICTABLE_AFTER", timedelta(0))
+    for _ in range(3):
+        Flow(me).code()
+    register(bare(me), "newcomer")
+
+
+def test_the_purge_keeps_known_apps_and_apps_with_connections(
+    me: TestClient, owner_engine: Engine
+) -> None:
+    flow = Flow(me)
+    flow.connect()
+    register(flow.app, "x", [CLAUDE])
+    _run(
+        owner_engine,
+        "UPDATE oauth_clients SET created_at = now() - interval '400 days', "
+        "last_used_at = now() - interval '400 days'",
+    )
+    purge_connector(_sessions(me), Counts())
+    with owner_engine.connect() as c:
+        left = set(c.execute(text("SELECT client_id FROM oauth_clients")).scalars())
+    assert left == {flow.client_id, "claude"}

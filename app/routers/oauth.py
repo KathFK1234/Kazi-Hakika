@@ -21,8 +21,8 @@ from app.services.ratelimit import Limit
 
 router = APIRouter(tags=["oauth"])
 
-# Claude and ChatGPT register from a few shared addresses, so per-IP limits
-# are generous; the total and the table cap bound what anyone can store.
+# What anyone else may store: these and the table cap. Claude and ChatGPT
+# aren't counted here (see KNOWN_APPS).
 REGISTER_PER_IP = Limit("oauth-register-ip", 30, 3600)
 REGISTER_ALL = Limit("oauth-register-all", 300, 3600)
 TOKEN_PER_IP = Limit("oauth-token-ip", 300, 60)
@@ -92,15 +92,13 @@ class RegisterIn(BaseModel):
 
     client_name: Any = None
     redirect_uris: Any = None
-    token_endpoint_auth_method: Any = None
     grant_types: Any = None
     response_types: Any = None
 
 
 @router.post("/oauth/register", status_code=status.HTTP_201_CREATED)
 async def register(request: Request) -> JSONResponse:
-    enforce(request, REGISTER_PER_IP, client_ip(request))
-    enforce(request, REGISTER_ALL, "all")
+    enforce(request, TOKEN_PER_IP, client_ip(request))
     # Read here, not by FastAPI, so a bad body gets RFC 7591's own error.
     try:
         kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -110,6 +108,11 @@ async def register(request: Request) -> JSONResponse:
     if not isinstance(data, dict):
         return _error(OAuthError("invalid_client_metadata", "Send one JSON object."))
     body = RegisterIn.model_validate(data)
+    # Known apps share one registration each, so they store nothing new and a
+    # flood of others can't use up their turn.
+    if oauth.known_app(body.redirect_uris) is None:
+        enforce(request, REGISTER_PER_IP, client_ip(request))
+        enforce(request, REGISTER_ALL, "all")
     grants = body.grant_types or ["authorization_code"]
     responses = body.response_types or ["code"]
     try:

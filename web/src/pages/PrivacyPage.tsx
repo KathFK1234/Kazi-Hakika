@@ -125,7 +125,7 @@ export function PrivacyPage() {
         {connector && (
           <li>
             Connections to AI apps are deleted when you disconnect them, when you delete your account, or after 30 days
-            without use. The app&apos;s own registration, which holds nothing about you, goes after 90 days without use.
+            without use. The app&apos;s own registration, which holds nothing about you, goes about a week after the last person disconnects (Claude&apos;s and ChatGPT&apos;s stay).
           </li>
         )}
         <li>Sign-ins expire after 14 days; confirmation and reset links after 24 hours and 1 hour.</li>

@@ -48,6 +48,9 @@ describe('consent page', () => {
     expect(screen.getByText(/haven't checked this app/)).toBeInTheDocument()
     const boxes = within(screen.getByRole('group', { name: 'It may' })).getAllByRole('checkbox')
     expect(boxes).toHaveLength(3)
+    expect(screen.getByText(/may be outside Kenya/)).toBeInTheDocument()
+    // A new tab: following it must not lose the request.
+    expect(screen.getByRole('link', { name: /how your data is used/ })).toHaveAttribute('target', '_blank')
     boxes.forEach((b) => expect(b).toBeChecked())
   })
 

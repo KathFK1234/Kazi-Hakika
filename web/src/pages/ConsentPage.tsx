@@ -179,8 +179,12 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
           ))}
         </fieldset>
         <p className="hint">
-          It can never apply for you, email employers, delete anything, or see your email or password. What it reads is
-          then handled under that app&apos;s own terms. It stays connected until you disconnect it in Settings, or for 30
+          It can never apply for you, email employers, delete anything, or see your email, password or Dira check-ins.
+          What it reads goes to that app&apos;s company, which may be outside Kenya, under its own terms, not ours (
+          <a href="/privacy" target="_blank" rel="noopener">
+            how your data is used, in a new tab
+          </a>
+          ). It stays connected until you disconnect it in Settings, or for 30
           days after it last renews its access.
         </p>
         <FormError message={error} />

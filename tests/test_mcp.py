@@ -807,3 +807,10 @@ def test_refusals_are_not_cached_either(ai: Caller, connector: TestClient) -> No
     for r in answers:
         assert r.status_code >= 400
         assert r.headers.get_list("cache-control") == ["no-store"], r.request.url
+
+
+def test_share_attempts_are_limited_too(ai: Caller, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Refused posts don't count towards 5 a day, so tries have their own limit."""
+    monkeypatch.setattr(tools, "SHARES_PER_USER", Limit("t-share", 1, 60))
+    ai.call("share_role_to_board", **ROLE)
+    assert "Too many" in ai.fails("share_role_to_board", **ROLE)

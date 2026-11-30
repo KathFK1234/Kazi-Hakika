@@ -3,6 +3,7 @@
 /oauth/authorize itself is a page of the web app; it calls the two
 /api/oauth endpoints below, which need the session (and, to decide, CSRF)."""
 
+import json
 from typing import Any
 from urllib.parse import parse_qsl
 
@@ -97,9 +98,18 @@ class RegisterIn(BaseModel):
 
 
 @router.post("/oauth/register", status_code=status.HTTP_201_CREATED)
-def register(body: RegisterIn, request: Request) -> JSONResponse:
+async def register(request: Request) -> JSONResponse:
     enforce(request, REGISTER_PER_IP, client_ip(request))
     enforce(request, REGISTER_ALL, "all")
+    # Read here, not by FastAPI, so a bad body gets RFC 7591's own error.
+    try:
+        kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        data = json.loads(await request.body()) if kind == "application/json" else None
+    except ValueError, RecursionError:
+        data = None
+    if not isinstance(data, dict):
+        return _error(OAuthError("invalid_client_metadata", "Send one JSON object."))
+    body = RegisterIn.model_validate(data)
     grants = body.grant_types or ["authorization_code"]
     responses = body.response_types or ["code"]
     try:
@@ -109,7 +119,9 @@ def register(body: RegisterIn, request: Request) -> JSONResponse:
             raise OAuthError("invalid_client_metadata", "grant_types needs authorization_code.")
         if not isinstance(responses, list) or "code" not in responses:
             raise OAuthError("invalid_client_metadata", "response_types needs code.")
-        client = oauth.register(get_sessionmaker(request), body.client_name, body.redirect_uris)
+        client = await run_in_threadpool(
+            oauth.register, get_sessionmaker(request), body.client_name, body.redirect_uris
+        )
     except OAuthError as exc:
         return _error(exc, 503 if exc.error == "temporarily_unavailable" else 400)
     return JSONResponse(

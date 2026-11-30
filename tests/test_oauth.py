@@ -213,6 +213,17 @@ def test_other_grants_are_refused(extra: dict[str, object], connector: TestClien
     assert r.status_code == 400 and r.json()["error"] == "invalid_client_metadata"
 
 
+@pytest.mark.parametrize("content", [b"[1]", b"", b"{", b"\xff", b"null", b"[" * 20000])
+def test_a_registration_that_is_no_json_object_gets_the_oauth_error(
+    connector: TestClient, content: bytes
+) -> None:
+    headers = {"content-type": "application/json"}
+    r = connector.post("/oauth/register", content=content, headers=headers)
+    assert r.status_code == 400 and r.json()["error"] == "invalid_client_metadata"
+    r = connector.post("/oauth/register", content=b"{}", headers={"content-type": "text/plain"})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_client_metadata"
+
+
 def test_registration_is_rate_limited(connector: TestClient) -> None:
     codes = [
         connector.post("/oauth/register", json={"redirect_uris": [REDIRECT]}).status_code

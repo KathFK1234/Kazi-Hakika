@@ -171,7 +171,7 @@ def test_archived_roles_are_deleted_after_180_days(
         c.execute(
             text(
                 "INSERT INTO domain_checks (domain, checked_at) VALUES "
-                "('old.co.ke', now() - interval '31 days'), ('new.co.ke', now())"
+                "('old.co.ke', now() - interval '8 days'), ('new.co.ke', now() - interval '6 days')"
             )
         )
     counts = _run(app_sessions, settings, fetcher_answering(200))

@@ -55,7 +55,8 @@ RECHECK_WORKERS = 4
 RECHECK_AFTER_HOURS = 20
 UNDATED_ROLE_DAYS = 60
 ARCHIVE_PURGE_DAYS = 180
-DOMAIN_CACHE_PURGE_DAYS = 30
+# As /privacy says, and as long as SPEC lets a lookup be reused.
+DOMAIN_CACHE_PURGE_DAYS = 7
 
 
 @dataclass

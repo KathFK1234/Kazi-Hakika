@@ -43,7 +43,7 @@ export function PrivacyPage() {
         <li>No tracking or advertising scripts. Your IP address is held only in memory for a short time to stop password guessing; it isn't saved.</li>
         <li>No AI model runs on our side.</li>
         <li>
-          Nothing you paste into <Link to="/check">Is this job real?</Link>. We only keep, for 7 days, when each
+          Nothing you paste into <Link to="/check">Is this job real?</Link>. We only keep, for 7 days (a daily clean-up removes it), when each
           website&apos;s domain was registered, so the same link gets the same answer quickly.
         </li>
       </ul>

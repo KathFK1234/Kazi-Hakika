@@ -6,7 +6,7 @@ Postgres puts the failing row in its error detail ("Failing row contains
 
 import logging
 
-from fastapi import Request
+from fastapi import Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
@@ -31,6 +31,12 @@ def is_unstorable(exc: BaseException) -> bool:
     """Text Postgres refuses (a NUL character), caught before it was sent:
     the caller's mistake, not a fault."""
     return isinstance(exc, DataError) and getattr(exc.orig, "sqlstate", None) is None
+
+
+async def hung_up_handler(request: Request, exc: Exception) -> Response:
+    """The client left before sending its whole body: nobody to answer, and
+    nothing worth a traceback in the logs."""
+    return Response(status_code=400)
 
 
 def _printable(value: object) -> str:

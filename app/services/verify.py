@@ -22,6 +22,7 @@ Result = Literal["pass", "warn", "flag", "unknown", "skip"]
 Verdict = Literal["verified", "unverified", "flagged"]
 
 NEW_DOMAIN_DAYS = 90
+MAX_HOST = 253
 MAX_TEXT = 10_000
 
 # Hiring platforms companies use; the path or subdomain names the company.
@@ -130,7 +131,8 @@ def parse_link(url: str) -> Link | None:
         host = (parts.hostname or "").lower().rstrip(".")
     except ValueError:
         return None
-    if parts.scheme not in ("http", "https") or not host:
+    # No real name is longer (RFC 1035), and the database stores no longer one.
+    if parts.scheme not in ("http", "https") or not 1 <= len(host) <= MAX_HOST:
         return None
     try:
         ipaddress.ip_address(host)

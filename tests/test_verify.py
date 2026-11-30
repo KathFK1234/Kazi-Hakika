@@ -344,3 +344,9 @@ def test_disguised_letters_are_read_as_people_see_them() -> None:
 def test_phone_numbers_however_written(number: str) -> None:
     assert verify.has_phone_or_whatsapp(f"Call {number} only")
     assert not verify.has_phone_or_whatsapp("Ref 9900254712345678, 1200712345678")
+
+
+def test_a_host_longer_than_any_name_is_refused() -> None:
+    assert parse_link(f"https://{'a' * 253}/") is not None
+    assert parse_link(f"https://{'a' * 254}/") is None
+    assert parse_link(f"https://{'a' * 250}.co.ke/") is None

@@ -179,7 +179,7 @@ export function ApplicationPage() {
           name="tags"
           error={fieldError(problem, 'tags')}
           placeholder="e.g. backend, ai-infra"
-          hint="Up to 5, separated by commas. They group your roles in Dira patterns."
+          hint={`Up to 5, separated by commas.${dira ? ' They group your roles in Dira patterns.' : ''}`}
           maxLength={200}
           value={tagText}
           onChange={(e) => setTagText(e.target.value)}

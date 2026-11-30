@@ -440,8 +440,15 @@ def _mint(db: Session, user_id: uuid.UUID, grant: OAuthGrant, now: datetime) -> 
             )
         )
     grant.expires_at = now + REFRESH_TTL
+    # Once an hour at most: Claude's row is shared by everyone who uses it, and
+    # each writer would hold it, and so the next refresh, until its commit.
     db.execute(
-        update(OAuthClient).where(OAuthClient.id == grant.client_id).values(last_used_at=now)
+        update(OAuthClient)
+        .where(
+            OAuthClient.id == grant.client_id,
+            or_(OAuthClient.last_used_at.is_(None), OAuthClient.last_used_at < now - TOUCH_EVERY),
+        )
+        .values(last_used_at=now)
     )
     return TokenPair(access, refresh, list(grant.scopes))
 

@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -982,3 +983,20 @@ def test_the_purge_keeps_known_apps_and_apps_with_connections(
     with owner_engine.connect() as c:
         left = set(c.execute(text("SELECT client_id FROM oauth_clients")).scalars())
     assert left == {flow.client_id, "claude"}
+
+
+def test_refreshing_does_not_wait_for_others_on_a_shared_registration(
+    me: TestClient, app_engine: Engine
+) -> None:
+    client_id = register(bare(me), "x", [CLAUDE])
+    flow = Flow(me, client_id=client_id, redirect=CLAUDE)
+    tokens = flow.connect()
+    # Someone else's refresh, still in its transaction, holding the row.
+    with app_engine.begin() as busy:
+        busy.execute(
+            text("UPDATE oauth_clients SET last_used_at = now() WHERE client_id = 'claude'")
+        )
+        busy.execute(text("SET LOCAL idle_in_transaction_session_timeout = '8s'"))
+        started = time.monotonic()
+        assert flow.refresh(tokens["refresh_token"]).status_code == 200
+        assert time.monotonic() - started < 2

@@ -103,6 +103,7 @@ def _look_up(db: Session, fetcher: Fetcher, link: Link, url: str) -> Lookups:
     pending = _link_pool.submit(fetcher.link_opens, url)
     domain = needs_domain_lookup(link)
     registered_on = lookups.domain_facts(db, fetcher, domain) if domain else None
+    db.rollback()  # as in domain_facts: no connection held while waiting
     try:
         link_ok = pending.result(timeout=lookups.TIMEOUT_SECONDS + 1)
     except FutureTimeout:

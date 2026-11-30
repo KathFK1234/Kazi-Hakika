@@ -28,6 +28,7 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -287,12 +288,19 @@ def domain_facts(
 ) -> date | None:
     """A domain's registration date, from the 7-day cache or RDAP."""
     now = now or datetime.now(UTC)
-    row = db.get(DomainCheck, domain)
-    if row is not None and row.checked_at > now - timedelta(days=CACHE_DAYS):
-        return row.registered_on
+    cached = db.execute(
+        select(DomainCheck.registered_on, DomainCheck.checked_at).where(
+            DomainCheck.domain == domain
+        )
+    ).one_or_none()
+    known: date | None = cached.registered_on if cached is not None else None
+    if cached is not None and cached.checked_at > now - timedelta(days=CACHE_DAYS):
+        return known
+    # Nothing is pending: hand the database connection back while we wait.
+    db.rollback()
     answered, registered_on = fetcher.rdap_registered_on(domain)
     if not answered:
-        return row.registered_on if row is not None else None
+        return known
     try:
         resolves = bool(fetcher.resolver(domain, 443))
     except Unreachable, TimeoutError, OSError:

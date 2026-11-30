@@ -270,12 +270,8 @@ export function describe(detail: unknown, fallback: string): { message: string; 
   return { message: fallback }
 }
 
-export async function request<T>(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
-  path: string,
-  body?: unknown,
-): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+async function send(method: string, path: string, accept: string, body?: unknown): Promise<Response> {
+  const headers: Record<string, string> = { Accept: accept }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken
   const response = await fetch(path, {
@@ -300,6 +296,15 @@ export async function request<T>(
     }
     throw new ApiError(response.status, message, field, detail)
   }
+  return response
+}
+
+export async function request<T>(
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const response = await send(method, path, 'application/json', body)
   if (response.status === 204) return undefined as T
   try {
     return (await response.json()) as T
@@ -368,6 +373,11 @@ export const api = {
     request<Entry>('PATCH', `/api/dira/entries/${encodeURIComponent(id)}`, patch),
   deleteEntry: (id: string) => request<void>('DELETE', `/api/dira/entries/${encodeURIComponent(id)}`),
 
+  contextPack: async (applicationId?: string) => {
+    const query = applicationId ? `?application_id=${encodeURIComponent(applicationId)}` : ''
+    const response = await send('GET', `/api/context-pack${query}`, 'text/markdown')
+    return response.text()
+  },
   consentRequest: (params: ConsentParams) => request<ConsentInfo>('POST', '/api/oauth/request', params),
   consentDecision: (input: ConsentParams & { approve: boolean; scopes: Scope[] }) =>
     request<{ return_to: string }>('POST', '/api/oauth/decision', input),

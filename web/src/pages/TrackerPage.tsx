@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { Link } from 'react-router'
 import { api, listAll, STAGE_LABELS, STAGES, type Application, type Stage } from '../api'
 import { FormError } from '../components/Field'
+import { ContextPackButton } from '../components/ContextPack'
 import { JobLink } from '../components/JobLink'
 import { errorMessage } from '../errors'
 import { daysUntil, dueLabel, dueSoon, formatDate } from '../dates'
@@ -149,6 +150,14 @@ export function TrackerPage() {
       ) : (
         <ListView apps={apps} />
       )}
+      <section className="pack-panel" aria-labelledby="pack-heading">
+        <h2 id="pack-heading">Use this with any chatbot</h2>
+        <p>
+          Copy a context pack: the coaching rules and a summary of your applications, to paste into the AI you already
+          use. Nothing is sent anywhere until you paste it.
+        </p>
+        <ContextPackButton label="Copy context pack" />
+      </section>
     </div>
   )
 }

@@ -1347,3 +1347,25 @@ button.link.inline {
   font-size: 1.1rem;
   margin: 0;
 }
+
+.context-pack-status {
+  margin: 0.5rem 0 0;
+}
+
+.context-pack-status:empty {
+  margin: 0;
+}
+
+.context-pack textarea {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+}
+
+.pack-panel {
+  margin-top: 2rem;
+  max-width: 44rem;
+}
+
+.pack-panel h2 {
+  font-size: 1.15rem;
+}

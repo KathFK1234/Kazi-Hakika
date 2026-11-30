@@ -2,6 +2,7 @@ import { useTitle } from '../useTitle'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, STAGE_LABELS, STAGES, type ApplicationDetail, type ApplicationInput, type Entry, type Stage } from '../api'
+import { ContextPackButton } from '../components/ContextPack'
 import { Field, FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
 import { LearningPrompt } from '../components/LearningPrompt'
@@ -209,6 +210,16 @@ export function ApplicationPage() {
           )}
         </div>
       </form>
+      {detail && (
+        <section className="history" aria-labelledby="pack-heading">
+          <h2 id="pack-heading">Use this with any chatbot</h2>
+          <p>
+            Copy a context pack: the coaching rules, a summary of your applications and this role as last saved, with
+            your notes. Nothing is sent anywhere until you paste it.
+          </p>
+          <ContextPackButton applicationId={detail.id} label="Copy context pack for this role" />
+        </section>
+      )}
       {dira && detail && <RoleEntries applicationId={detail.id} />}
       {detail && detail.events.length > 0 && (
         <section className="history" aria-labelledby="history-heading">

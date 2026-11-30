@@ -29,6 +29,7 @@ from app.routers import (
     board,
     checker,
     connections,
+    context,
     dira,
     health,
     meta,
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     app.include_router(checker.router)
     app.include_router(dira.router)
     app.include_router(connections.router)
+    app.include_router(context.router)
     if settings.connector_enabled:
         app.include_router(oauth.router)
 

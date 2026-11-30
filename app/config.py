@@ -111,7 +111,8 @@ class Settings(BaseSettings):
 
     @property
     def mcp_origins(self) -> frozenset[str]:
-        extra = (o.strip() for o in self.mcp_allowed_origins.split(","))
+        # A browser never sends the trailing slash people tend to paste.
+        extra = (o.strip().rstrip("/") for o in self.mcp_allowed_origins.split(","))
         return frozenset({self.issuer, *(o for o in extra if o)})
 
     @property

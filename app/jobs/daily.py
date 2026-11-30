@@ -7,7 +7,8 @@ next 3 days (oldest sign-ups first if the email budget runs short), clears
 expired sessions and tokens, deletes accounts still unconfirmed and empty
 30 days after sign-up, looks after the board (re-checks up to 200 links,
 archives roles past their deadline or 60 days old without one, deletes
-archived roles after 180 days), logs counts and exits. No loops, no
+archived roles after 180 days), clears expired connections to AI apps and
+registrations nobody uses, logs counts and exits. No loops, no
 scheduler.
 """
 

@@ -827,7 +827,7 @@ def test_nothing_secret_or_personal_is_logged(
 
 
 def test_mcp_resource_and_origins_come_from_settings() -> None:
-    s = make_settings(base_url="https://kazi.example/", mcp_allowed_origins=" https://a.example, ")
+    s = make_settings(base_url="https://kazi.example/", mcp_allowed_origins=" https://a.example/, ")
     assert s.issuer == "https://kazi.example"
     assert s.mcp_resource == "https://kazi.example/mcp"
     assert s.mcp_origins == {"https://kazi.example", "https://a.example"}

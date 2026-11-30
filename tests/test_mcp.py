@@ -829,3 +829,29 @@ def test_search_results_name_passed_checks_and_explain_the_rest(
     passed = {c["id"] for c in full["checks"] if c["result"] == "pass"}
     assert set(found["passed"]) == passed
     assert "domain_match" in {c["id"] for c in found["checks"]}
+
+
+def test_a_refusal_says_which_permission_and_what_to_do(me: TestClient) -> None:
+    import re
+    from pathlib import Path
+
+    from app.mcp.tools import SCOPE_LABELS, permission_needed
+    from app.models import OAUTH_SCOPES
+
+    ai = Caller(me, Flow(me).connect(scopes=["tracker:read"])["access_token"])
+    for name, label in (
+        ("update_application", "Add and update applications"),
+        ("share_role_to_board", "Share roles on the public board"),
+    ):
+        r = ai.raw(name)
+        message = r.json()["error"]["message"]
+        assert f"'{label}'" in message and "connect Kazi Hakika again" in message
+        assert "'Read your applications'" not in message  # it has that one
+        assert f'error_description="{message}"' in r.headers["www-authenticate"]
+    # Every wording is fit for a header, and the consent page's own.
+    assert tuple(SCOPE_LABELS) == OAUTH_SCOPES
+    told = permission_needed(frozenset(OAUTH_SCOPES))
+    assert told.isascii() and told.isprintable() and not set('"\\') & set(told)
+    page = Path("web/src/api.ts").read_text(encoding="utf-8")
+    labels = re.findall(r"'(tracker:read|tracker:write|board:write)': \{\s+label: '([^']+)'", page)
+    assert dict(labels) == SCOPE_LABELS

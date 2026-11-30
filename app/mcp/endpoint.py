@@ -29,7 +29,7 @@ from app.db import get_sessionmaker
 from app.deps import client_ip, get_fetcher, get_limiter
 from app.errors import describe_db_error
 from app.mcp.server import ACCESS_KEY, CONTEXT_KEY, build_server
-from app.mcp.tools import TOOLS, ToolContext
+from app.mcp.tools import TOOLS, Tool, ToolContext, permission_needed
 from app.models import OAUTH_SCOPES
 from app.services.oauth import Access, check_access, looks_like_access_token
 from app.services.ratelimit import Limit
@@ -143,9 +143,9 @@ class MCPEndpoint:
             return _rpc_error(400, -32600, "Send one JSON-RPC message", cors)
         if message.get("method") == "subscriptions/listen":
             return _rpc_error(404, -32601, "Method not found", cors)
-        missing = _missing_scopes(message, access)
-        if missing:
-            return self._forbidden(missing, cors)
+        tool = _called(message)
+        if tool is not None and (missing := tool.scopes - access.scopes):
+            return self._forbidden(missing, access, cors)
 
         scope[ACCESS_KEY] = access
         scope[CONTEXT_KEY] = ToolContext(
@@ -212,15 +212,18 @@ class MCPEndpoint:
         challenge = {"WWW-Authenticate": "Bearer " + ", ".join(parts), **cors}
         return _rpc_error(401, -32000, "Sign in to connect.", challenge)
 
-    def _forbidden(self, needed: list[str], cors: dict[str, str]) -> Response:
+    def _forbidden(self, missing: frozenset[str], access: Access, cors: dict[str, str]) -> Response:
+        """Asks for what's missing and for what it has: a new connection replaces
+        the old one, so asking for the new permission alone would take the
+        others away."""
+        needed = [s for s in OAUTH_SCOPES if s in missing | access.scopes]
+        told = permission_needed(missing)
         challenge = (
             f'Bearer error="insufficient_scope", scope="{" ".join(needed)}", '
             f'resource_metadata="{self.metadata}", '
-            'error_description="This connection was not given that permission"'
+            f'error_description="{told}"'
         )
-        return _rpc_error(
-            403, -32000, "Permission not granted.", {"WWW-Authenticate": challenge, **cors}
-        )
+        return _rpc_error(403, -32000, told, {"WWW-Authenticate": challenge, **cors})
 
 
 def _bearer(headers: Headers) -> str | None:
@@ -230,18 +233,12 @@ def _bearer(headers: Headers) -> str | None:
     return match[1] if match and looks_like_access_token(match[1]) else None
 
 
-def _missing_scopes(message: dict[str, Any], access: Access) -> list[str]:
-    """What to ask for, if this token lacks a scope the called tool needs: those,
-    and the ones it has. A new connection replaces the old one, so asking
-    for the new permission alone would take the others away."""
+def _called(message: dict[str, Any]) -> Tool | None:
     params = message.get("params")
     if message.get("method") != "tools/call" or not isinstance(params, dict):
-        return []
+        return None
     name = params.get("name")
-    tool = TOOLS.get(name) if isinstance(name, str) else None
-    if tool is None or tool.scopes <= access.scopes:
-        return []
-    return [s for s in OAUTH_SCOPES if s in tool.scopes | access.scopes]
+    return TOOLS.get(name) if isinstance(name, str) else None
 
 
 class MCPRoute:

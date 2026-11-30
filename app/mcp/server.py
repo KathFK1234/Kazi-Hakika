@@ -19,7 +19,15 @@ from sqlalchemy.exc import DBAPIError
 from app.config import Settings
 from app.errors import UNSTORABLE, describe_db_error, is_unstorable
 from app.mcp.rules import coaching_rules
-from app.mcp.tools import CALLS_PER_USER, CALLS_PER_USER_DAY, NOTICE, TOOLS, Tool, ToolContext
+from app.mcp.tools import (
+    CALLS_PER_USER,
+    CALLS_PER_USER_DAY,
+    NOTICE,
+    TOOLS,
+    Tool,
+    ToolContext,
+    permission_needed,
+)
 from app.services.oauth import Access
 
 log = logging.getLogger(__name__)
@@ -74,8 +82,10 @@ def _problem(exc: ValidationError) -> str:
 def run_tool(tool: Tool, ctx: ToolContext, access: Access, arguments: Any) -> types.CallToolResult:
     """One call, start to finish, in a worker thread. Never raises, and never
     logs arguments, results or who it was."""
-    if not tool.scopes <= access.scopes or access.user_id != ctx.user_id:
+    if missing := tool.scopes - access.scopes:
         # app.mcp.endpoint already answered this with a 403 challenge.
+        return _text(permission_needed(missing), error=True)
+    if access.user_id != ctx.user_id:
         return _text("This connection doesn't have permission for that.", error=True)
     try:
         ctx.limit(CALLS_PER_USER)

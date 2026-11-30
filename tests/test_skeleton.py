@@ -102,3 +102,15 @@ def test_production_needs_trusted_proxy_hops_set() -> None:
     with pytest.raises(ValueError, match="TRUSTED_PROXY_HOPS"):
         make_settings(**values)
     assert make_settings(**PROD).trusted_proxy_hops == 1
+
+
+@pytest.mark.parametrize("flag", ["dira_enabled", "connector_enabled"])
+@pytest.mark.parametrize("value", ["", "  "])
+def test_a_cleared_flag_is_off_not_a_crash(flag: str, value: str) -> None:
+    assert getattr(make_settings(**{flag: value}), flag) is False
+
+
+@pytest.mark.parametrize("url", ["https://x.example/app", "https://x.example/?a=1", "x.example"])
+def test_base_url_must_be_an_origin(url: str) -> None:
+    with pytest.raises(ValueError, match="BASE_URL"):
+        make_settings(base_url=url)

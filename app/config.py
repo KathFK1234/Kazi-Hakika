@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -79,6 +80,23 @@ class Settings(BaseSettings):
         """A Railway reference to an unset variable arrives as "": no key."""
         if isinstance(value, str) and not value.strip():
             return None
+        return value
+
+    @field_validator("dira_enabled", "connector_enabled", mode="before")
+    @classmethod
+    def _blank_flag_means_off(cls, value: object) -> object:
+        """A variable cleared in the dashboard arrives as "": off, not a crash."""
+        if isinstance(value, str) and not value.strip():
+            return False
+        return value
+
+    @field_validator("base_url")
+    @classmethod
+    def _base_url_is_an_origin(cls, value: str) -> str:
+        """Links, the Origin check and the OAuth issuer are all built from it."""
+        parts = urlsplit(value)
+        if not parts.netloc or parts.path not in ("", "/") or parts.query or parts.fragment:
+            raise ValueError("BASE_URL is a scheme and host only, like https://example.com")
         return value
 
     @property

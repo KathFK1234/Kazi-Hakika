@@ -161,6 +161,8 @@ def _mount_frontend(app: FastAPI, settings: Settings, static_dir: Path) -> None:
             raise HTTPException(status_code=404)
         if path.startswith("oauth/") and path != "oauth/authorize":
             raise HTTPException(status_code=404)
+        if "\x00" in path:
+            raise HTTPException(status_code=404)
         if path:
             candidate = (static_dir / path).resolve()
             if candidate.is_relative_to(static_root) and candidate.is_file():

@@ -78,3 +78,8 @@ def test_unhashed_root_files_are_revalidated(site: TestClient) -> None:
     assert r.text == "// theme"
     assert r.headers["content-type"].startswith("text/javascript")
     assert r.headers["cache-control"] == "no-cache"
+
+
+def test_a_nul_in_the_path_is_not_found(client: TestClient) -> None:
+    for path in ("/%00", "/theme.js%00", "/a/%00/b"):
+        assert client.get(path).status_code == 404, path

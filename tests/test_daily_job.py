@@ -8,7 +8,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
-from app.jobs.daily import run
+from app.jobs.daily import Counts, purge_unconfirmed_empty_accounts, run
 from app.services.digest import today_eat
 from app.services.email import EmailMessage, EmailSendError, Mailer
 from tests.conftest import make_settings
@@ -198,3 +198,25 @@ def test_deletes_only_old_unconfirmed_empty_accounts(
         left = set(c.execute(text("SELECT handle FROM users")).scalars())
     assert left == {"inuse", "confirmed", "recent"}
     assert recent  # created now, so it stays
+
+
+@pytest.mark.parametrize("kind", ["checkin", "entry", "connected app", "nothing"])
+def test_an_unconfirmed_account_that_was_used_in_any_way_is_kept(
+    kind: str, owner_engine: Engine, app_sessions: sessionmaker[Session]
+) -> None:
+    from tests.test_dira_rls import make_checkin, make_entry
+    from tests.test_oauth_rls import make_client_row, make_connection
+
+    user = make_user(owner_engine)
+    if kind == "checkin":
+        make_checkin(owner_engine, user)
+    elif kind == "entry":
+        make_entry(owner_engine, user)
+    elif kind == "connected app":
+        make_connection(owner_engine, user, make_client_row(owner_engine), "x")
+    with owner_engine.begin() as c:
+        c.execute(text("UPDATE users SET created_at = now() - interval '40 days'"))
+    purge_unconfirmed_empty_accounts(app_sessions, Counts())
+    with owner_engine.connect() as c:
+        left = c.execute(text("SELECT count(*) FROM users")).scalar_one()
+    assert left == (0 if kind == "nothing" else 1)

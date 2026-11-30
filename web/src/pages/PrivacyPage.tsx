@@ -117,7 +117,7 @@ export function PrivacyPage() {
       <h2>How long we keep it</h2>
       <ul>
         <li>Your account and applications stay until you delete them.</li>
-        <li>An account whose email is never confirmed and which never tracks a role is deleted 30 days after sign-up.</li>
+        <li>An account whose email is never confirmed and which is never used (nothing tracked, written, shared or connected) is deleted 30 days after sign-up.</li>
         <li>
           Board roles leave the board after their deadline (or 60 days after posting if they have none) and are deleted
           180 days after that. Your reports are deleted with your account.

@@ -32,7 +32,11 @@ from app.models import (
     Application,
     AuthToken,
     BoardRole,
+    Checkin,
     DomainCheck,
+    Entry,
+    OAuthGrant,
+    Report,
     User,
     UserSession,
 )
@@ -271,10 +275,19 @@ def purge_unconfirmed_empty_accounts(sessions: sessionmaker[Session], counts: Co
     for user_id in stale:
         with sessions() as db:
             set_session_user(db, user_id)
-            has_apps = db.scalar(
-                select(Application.id).where(Application.user_id == user_id).limit(1)
+            # Anything they made counts as used, not only tracked roles.
+            used = any(
+                db.scalar(select(column).where(owner == user_id).limit(1)) is not None
+                for column, owner in (
+                    (Application.id, Application.user_id),
+                    (Checkin.id, Checkin.user_id),
+                    (Entry.id, Entry.user_id),
+                    (OAuthGrant.id, OAuthGrant.user_id),
+                    (Report.id, Report.reported_by),
+                    (BoardRole.id, BoardRole.posted_by),
+                )
             )
-        if has_apps is not None:
+        if used:
             continue
         with sessions() as db, db.begin():
             deleted = db.execute(

@@ -13,11 +13,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.requests import ClientDisconnect
 from starlette.types import Scope
 
 from app.config import Settings, get_settings
-from app.errors import database_error_handler, hung_up_handler, validation_error_handler
+from app.errors import (
+    database_error_handler,
+    gone_handler,
+    hung_up_handler,
+    validation_error_handler,
+)
 from app.middleware import (
     BodySizeLimitMiddleware,
     SameOriginMiddleware,
@@ -88,6 +94,7 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     app.state.limiter = RateLimiter()
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(ClientDisconnect, hung_up_handler)
+    app.add_exception_handler(StaleDataError, gone_handler)
     app.add_exception_handler(DBAPIError, database_error_handler)
 
     app.include_router(health.router)

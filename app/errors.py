@@ -59,6 +59,12 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
     return JSONResponse({"detail": detail}, status_code=422)
 
 
+async def gone_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Deleted (in another tab, by the person or a moderator) between reading
+    it and saving the change."""
+    return JSONResponse({"detail": "That has just been deleted."}, status_code=404)
+
+
 async def database_error_handler(request: Request, exc: Exception) -> JSONResponse:
     if is_unstorable(exc):
         return JSONResponse({"detail": UNSTORABLE}, status_code=422)

@@ -720,7 +720,14 @@ def check_access(
             if grant is None:
                 return None
             if grant.last_used_at is None or grant.last_used_at < now - TOUCH_EVERY:
-                grant.last_used_at = now
+                touched = db.execute(
+                    update(OAuthGrant)
+                    .where(OAuthGrant.id == grant.id, OAuthGrant.user_id == row.user_id)
+                    .values(last_used_at=now)
+                    .returning(OAuthGrant.id)
+                ).one_or_none()
+                if touched is None:  # disconnected since we read it
+                    return None
             return Access(row.user_id, grant.id, frozenset(grant.scopes))
 
 

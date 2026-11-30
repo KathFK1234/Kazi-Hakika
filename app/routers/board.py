@@ -26,7 +26,7 @@ from app.deps import (
     optional_auth,
 )
 from app.models import VISIBLE_STATUSES, Application, BoardRole, Report, User
-from app.routers.applications import ApplicationDetail, add_application, detail
+from app.routers.applications import ApplicationDetail, add_application, detail, one_at_a_time
 from app.services.checking import run_checks
 from app.services.digest import today_eat
 from app.services.lookups import Fetcher
@@ -425,6 +425,7 @@ def save_to_tracker(
 ) -> ApplicationDetail:
     """Add a board role to your tracker; saving it again returns the same application."""
     role, _ = _visible_or_own(db, role_id)
+    one_at_a_time(db, auth.user_id)
     existing = db.scalar(
         select(Application.id).where(
             Application.user_id == auth.user_id, Application.board_role_id == role.id

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.deps import AuthDep, UserDb
@@ -251,6 +251,14 @@ def find_applications(
     )
 
 
+def one_at_a_time(db: Session, user_id: uuid.UUID) -> None:
+    """Two adds at once would each count, and look for a copy, before the
+    other is stored. Held until the commit."""
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"app:{user_id}"}
+    )
+
+
 def add_application(
     db: Session, user_id: uuid.UUID, fields: dict[str, Any], *, source: str = "own"
 ) -> Application:
@@ -258,6 +266,7 @@ def add_application(
 
     The one way applications are added: by hand, and saved from the board.
     """
+    one_at_a_time(db, user_id)
     count = db.scalar(
         select(func.count()).select_from(Application).where(Application.user_id == user_id)
     )

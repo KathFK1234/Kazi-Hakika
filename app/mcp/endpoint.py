@@ -231,7 +231,9 @@ def _bearer(headers: Headers) -> str | None:
 
 
 def _missing_scopes(message: dict[str, Any], access: Access) -> list[str]:
-    """Every scope the called tool needs, if this token lacks any of them."""
+    """What to ask for, if this token lacks a scope the called tool needs: those,
+    and the ones it has. A new connection replaces the old one, so asking
+    for the new permission alone would take the others away."""
     params = message.get("params")
     if message.get("method") != "tools/call" or not isinstance(params, dict):
         return []
@@ -239,7 +241,7 @@ def _missing_scopes(message: dict[str, Any], access: Access) -> list[str]:
     tool = TOOLS.get(name) if isinstance(name, str) else None
     if tool is None or tool.scopes <= access.scopes:
         return []
-    return [s for s in OAUTH_SCOPES if s in tool.scopes]
+    return [s for s in OAUTH_SCOPES if s in tool.scopes | access.scopes]
 
 
 class MCPRoute:

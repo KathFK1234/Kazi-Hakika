@@ -378,7 +378,7 @@ def test_every_tool_enforces_its_scopes(me: TestClient, granted: str, owner_engi
         challenge = r.headers["www-authenticate"]
         assert 'error="insufficient_scope"' in challenge
         asked = challenge.split('scope="')[1].split('"')[0].split()
-        assert set(asked) == set(tool.scopes)
+        assert set(asked) == set(tool.scopes) | set(granted.split())
         assert ai.modern("tools/call", {"name": name, "arguments": {}}).status_code == 403
     with owner_engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM applications")).scalar_one() == 0

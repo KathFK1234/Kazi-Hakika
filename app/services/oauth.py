@@ -359,6 +359,11 @@ def _is(value: str, prefix: str) -> bool:
     return value.startswith(prefix) and _VALUE.fullmatch(value) is not None
 
 
+def looks_like_access_token(value: str) -> bool:
+    """The right shape, so worth a lookup. Says nothing about being good."""
+    return _is(value, ACCESS_PREFIX)
+
+
 def _client_pk(sessions: sessionmaker[Session], client_id: str) -> uuid.UUID:
     pk = None
     if 1 <= len(client_id) <= 64 and client_id.isascii() and client_id.isprintable():

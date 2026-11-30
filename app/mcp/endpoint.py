@@ -31,13 +31,15 @@ from app.errors import describe_db_error
 from app.mcp.server import ACCESS_KEY, CONTEXT_KEY, build_server
 from app.mcp.tools import TOOLS, ToolContext
 from app.models import OAUTH_SCOPES
-from app.services.oauth import Access, check_access
+from app.services.oauth import Access, check_access, looks_like_access_token
 from app.services.ratelimit import Limit
 
 log = logging.getLogger(__name__)
 
-# Refused tokens only. AI companies call from a few shared addresses, and
-# every app's first call has no token, so this is generous.
+# Well-formed tokens we don't know: the only refusals that cost a lookup, and
+# what guessing looks like. An app's first call (no token) never counts: AI
+# companies call from a few shared addresses, and one person's broken app
+# must not lock everyone else's out.
 BAD_TOKEN_PER_IP = Limit("mcp-bad-token-ip", 120, 60)
 # Every request, tool call or not.
 REQUESTS_PER_USER = Limit("mcp-requests", 300, 60)
@@ -114,11 +116,15 @@ class MCPEndpoint:
         request = Request(scope, receive)
         limiter = get_limiter(request)
         ip = client_ip(request)
-        if limiter.blocked(BAD_TOKEN_PER_IP, ip):
-            return _rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
-        access = await self._access(request, headers)
+        token = _bearer(headers)
+        access = None
+        if token is not None:
+            access = await run_in_threadpool(
+                check_access, get_sessionmaker(request), self.settings.mcp_resource, token
+            )
+            if access is None and not limiter.hit(BAD_TOKEN_PER_IP, ip):
+                return _rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
         if access is None:
-            limiter.hit(BAD_TOKEN_PER_IP, ip)
             return self._unauthorized("authorization" in headers, cors)
         if not limiter.hit(REQUESTS_PER_USER, str(access.user_id)):
             return _rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
@@ -147,15 +153,6 @@ class MCPEndpoint:
             user_id=access.user_id,
         )
         return await self._serve(scope, body, receive, send, cors)
-
-    async def _access(self, request: Request, headers: Headers) -> Access | None:
-        values = headers.getlist("authorization")
-        match = _BEARER.fullmatch(values[0]) if len(values) == 1 else None
-        if match is None:
-            return None
-        return await run_in_threadpool(
-            check_access, get_sessionmaker(request), self.settings.mcp_resource, match[1]
-        )
 
     async def _serve(
         self, scope: Scope, body: bytes, receive: Receive, send: Send, cors: dict[str, str]
@@ -222,6 +219,13 @@ class MCPEndpoint:
         return _rpc_error(
             403, -32000, "Permission not granted.", {"WWW-Authenticate": challenge, **cors}
         )
+
+
+def _bearer(headers: Headers) -> str | None:
+    """The one token in the one Authorization header, if it looks like ours."""
+    values = headers.getlist("authorization")
+    match = _BEARER.fullmatch(values[0]) if len(values) == 1 else None
+    return match[1] if match and looks_like_access_token(match[1]) else None
 
 
 def _missing_scopes(message: dict[str, Any], access: Access) -> list[str]:

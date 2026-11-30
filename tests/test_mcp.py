@@ -311,12 +311,24 @@ def test_bodies_are_capped_at_64_kb(ai: Caller) -> None:
     assert ai.http.post("/mcp", content=chunks(), headers=headers).status_code == 413
 
 
-def test_bad_tokens_are_rate_limited_per_address(
+def test_guessing_tokens_is_rate_limited_per_address(
     connector: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(endpoint, "BAD_TOKEN_PER_IP", Limit("t-bad", 3, 60))
-    codes = [Caller(connector, None).rpc("ping").status_code for _ in range(5)]
-    assert codes == [401, 401, 401, 429, 429]
+    guess = Caller(connector, "kha_" + "x" * 43)
+    assert [guess.rpc("ping").status_code for _ in range(5)] == [401, 401, 401, 429, 429]
+
+
+def test_one_broken_app_cannot_lock_out_others_at_the_same_address(
+    connector: TestClient, ai: Caller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(endpoint, "BAD_TOKEN_PER_IP", Limit("t-bad", 1, 60))
+    guess = Caller(connector, "kha_" + "x" * 43)
+    assert [guess.rpc("ping").status_code for _ in range(2)] == [401, 429]
+    # Good tokens, first calls without one, and malformed ones are unaffected.
+    assert ai.rpc("ping").status_code == 200
+    for token in (None, "nonsense"):
+        assert Caller(connector, token).rpc("ping").status_code == 401
 
 
 def test_requests_are_rate_limited_per_person(ai: Caller, monkeypatch: pytest.MonkeyPatch) -> None:

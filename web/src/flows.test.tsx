@@ -239,7 +239,8 @@ describe('account', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Keep every job application in one place' }),
     ).toBeInTheDocument()
-    expect(document.title).toBe('Job application tracker · Kazi Hakika')
+    // Set by an effect, which may run just after the heading appears.
+    await waitFor(() => expect(document.title).toBe('Job application tracker · Kazi Hakika'))
     for (const link of screen.getAllByRole('link', { name: 'Create a free account' })) {
       expect(link).toHaveAttribute('href', '/signup')
     }

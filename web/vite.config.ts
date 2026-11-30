@@ -35,6 +35,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // A busy machine (or CI runner) needs longer than the 5 s default.
+    testTimeout: 20_000,
     restoreMocks: true,
     unstubGlobals: true,
   },

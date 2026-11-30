@@ -358,3 +358,24 @@ def test_a_database_fault_while_sending_a_reset_is_logged_by_code_only(
     assert client.post("/api/auth/password-reset/request", json=body).status_code == 202
     assert "database error sending a reset" in caplog.text
     assert "nobody@" not in caplog.text
+
+
+def test_losing_a_race_on_the_email_says_nothing_about_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from collections.abc import Callable
+
+    import app.routers.auth as auth_router
+
+    hash_password: Callable[[str], str] = vars(auth_router)["hash_password"]
+    body = {"email": "both@example.com", "password": PASSWORD}
+
+    def other_first(password: str) -> str:
+        monkeypatch.setattr(auth_router, "hash_password", hash_password)
+        first = client.post("/api/auth/signup", json={**body, "handle": "quicker"})
+        assert first.status_code == 202
+        return hash_password(password)
+
+    monkeypatch.setattr(auth_router, "hash_password", other_first)
+    late = client.post("/api/auth/signup", json={**body, "handle": "slower"})
+    assert (late.status_code, late.json()) == (202, auth_router.CHECK_EMAIL)

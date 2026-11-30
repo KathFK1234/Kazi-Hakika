@@ -188,8 +188,11 @@ def signup(
     try:
         db.flush()
     except IntegrityError:
-        # Lost a race on the same email or handle.
+        # Lost a race on the same email or handle. Only the handle may be
+        # named: a 409 for the email would say it has an account.
         db.rollback()
+        if db.scalar(select(User.id).where(User.handle == body.handle)) is None:
+            return CHECK_EMAIL
         raise HTTPException(status.HTTP_409_CONFLICT, detail="That handle is taken.") from None
     token = _issue_token(db, user.id, "verify_email", VERIFY_TTL)
     db.commit()

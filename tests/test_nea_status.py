@@ -1,0 +1,20 @@
+import pytest
+
+from app.services.checking import is_licensed
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        "Not licensed", "Unlicensed", "UNREGISTERED", "Licence expired", "Suspended until 2027",
+        "Revoked (2025)", "De-registered", "deregistered", "Cancelled", "Inactive", "Invalid",
+        "No licence", "Non-compliant", "Pending renewal", "Under suspension", "Blacklisted",
+    ],
+)  # fmt: skip
+def test_any_wording_of_unlicensed_is_unlicensed(status: str) -> None:
+    assert not is_licensed(status)
+
+
+@pytest.mark.parametrize("status", ["licensed", "Active", "Valid", "Registered", "Licence renewed"])
+def test_licensed_wordings_still_count(status: str) -> None:
+    assert is_licensed(status)

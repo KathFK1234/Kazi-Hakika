@@ -6,6 +6,7 @@ for the whole service; past either cap the checks still run, with the
 network facts marked unknown, so nobody is refused a check.
 """
 
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -34,8 +35,13 @@ from app.services.verify import verdict as verdict_of
 
 OUTBOUND_PER_ACTOR = Limit("outbound", 20, 3600)
 OUTBOUND_ALL = Limit("outbound-all", 600, 3600)
-# Licence statuses that mean "not licensed" in an uploaded NEA list.
-UNLICENSED = frozenset({"revoked", "suspended", "expired", "deregistered", "inactive", "cancelled"})
+# Words in an uploaded NEA list's status that mean "not licensed", wherever
+# they stand: "Not licensed", "Licence expired", "Suspended until 2027".
+_UNLICENSED = re.compile(
+    r"\b(?:not?|non|un(?:licen|regist)\w*|revo\w*|suspend\w*|suspension|expir\w*|laps\w*"
+    r"|de-?regist\w*|de-?list\w*|inactive|invalid|cancel\w*|withdrawn|terminat\w*|blacklist\w*"
+    r"|banned|closed|pending|refused|rejected|denied)\b"
+)
 
 # Lookups hold a request thread for up to ~10 s. With one worker and ~40
 # threads, a burst could stall every other request, so at most this many
@@ -59,9 +65,13 @@ class CheckRun:
         return self.paused is not None
 
 
+def is_licensed(status: str) -> bool:
+    return _UNLICENSED.search(status.lower()) is None
+
+
 def nea_keys(db: Session) -> frozenset[str]:
     rows = db.execute(select(NeaAgency.name_key, NeaAgency.licence_status)).all()
-    return frozenset(key for key, status in rows if status.strip().lower() not in UNLICENSED)
+    return frozenset(key for key, status in rows if is_licensed(status))
 
 
 def run_checks(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type BoardRole, type ReportReason } from '../api'
 import { useAuth } from '../auth-context'
@@ -43,9 +43,25 @@ export function BoardPage() {
     [params],
   )
 
+  // The fields keep what was typed, so after Back, or the Board link, they
+  // are set to the filters in use.
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    for (const key of FILTER_KEYS) {
+      const field = form.current?.elements.namedItem(key)
+      const value = params.get(key) ?? ''
+      if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = value === 'true'
+      else if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = value
+    }
+  }, [params])
+
+  // Goes up with every new search, so a late "more" knows it's out of date.
+  const search = useRef(0)
+
   // First page for the current filters; a slower, older reply never wins.
   useEffect(() => {
     let active = true
+    search.current += 1
     api.listBoard(queryFor(0)).then(
       (page) => {
         if (!active) return
@@ -67,15 +83,17 @@ export function BoardPage() {
   }, [queryFor])
 
   async function more(offset: number) {
+    const mine = search.current
     setLoading(true)
     try {
       const page = await api.listBoard(queryFor(offset))
+      if (mine !== search.current) return
       setRoles((prev) => [...prev, ...page.items])
       setNextOffset(page.next_offset)
     } catch (e) {
-      setError(errorMessage(e))
+      if (mine === search.current) setError(errorMessage(e))
     } finally {
-      setLoading(false)
+      if (mine === search.current) setLoading(false)
     }
   }
 
@@ -115,7 +133,7 @@ export function BoardPage() {
         guarantee: never pay to apply.
       </p>
 
-      <form className="filters" onSubmit={applyFilters} aria-label="Filter roles">
+      <form ref={form} className="filters" onSubmit={applyFilters} aria-label="Filter roles">
         <div className="filter-search">
           <div className="field">
             <label htmlFor="f-q">Search</label>

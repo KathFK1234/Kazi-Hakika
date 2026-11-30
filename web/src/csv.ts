@@ -3,7 +3,7 @@ const CHUNK = 50_000
 
 /** Split a CSV into pieces under CHUNK characters, each starting with the header row. */
 export function chunkCsv(text: string, size = CHUNK): string[] {
-  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  const lines = text.split(/\r\n|\r|\n/)
   const header = lines.shift() ?? ''
   const chunks: string[] = []
   let current: string[] = []

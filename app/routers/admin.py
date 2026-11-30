@@ -168,11 +168,16 @@ def restore(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
 def parse_nea_csv(text: str) -> list[tuple[str, str]]:
     """(name, licence status) rows. Needs a header with a name column
     ("name", "agency" or "agency name"); a status column is optional."""
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")))
     try:
-        header = [h.strip().lower() for h in next(reader)]
-    except StopIteration:
+        # newline=None: lines may end the Windows, Unix or old Mac way.
+        table = list(csv.reader(io.StringIO(text.lstrip("﻿"), newline=None)))
+    except csv.Error:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail="That file couldn't be read as a CSV."
+        ) from None
+    if not table:
         return []
+    header = [h.strip().lower() for h in table[0]]
     name_col = next(
         (i for i, h in enumerate(header) if h in ("name", "agency", "agency name")), None
     )
@@ -183,7 +188,7 @@ def parse_nea_csv(text: str) -> list[tuple[str, str]]:
         )
     status_col = next((i for i, h in enumerate(header) if "status" in h), None)
     rows = []
-    for row in reader:
+    for row in table[1:]:
         if len(row) <= name_col or not row[name_col].strip():
             continue
         status_value = (

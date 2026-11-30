@@ -1300,8 +1300,15 @@ input[type='radio'] {
 }
 
 /* Connecting AI apps */
-.consent .client-name {
+/* Large text on a small phone: long words wrap instead of widening the page. */
+.consent,
+.app-list,
+.form-page h1 {
   overflow-wrap: anywhere;
+}
+
+.consent .check > span {
+  min-width: 0;
 }
 
 .consent-host {

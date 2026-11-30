@@ -27,6 +27,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return current ?? null
   }, [])
 
+  const forget = useCallback(() => {
+    setCsrfToken('')
+    setMe(null)
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await api.logout()
@@ -35,9 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // and on a shared computer they need to know.
       if (!(error instanceof ApiError && error.status === 401)) throw error
     }
-    setCsrfToken('')
-    setMe(null)
-  }, [])
+    forget()
+  }, [forget])
 
   useEffect(() => {
     let active = true
@@ -51,6 +55,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ me, loading, refresh, logout }), [me, loading, refresh, logout])
+  const value = useMemo(() => ({ me, loading, refresh, logout, forget }), [me, loading, refresh, logout, forget])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

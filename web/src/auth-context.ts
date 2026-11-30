@@ -6,6 +6,8 @@ export type AuthState = {
   loading: boolean
   refresh: () => Promise<Me | null>
   logout: () => Promise<void>
+  /** The server has ended the session: show nobody as signed in, without asking it. */
+  forget: () => void
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

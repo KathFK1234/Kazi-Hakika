@@ -1,5 +1,5 @@
 import { useTitle } from '../useTitle'
-import { useEffect, useState, type FormEvent } from 'react'
+import { startTransition, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, type CheckinInterval, type DigestPreview, type DiraSettings } from '../api'
 import { useAuth } from '../auth-context'
@@ -10,7 +10,7 @@ import { useFeatures } from '../features'
 
 export function SettingsPage() {
   useTitle('Settings')
-  const { me, refresh } = useAuth()
+  const { me, refresh, forget } = useAuth()
   const { dira } = useFeatures()
   const navigate = useNavigate()
   const [preview, setPreview] = useState<DigestPreview | null>(null)
@@ -51,8 +51,10 @@ export function SettingsPage() {
     setError(null)
     try {
       await api.deleteAccount(confirm, removePosts)
-      await refresh()
+      // Together (moving page is a transition too): signed out but still here,
+      // they would be sent to /login.
       navigate('/goodbye')
+      startTransition(forget)
     } catch (e) {
       setError(errorMessage(e))
       setDeleting(false)

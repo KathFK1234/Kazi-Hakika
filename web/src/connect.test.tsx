@@ -61,8 +61,12 @@ describe('consent page', () => {
     await user.click(await screen.findByRole('checkbox', { name: /Share roles/ }))
     await user.click(screen.getByRole('checkbox', { name: /Add and update/ }))
     const allow = screen.getByRole('button', { name: 'Allow' })
-    expect(allow).toBeDisabled() // until the page has settled
-    await waitFor(() => expect(allow).toBeEnabled(), { timeout: 2000 })
+    // Until the page has settled, a click does nothing, but focus stays.
+    expect(allow).toHaveAttribute('aria-disabled', 'true')
+    await user.click(allow)
+    expect(allow).toHaveFocus()
+    expect(calls.some((c) => c.path === '/api/oauth/decision')).toBe(false)
+    await waitFor(() => expect(allow).toHaveAttribute('aria-disabled', 'false'), { timeout: 2000 })
     await user.click(allow)
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith('https://app.example/cb?code=1'))
     const call = calls.find((c) => c.path === '/api/oauth/decision')
@@ -106,7 +110,10 @@ describe('consent page', () => {
     renderAt('/oauth/authorize' + QUERY)
     await userEvent.click(await screen.findByRole('checkbox'))
     await new Promise((r) => setTimeout(r, 900))
-    expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled()
+    const allow = screen.getByRole('button', { name: 'Allow' })
+    expect(allow).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(allow)
+    expect(leaveTo).not.toHaveBeenCalled()
   })
 
   it('warns about programs on this computer', async () => {

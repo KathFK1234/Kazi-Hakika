@@ -131,6 +131,7 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (!settled || ticked.length === 0) return
     void decide(true)
   }
 
@@ -192,7 +193,8 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
           <button type="button" disabled={busy} onClick={() => void decide(false)}>
             Don&apos;t allow
           </button>
-          <button className="primary" disabled={busy || !settled || ticked.length === 0}>
+          {/* aria-disabled, not disabled: a disabled button drops keyboard focus. */}
+          <button className="primary" disabled={busy} aria-disabled={!settled || ticked.length === 0}>
             {busy ? 'Connecting…' : 'Allow'}
           </button>
         </div>

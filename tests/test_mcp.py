@@ -814,3 +814,16 @@ def test_share_attempts_are_limited_too(ai: Caller, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(tools, "SHARES_PER_USER", Limit("t-share", 1, 60))
     ai.call("share_role_to_board", **ROLE)
     assert "Too many" in ai.fails("share_role_to_board", **ROLE)
+
+
+def test_search_results_name_passed_checks_and_explain_the_rest(
+    ai: Caller, owner_engine: Engine
+) -> None:
+    _established(owner_engine, "wanjiru")
+    ai.call("share_role_to_board", **{**ROLE, "company_name": "Somebody Else"})
+    found = ai.call("search_board")["roles"][0]
+    full = ai.call("check_job", url=ROLE["job_url"], text=GOOD_TEXT, company="Somebody Else")
+    ids = {c["id"] for c in full["checks"]}
+    assert set(found["passed"]) | {c["id"] for c in found["checks"]} == ids
+    assert all(c["result"] != "pass" and c["detail"] for c in found["checks"])
+    assert "domain_match" in {c["id"] for c in found["checks"]}

@@ -179,6 +179,18 @@ def _role(role: board.BoardRoleOut) -> dict[str, Any]:
     return role.model_dump(mode="json", exclude={"mine", "pending_review"})
 
 
+def _found(role: board.BoardRoleOut) -> dict[str, Any]:
+    """A search result: every check's outcome, but the wording only of those
+    that say something. Passing checks are most of a page, and all the same."""
+    data = _role(role)
+    checks = data.pop("checks")
+    data["passed"] = [c["id"] for c in checks if c["result"] == "pass"]
+    data["checks"] = [
+        {k: c[k] for k in ("id", "result", "detail")} for c in checks if c["result"] != "pass"
+    ]
+    return data
+
+
 def list_applications(ctx: ToolContext, args: ListArgs) -> dict[str, Any]:
     with ctx.user_db() as db:
         page = applications.find_applications(
@@ -252,7 +264,7 @@ def search_board(ctx: ToolContext, args: SearchArgs) -> dict[str, Any]:
             limit=args.limit,
         )
     return {
-        "roles": [_role(r) for r in page.items],
+        "roles": [_found(r) for r in page.items],
         "total": page.total,
         "next_offset": page.next_offset,
     }

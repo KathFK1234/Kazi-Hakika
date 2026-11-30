@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, ApiError, SCOPE_LABELS, type ConsentInfo, type ConsentParams, type Scope } from '../api'
 import { useAuth } from '../auth-context'
@@ -99,7 +99,9 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
   const { me, logout } = useAuth()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const [ticked, setTicked] = useState<Scope[]>(info.scopes)
+  // Only reading starts ticked: anything that writes is the person's to add.
+  const [ticked, setTicked] = useState<Scope[]>(info.scopes.filter((s) => s === 'tracker:read'))
+  const needId = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
@@ -167,6 +169,9 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
       <form onSubmit={submit}>
         <fieldset className="consent-scopes">
           <legend>It may</legend>
+          {info.scopes.some((s) => s !== 'tracker:read') && (
+            <p className="hint">Tick only what you want it to do. Leave the rest unticked, or add it later by connecting again.</p>
+          )}
           {info.scopes.map((scope) => (
             <label className="check" key={scope}>
               <input
@@ -191,13 +196,22 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
           ). It stays connected until you disconnect it in Settings, or for 30
           days after it last renews its access.
         </p>
+        {/* Always there, so a screen reader hears it fill. */}
+        <p role="status" id={needId}>
+          {ticked.length === 0 && 'Tick at least one permission to allow this app, or choose “Don’t allow”.'}
+        </p>
         <FormError message={error} />
         <div className="form-actions">
           <button type="button" disabled={busy} onClick={() => void decide(false)}>
             Don&apos;t allow
           </button>
           {/* aria-disabled, not disabled: a disabled button drops keyboard focus. */}
-          <button className="primary" disabled={busy} aria-disabled={!settled || ticked.length === 0}>
+          <button
+            className="primary"
+            disabled={busy}
+            aria-disabled={!settled || ticked.length === 0}
+            aria-describedby={ticked.length === 0 ? needId : undefined}
+          >
             {busy ? 'Connecting…' : 'Allow'}
           </button>
         </div>

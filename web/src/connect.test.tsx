@@ -52,16 +52,15 @@ describe('consent page', () => {
     expect(screen.getByText(/may be outside Kenya/)).toBeInTheDocument()
     // A new tab: following it must not lose the request.
     expect(screen.getByRole('link', { name: /how your data is used/ })).toHaveAttribute('target', '_blank')
-    boxes.forEach((b) => expect(b).toBeChecked())
+    // Reading only: both write permissions wait to be ticked.
+    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([true, false, false])
   })
 
   it('sends only what was ticked, with the CSRF token, then goes to the returned address', async () => {
     const calls = mockApi(BASE)
     renderAt('/oauth/authorize' + QUERY)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('checkbox', { name: /Share roles/ }))
-    await user.click(screen.getByRole('checkbox', { name: /Add and update/ }))
-    const allow = screen.getByRole('button', { name: 'Allow' })
+    const allow = await screen.findByRole('button', { name: 'Allow' })
     // Until the page has settled, a click does nothing, but focus stays.
     expect(allow).toHaveAttribute('aria-disabled', 'true')
     await user.click(allow)
@@ -92,10 +91,54 @@ describe('consent page', () => {
     const user = userEvent.setup()
     const read = await screen.findByRole('checkbox', { name: /Read your applications/ })
     const write = screen.getByRole('checkbox', { name: /Add and update/ })
+    await user.click(write)
     await user.click(read)
     expect(write).not.toBeChecked()
     await user.click(write)
     expect(read).toBeChecked()
+  })
+
+  it('sends the write permissions a person ticks, by keyboard', async () => {
+    const calls = mockApi(BASE)
+    renderAt('/oauth/authorize' + QUERY)
+    const user = userEvent.setup()
+    const write = await screen.findByRole('checkbox', { name: /Add and update/ })
+    const share = screen.getByRole('checkbox', { name: /Share roles/ })
+    screen.getByRole('checkbox', { name: /Read your applications/ }).focus()
+    await user.tab()
+    expect(write).toHaveFocus()
+    await user.keyboard(' ')
+    await user.tab()
+    expect(share).toHaveFocus()
+    await user.keyboard(' ')
+    const allow = screen.getByRole('button', { name: 'Allow' })
+    await waitFor(() => expect(allow).toHaveAttribute('aria-disabled', 'false'), { timeout: 2000 })
+    allow.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(leaveTo).toHaveBeenCalled())
+    expect(calls.find((c) => c.path === '/api/oauth/decision')?.body).toMatchObject({
+      scopes: ['tracker:read', 'tracker:write', 'board:write'],
+    })
+  })
+
+  it.each([['tracker:write'], ['board:write']])('starts with nothing ticked for an app asking only for %s', async (scope) => {
+    const calls = mockApi({ ...BASE, 'POST /api/oauth/request': { ...INFO, scopes: [scope] } })
+    renderAt('/oauth/authorize' + QUERY)
+    const user = userEvent.setup()
+    const box = await screen.findByRole('checkbox')
+    const allow = screen.getByRole('button', { name: 'Allow' })
+    expect(box).not.toBeChecked()
+    // Said to everyone, and tied to the button that doesn't work yet.
+    expect(screen.getByRole('status')).toHaveTextContent('Tick at least one permission')
+    expect(allow).toHaveAccessibleDescription(/Tick at least one permission/)
+    await new Promise((r) => setTimeout(r, 900))
+    await user.click(allow)
+    expect(calls.some((c) => c.path === '/api/oauth/decision')).toBe(false)
+    await user.click(box)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    await user.click(allow)
+    await waitFor(() => expect(leaveTo).toHaveBeenCalled())
+    expect(calls.find((c) => c.path === '/api/oauth/decision')?.body).toMatchObject({ scopes: [scope] })
   })
 
   it('can refuse straight away', async () => {
@@ -257,6 +300,7 @@ describe('docs page', () => {
     expect(screen.getByRole('heading', { name: 'Claude' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'ChatGPT' })).toBeInTheDocument()
     expect(screen.getAllByText(/checked\s+30 November 2026/)).toHaveLength(2)
+    expect(screen.getByText(/start unticked/)).toBeInTheDocument()
   })
 
   it('works for visitors', async () => {

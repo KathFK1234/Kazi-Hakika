@@ -22,7 +22,7 @@ from app.services.oauth import check_access, clean_client_name, valid_redirect_u
 from app.services.ratelimit import Limit
 from tests.conftest import make_settings
 from tests.helpers import PASSWORD, signed_in, token_from
-from tests.oauth_helpers import ISSUER, REDIRECT, RESOURCE, Flow, bare, register
+from tests.oauth_helpers import ALL_SCOPES, ISSUER, REDIRECT, RESOURCE, Flow, bare, register
 
 
 @pytest.fixture
@@ -1015,3 +1015,26 @@ def test_what_an_exchange_refers_to_can_vanish_meanwhile(
     r = flow.token(code=code)
     assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
     assert _count(owner_engine, "oauth_tokens") == 0
+
+
+@pytest.mark.parametrize("ticked", ["tracker:read", "tracker:read tracker:write", "board:write"])
+def test_what_was_ticked_is_all_there_is_through_every_refresh(me: TestClient, ticked: str) -> None:
+    """Asked for everything; whatever the app asks for later, it keeps only this."""
+    flow = Flow(me)
+    tokens = flow.connect(scopes=ticked.split())
+    for _ in range(3):
+        assert tokens["scope"] == ticked
+        access = check_access(_sessions(me), RESOURCE, tokens["access_token"])
+        assert access is not None and access.scopes == set(ticked.split())
+        tokens = flow.refresh(tokens["refresh_token"], scope=ALL_SCOPES).json()
+
+
+@pytest.mark.parametrize("scope", ["tracker:write", "board:write", "tracker:write board:write"])
+def test_an_app_asking_only_to_write_gets_nothing_unticked(me: TestClient, scope: str) -> None:
+    flow = Flow(me, scope=scope)
+    assert flow.decide(scopes=[]).status_code == 422
+    # Reading was never asked for, so a page sending it changes nothing.
+    assert flow.decide(scopes=["tracker:read"]).status_code == 422
+    refused = flow.decide(approve=False, scopes=scope.split())
+    assert "error=access_denied" in refused.json()["return_to"]
+    assert "code=" not in refused.json()["return_to"]

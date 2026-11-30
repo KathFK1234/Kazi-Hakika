@@ -85,9 +85,9 @@ function Guides() {
   return (
     <>
       <p>
-        The connector lets your assistant read your tracker, look up deadlines, search the board and check a job. If you
-        allow it, it can also add and update roles, or share a role on the board. You choose which when you connect, and
-        can <Link to="/connected-apps">disconnect it</Link> at any time.
+        The connector lets your assistant read your tracker, look up deadlines, search the board and check a job. It can
+        also add and update roles, or share a role on the board, but only if you tick those boxes when you connect: they
+        start unticked. You can <Link to="/connected-apps">disconnect it</Link> at any time.
       </p>
       <p>The server address, exactly as it must be entered:</p>
       <p className="server-address">
@@ -137,6 +137,10 @@ function Guides() {
 
       <h3>Good to know</h3>
       <ul>
+        <li>
+          If it says it doesn&apos;t have permission for something you want, connect it again and tick that box. The new
+          connection replaces the old one, so tick everything you want it to keep.
+        </li>
         <li>Your assistant should ask before it adds or changes anything. Read what it proposes.</li>
         <li>It can&apos;t delete roles, see your email address or password, apply for a job or email anyone.</li>
         <li>What it reads is then handled under that AI company&apos;s terms, outside Kazi Hakika.</li>

@@ -97,7 +97,8 @@ export function PrivacyPage() {
               you connected it and roughly when it was last used, and scrambled (hashed) copies of its access keys.
             </li>
             <li>
-              Through the connection it can read what you allowed: your applications, with their notes and salary notes.
+              Through the connection it can do only what you ticked. Reading your applications, with their notes and
+              salary notes, starts ticked; adding or changing them, and sharing roles on the board, start unticked.
               It never gets your email address, your password or your Dira check-ins. If it shares a role on the board for you, it sees your handle, as everyone does. What it reads leaves Kazi
               Hakika and is handled by that company (for example Anthropic or OpenAI, in the United States) under its own
               terms, and may be kept in your chats there.

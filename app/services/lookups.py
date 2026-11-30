@@ -16,13 +16,15 @@ URLs, so it guards against server-side request forgery:
 import ipaddress
 import json
 import socket
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from time import monotonic
+from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
@@ -115,6 +117,56 @@ def resolve_target(url: str, resolver: Resolver) -> Target:
     return Target(pinned, host, host_header, parts.scheme == "https")
 
 
+class _Cutoff:
+    """Hangs up at the deadline, whatever the other end is doing. httpx's
+    timeouts start again with every byte, so a site sending one a second
+    would keep a worker (and the daily job) busy for as long as it liked."""
+
+    def __init__(self, deadline: float) -> None:
+        self._lock = threading.Lock()
+        self._sockets: list[socket.socket] = []
+        self._over = False
+        self._timer = threading.Timer(max(deadline - monotonic(), 0), self._cut)
+        self._timer.daemon = True
+
+    def __enter__(self) -> _Cutoff:
+        self._timer.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._timer.cancel()
+        with self._lock:
+            self._over = True
+            for sock in self._sockets:
+                sock.close()
+            self._sockets.clear()
+
+    def trace(self, name: str, info: dict[str, Any]) -> None:
+        """httpx calls this at each step of a request. A copy of the socket
+        is kept, because TLS takes the original over."""
+        if name != "connection.connect_tcp.complete":
+            return
+        sock = info["return_value"].get_extra_info("socket")
+        if not isinstance(sock, socket.socket):
+            return
+        with self._lock:
+            if not self._over:
+                self._sockets.append(sock.dup())
+                return
+        _hang_up(sock)
+
+    def _cut(self) -> None:
+        with self._lock:
+            self._over = True
+            for sock in self._sockets:
+                _hang_up(sock)
+
+
+def _hang_up(sock: socket.socket) -> None:
+    with suppress(OSError):
+        sock.shutdown(socket.SHUT_RDWR)
+
+
 class Fetcher:
     def __init__(
         self, resolver: Resolver = system_resolver, transport: httpx.BaseTransport | None = None
@@ -131,7 +183,7 @@ class Fetcher:
         )
 
     def _follow(
-        self, client: httpx.Client, method: str, url: str, deadline: float
+        self, client: httpx.Client, method: str, url: str, deadline: float, cutoff: _Cutoff
     ) -> httpx.Response:
         """Send, following up to MAX_REDIRECTS, re-checking every hop. Streams:
         the caller closes the response and reads the body only if it must."""
@@ -145,7 +197,10 @@ class Fetcher:
                 target.url,
                 headers={"Host": target.host_header, "Accept": "*/*"},
                 timeout=httpx.Timeout(remaining),
-                extensions={"sni_hostname": target.host} if target.https else {},
+                extensions={
+                    "trace": cutoff.trace,
+                    **({"sni_hostname": target.host} if target.https else {}),
+                },
             )
             response = client.send(request, stream=True)
             location = response.headers.get("location")
@@ -163,10 +218,10 @@ class Fetcher:
         allowed. None: unknown (timed out, or the site refuses bot checks)."""
         deadline = monotonic() + TIMEOUT_SECONDS
         try:
-            with self._client() as client:
+            with self._client() as client, _Cutoff(deadline) as cutoff:
                 status = 0
                 for method in ("HEAD", "GET"):
-                    with closing(self._follow(client, method, url, deadline)) as response:
+                    with closing(self._follow(client, method, url, deadline, cutoff)) as response:
                         status = response.status_code
                     if 200 <= status < 300:
                         return True
@@ -180,8 +235,9 @@ class Fetcher:
         except TimeoutError, httpx.TimeoutException:
             return None
         except httpx.HTTPError, httpx.InvalidURL, OSError, ValueError:
-            # Malformed URLs and odd answers: the link doesn't open.
-            return False
+            # Malformed URLs and odd answers: the link doesn't open. Unless we
+            # hung up on it, which says nothing about the link.
+            return None if monotonic() >= deadline else False
 
     def rdap_registered_on(self, domain: str) -> tuple[bool, date | None]:
         """(answered, registration date). answered=False means try again later."""
@@ -189,7 +245,10 @@ class Fetcher:
         try:
             with (
                 self._client() as client,
-                closing(self._follow(client, "GET", RDAP_URL.format(domain), deadline)) as response,
+                _Cutoff(deadline) as cutoff,
+                closing(
+                    self._follow(client, "GET", RDAP_URL.format(domain), deadline, cutoff)
+                ) as response,
             ):
                 if response.status_code == 404:
                     return True, None

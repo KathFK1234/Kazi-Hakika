@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { api, ApiError, setCsrfToken, type Me } from './api'
 import { AuthContext } from './auth-context'
 
-async function fetchMe(): Promise<Me | null> {
+/** Who is signed in; null if nobody; undefined if the server couldn't say. */
+async function fetchMe(): Promise<Me | null | undefined> {
   try {
     const current = await api.me()
     setCsrfToken(current.csrf_token)
     return current
   } catch (error) {
-    if (!(error instanceof ApiError && error.status === 401)) console.error(error)
+    if (!(error instanceof ApiError && error.status === 401)) return undefined
     setCsrfToken('')
     return null
   }
@@ -20,9 +21,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const current = await fetchMe()
-    setMe(current)
+    // A hiccup (waking up, no signal) signs nobody out.
+    if (current !== undefined) setMe(current)
     setLoading(false)
-    return current
+    return current ?? null
   }, [])
 
   const logout = useCallback(async () => {
@@ -41,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
     fetchMe().then((current) => {
       if (!active) return
-      setMe(current)
+      setMe(current ?? null)
       setLoading(false)
     })
     return () => {

@@ -52,6 +52,8 @@ class SecurityHeadersMiddleware:
                     ]
                     extra.append((b"cross-origin-opener-policy", b"unsafe-none"))
                     extra.append((b"referrer-policy", b"no-referrer"))
+                elif scope["path"] == "/mcp" or scope["path"].startswith("/oauth/"):
+                    extra.append((b"cache-control", b"no-store"))
                 if scope["path"].startswith("/api/"):
                     # Private data must not linger in browser or shared caches
                     # (cybercafés, family phones), including back/forward.

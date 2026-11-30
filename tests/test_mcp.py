@@ -781,3 +781,17 @@ def test_posting_many_at_once_cannot_pass_five_a_day(ai: Caller, owner_engine: E
         t.join()
     with owner_engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM board_roles")).scalar_one() == 5
+
+
+def test_refusals_are_not_cached_either(ai: Caller, connector: TestClient) -> None:
+    answers = [
+        Caller(connector, None).rpc("ping"),
+        ai.rpc("ping", Origin="https://evil.example"),
+        ai.rpc("ping", Host="evil.example"),
+        ai.http.get("/mcp"),
+        connector.get("/oauth/token"),
+        connector.post("/oauth/register", json=[1]),
+    ]
+    for r in answers:
+        assert r.status_code >= 400
+        assert r.headers.get_list("cache-control") == ["no-store"], r.request.url

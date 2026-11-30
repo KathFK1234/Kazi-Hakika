@@ -46,7 +46,10 @@ export function ContextPackButton({ applicationId, label }: { applicationId?: st
         {state.kind === 'busy' ? 'Copying…' : label}
       </button>
       <p role="status" className="context-pack-status">
-        {state.kind === 'copied' && 'Copied. Paste it into your chatbot. It includes your notes, so check it first.'}
+        {state.kind === 'copied' &&
+          (applicationId
+            ? 'Copied. Paste it into your chatbot. It includes your notes on this role, so check it first.'
+            : 'Copied. Paste it into your chatbot. It lists your roles, stages and deadlines, so check it first.')}
         {state.kind === 'shown' && "Your browser didn't allow copying. Copy the text below."}
       </p>
       {state.kind === 'error' && (

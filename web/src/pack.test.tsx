@@ -42,7 +42,7 @@ describe('context pack button', () => {
     })
     render(<ContextPackButton label="Copy" />)
     await user.click(screen.getByRole('button', { name: 'Copy' }))
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('lists your roles'))
     const item = write.mock.calls[0][0][0] as { data: Record<string, Promise<Blob>> }
     expect(await (await item.data['text/plain']).text()).toBe(PACK)
   })

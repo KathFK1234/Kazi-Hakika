@@ -4,7 +4,7 @@ import { useFeatures } from '../features'
 
 export function PrivacyPage() {
   useTitle('Your data')
-  const { dira } = useFeatures()
+  const { dira, connector } = useFeatures()
   return (
     <article className="prose">
       <h1>Your data, in plain words</h1>
@@ -55,7 +55,7 @@ export function PrivacyPage() {
           Resend, a service based in the United States, sends our emails (confirmation, password reset and the daily
           reminder), so it sees your email address and the email&apos;s content, and keeps its own delivery logs.
         </li>
-        <li>So your data is stored and processed outside Kenya, by these two providers only.</li>
+        <li>So your data is stored and processed outside Kenya, by these two providers only (and any AI app you choose to use with it).</li>
         <li>
           To check a job link, our server visits it once and asks rdap.org and the domain&apos;s registry when the
           domain was registered. Those sites see a request from our server, never your details.
@@ -84,6 +84,36 @@ export function PrivacyPage() {
         </>
       )}
 
+      <h2>Using your own AI</h2>
+      <ul>
+        <li>
+          A context pack is made when you press copy and goes only to your own clipboard. We don&apos;t keep it or send
+          it anywhere. Once you paste it into a chatbot, that company handles it under its own terms.
+        </li>
+        {connector ? (
+          <>
+            <li>
+              If you connect an AI app, we store the name and return address it registered with, what you allowed, when
+              you connected it and roughly when it was last used, and scrambled (hashed) copies of its access keys.
+            </li>
+            <li>
+              Through the connection it can read what you allowed: your applications, with their notes and salary notes.
+              It never gets your email address or password. If it shares a role on the board for you, it sees your handle, as everyone does. What it reads leaves Kazi
+              Hakika and is handled by that company (for example Anthropic or OpenAI, in the United States) under its own
+              terms, and may be kept in your chats there.
+            </li>
+            <li>We don&apos;t record what it asked for or what it was sent.</li>
+            <li>
+              Access keys last an hour and renew for as long as the app uses them, up to 30 days between uses. You can{' '}
+              <Link to="/connected-apps">disconnect an app</Link> at any time; its access ends straight away. Resetting
+              your password disconnects every app.
+            </li>
+          </>
+        ) : (
+          <li>Connecting an AI app to your account isn&apos;t switched on, so no app can read your tracker.</li>
+        )}
+      </ul>
+
       <h2>How long we keep it</h2>
       <ul>
         <li>Your account and applications stay until you delete them.</li>
@@ -92,6 +122,12 @@ export function PrivacyPage() {
           Board roles leave the board after their deadline (or 60 days after posting if they have none) and are deleted
           180 days after that. Your reports are deleted with your account.
         </li>
+        {connector && (
+          <li>
+            Connections to AI apps are deleted when you disconnect them, when you delete your account, or after 30 days
+            without use. The app&apos;s own registration, which holds nothing about you, goes after 90 days without use.
+          </li>
+        )}
         <li>Sign-ins expire after 14 days; confirmation and reset links after 24 hours and 1 hour.</li>
       </ul>
 

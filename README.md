@@ -4,7 +4,7 @@
 
 A free job-application tracker with a community board of verified roles, built first for tech job seekers in Kenya. *Kazi hakika* means "verified work" in Kiswahili. The platform never promises anyone a job: it helps you keep track of your applications and spot fake ads.
 
-> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Built but switched off: Dira career check-ins (`DIRA_ENABLED`). Next: the connector for your own AI.
+> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot. Built but switched off: Dira career check-ins (`DIRA_ENABLED`) and the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`).
 
 ## What it does
 
@@ -13,7 +13,8 @@ A free job-application tracker with a community board of verified roles, built f
 - A shared board (`/board`) of roles people found, each run through those checks, reportable, and saved to your tracker in one tap. Moderators (`/admin`) review new posters and reported roles and load the NEA licensed-agency list.
 - Dira (`/dira`, off until `DIRA_ENABLED` is set): opt-in career check-ins every 4, 6 or 8 weeks, a timeline of how your direction changes, patterns from your own tracker, and wins, learnings and goals.
 - Export everything as JSON, and delete your account for good.
-- Coming later: a connector so your own AI assistant can help with your applications.
+- Context pack: a button that copies Markdown (coaching rules, pipeline summary, the role you picked) to paste into any chatbot. Nothing is sent anywhere. The same rules download as a file, and `/connect` explains both.
+- Connector (off until `CONNECTOR_ENABLED` is set): an OAuth 2.1 server and an MCP endpoint at `/mcp`, so a person's own Claude or ChatGPT can read and, with permission, update their tracker. `/connected-apps` lists and disconnects apps.
 
 ## Principles
 
@@ -26,13 +27,14 @@ A free job-application tracker with a community board of verified roles, built f
 
 ## Architecture
 
-One FastAPI service serves the API and the built React frontend, alongside one Postgres database and one daily cron job.
+One FastAPI service serves the API, the built React frontend and the MCP endpoint, alongside one Postgres database and one daily cron job.
 
 | Layer | Choice |
 | --- | --- |
 | API | Python 3.15 (3.14+ supported), FastAPI, Pydantic v2 |
 | Database | PostgreSQL, SQLAlchemy 2, Alembic, row-level security |
 | Frontend | React + TypeScript (Vite), built into `app/static` |
+| MCP | Official MCP Python SDK, streamable HTTP (stateless, JSON answers) at `/mcp`; own OAuth 2.1 server |
 | Email | Resend (HTTPS API, 5 s timeout), behind a daily send budget |
 
 ## Run it locally
@@ -60,7 +62,7 @@ Open http://localhost:8000. For frontend work, run `npm run dev` in `web/` (it p
 
 Each user's rows are protected twice: every query filters by the signed-in user, and Postgres row-level security (`FORCE`d, so it applies to the table owner too) only shows rows whose `user_id` matches `app.user_id`. That setting is made transaction-local at the start of every transaction, so a pooled connection never carries one user's identity into another request. The app connects as `kazi_app`, which is not a superuser, cannot bypass RLS and owns no tables. For that role, stage history is append-only: it can add events but not change or delete them (deleting an application or account still removes them by cascade).
 
-RLS covers the tracker tables (`applications`, `stage_events`) and Dira's (`checkins`, `entries`), all `FORCE`d. The board has its own policies: anyone reads approved posts that are verified or unverified, posters see their own whatever their status, only admins and the daily job change a post's status, and posters delete only their own. Reports are seen only by the reporter and admins; a trigger keeps each post's report count and hides it at three reports. Admin rights come only from the `ADMIN_EMAILS` variable, applied by the owner on start: `kazi_app` has no privilege on `users.is_admin`, and the policies also require a confirmed email. The daily job declares itself per transaction (`app.job`), like `app.user_id`. The account tables (`users`, `sessions`, `auth_tokens`) have to be read before anyone is signed in (to log in, or to check a session or reset link), so they're guarded by the code alone: only the auth and account endpoints touch them, always by the signed-in user's ID or by a hashed token.
+RLS covers the tracker tables (`applications`, `stage_events`), Dira's (`checkins`, `entries`) and the connector's (`oauth_grants`, `oauth_codes`, `oauth_tokens`), all `FORCE`d. The board has its own policies: anyone reads approved posts that are verified or unverified, posters see their own whatever their status, only admins and the daily job change a post's status, and posters delete only their own. Reports are seen only by the reporter and admins; a trigger keeps each post's report count and hides it at three reports. Admin rights come only from the `ADMIN_EMAILS` variable, applied by the owner on start: `kazi_app` has no privilege on `users.is_admin`, and the policies also require a confirmed email. The daily job declares itself per transaction (`app.job`), like `app.user_id`. The account tables (`users`, `sessions`, `auth_tokens`) have to be read before anyone is signed in (to log in, or to check a session or reset link), so they're guarded by the code alone: only the auth and account endpoints touch them, always by the signed-in user's ID or by a hashed token.
 
 Logs never hold request bodies, email addresses or database values: database errors are logged by SQLSTATE and constraint name only. The plain-language notice for users is at `/privacy`.
 
@@ -79,11 +81,25 @@ Logs never hold request bodies, email addresses or database values: database err
 
 With Dira on, users whose check-in is due get a reminder: inside that day's digest if they get one (still one email a day), otherwise a link-only email from the budget left after the digest reserve, once per check-in period. The job also looks after the board: it re-checks up to 200 links a day (4 at a time, inside a 10-minute cap), archives roles past their deadline (or 60 days old without one) and deletes archived roles after 180 days.
 
-The same job deletes accounts whose email was never confirmed and which never tracked a role, 30 days after sign-up. Signed-in users can see what their next digest would hold under Settings (`/api/account/digest-preview`), and the export in Settings includes their account, applications, stage history and active sign-ins.
+The same job deletes accounts whose email was never confirmed and which never tracked a role, 30 days after sign-up. Signed-in users can see what their next digest would hold under Settings (`/api/account/digest-preview`), and the export in Settings includes their account, applications, stage history, active sign-ins and connected apps.
 
 ### Job checks and outbound requests
 
 The rules live in `app/services/verify.py` as pure functions (no AI). The only code that requests user-supplied URLs is `app/services/lookups.py`: http(s) on ports 80/443, every hop resolved first and refused unless all its addresses are public, the request pinned to the checked address with the real name in Host and TLS, a 5-second deadline, at most 3 redirects, no bodies read for link checks. Domain age comes from RDAP via rdap.org (which covers `.ke` through KENIC), cached 7 days per domain. Lookups are capped at 20 an hour per person (or IP) and 600 an hour overall; past a cap the checks still run with those facts marked unknown. Nothing about URLs or ad text is logged.
+
+### The connector (OAuth and MCP)
+
+Off by default. While `CONNECTOR_ENABLED` is off, the OAuth endpoints, `/mcp` and the discovery documents don't exist (404) and the MCP SDK isn't imported. Listing and disconnecting connected apps always works.
+
+- OAuth 2.1 (`app/services/oauth.py`): open registration (RFC 7591) for public clients only, authorization code with PKCE S256, refresh, revocation (RFC 7009), discovery (RFC 8414, RFC 9728), `iss` in every answer (RFC 9207), tokens bound to `<BASE_URL>/mcp` (RFC 8707). Written against the MCP 2026-07-28 authorization spec.
+- Registered names and addresses are untrusted: names are cleaned to one printable line, redirect URIs must be https with a real host name (or http on this computer) and match as exact strings, with no exception for loopback ports. Logos, contacts and other URLs are never stored or fetched. The consent screen shows the address the answer goes to. A bad request never redirects the browser by itself.
+- Codes: hashed, 2 minutes, single use (any attempt uses it up; a replay revokes what it gave). Access tokens 1 hour, refresh tokens 30 days, rotated on every use; a reused one ends the connection. The database grants stop the app from ever changing a registered URI, a grant's scopes, owner or audience, or a token's expiry.
+- A presented code or token is looked up in a session that can read only the row with that hash (`app.token_hash`); every change happens in a session bound to its owner.
+- Scopes: `tracker:read`, `tracker:write`, `board:write`. People tick what they allow. Every tool checks its scopes at the door (403 challenge) and again when it runs.
+- MCP (`app/mcp/`): one POST, one JSON answer, in both the handshake (2025) and stateless (2026-07-28) protocol eras. No sessions, GET stream or subscriptions, so nothing is held open and the service sleeps when idle. Host and Origin are checked first; CORS is open only to `MCP_ALLOWED_ORIGINS`, without cookies, and only here. Eight tools; none applies for a job, emails anyone or deletes anything. `app/mcp/rules.md` is the one source of the coaching rules.
+- Caps: 1,000 registered apps (unapproved ones go after a day), 20 connected apps and 10 open codes per person, 60 tool calls a minute and 2,000 a day per person, 10 checks a minute, the site's own 5 posts a day and 20 lookups an hour, 4 tools running at once, 30 s a request.
+
+To switch it on: set `CONNECTOR_ENABLED=true` on the web service. Nothing else is needed. Switching it off stops every app at once. `tests/test_mcp_client.py` runs the official client end to end against a real local server.
 
 ## Checks
 
@@ -133,6 +149,8 @@ Variables:
 | `RESEND_API_KEY`, `EMAIL_FROM` | from Resend | same |
 | `ADMIN_EMAILS` | comma-separated, at most 5 (yours) | not set |
 | `DIRA_ENABLED` | `true` once `/support` lists real contacts | same as web |
+| `CONNECTOR_ENABLED` | `true` to let people connect AI apps (the owner's decision; unset means off) | not needed |
+| `MCP_ALLOWED_ORIGINS` | not needed (defaults to claude.ai and chatgpt.com) | not needed |
 
 Until a domain is verified in Resend, `EMAIL_FROM` can only be Resend's test sender (`onboarding@resend.dev`), and it delivers only to the Resend account owner's own address. Fine for trying it out; real users need the domain (Phase 4).
 
@@ -161,6 +179,7 @@ The target is about $5 a month on Railway's Hobby plan, with hard caps so a bug 
 - Request bodies capped at 64 KB; notes at 5,000 characters; lists paginated at 50; at most 2,000 applications per user.
 - Email budget: at most 90 emails a UTC day (under Resend's free 100). The count and the send share one transaction, so a failed send uses no budget and the 91st is refused and logged. Sign-up and reset emails stop at 60, keeping 30 for the morning reminders, and each address gets at most one sign-up email a day.
 - Board: 5 posts a day per person, 20 reports a day, 120 board reads a minute per IP; checker: 10 checks a minute per IP; outbound lookups as above; the daily job re-checks at most 200 links.
+- Connector: the caps above; `/mcp` holds no streams and runs no timers, and the daily job purges expired codes, tokens, connections and unused apps. Context packs: 60 an hour per person.
 - Dira: at most 60 check-ins and 2,000 entries per person; reminders only from the budget outside the digest reserve.
 
 ## License

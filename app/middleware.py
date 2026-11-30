@@ -1,5 +1,8 @@
 """Pure-ASGI middleware: security headers and the request body size cap."""
 
+import asyncio
+from time import monotonic
+
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -102,11 +105,14 @@ class SameOriginMiddleware:
 
 
 class BodySizeLimitMiddleware:
-    """Rejects bodies over the cap, whether or not Content-Length is honest."""
+    """Rejects bodies over the cap, whether or not Content-Length is honest,
+    and bodies that take too long to arrive: the server takes 64 connections
+    and can't sleep while one is open, so a trickle must not hold them."""
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int, max_seconds: float = 30) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        self.max_seconds = max_seconds
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -126,10 +132,22 @@ class BodySizeLimitMiddleware:
 
         received = 0
         too_large = False
+        too_slow = False
+        complete = False
+        deadline = monotonic() + self.max_seconds
 
         async def limited_receive() -> Message:
-            nonlocal received, too_large
-            message = await receive()
+            nonlocal received, too_large, too_slow, complete
+            if complete:
+                # Only waiting to hear that the client has gone.
+                return await receive()
+            try:
+                async with asyncio.timeout(max(deadline - monotonic(), 0)):
+                    message = await receive()
+            except TimeoutError:
+                too_slow = True
+                raise HTTPException(status_code=408, detail="Request body too slow") from None
+            complete = not message.get("more_body", False)
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > self.max_bytes:
@@ -150,9 +168,12 @@ class BodySizeLimitMiddleware:
         try:
             await self.app(scope, limited_receive, tracking_send)
         except HTTPException:
-            if not (too_large and not response_started):
+            if response_started or not (too_large or too_slow):
                 raise
-            await _reject(send, 413, b'{"detail":"Request body too large"}')
+            if too_slow:
+                await _reject(send, 408, b'{"detail":"Request body too slow"}')
+            else:
+                await _reject(send, 413, b'{"detail":"Request body too large"}')
 
 
 async def _reject(send: Send, status: int, body: bytes) -> None:

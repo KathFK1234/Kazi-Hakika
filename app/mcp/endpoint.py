@@ -131,8 +131,8 @@ class MCPEndpoint:
 
         try:
             body = await request.body()
-        except HTTPException:
-            return _rpc_error(413, -32600, "Request body too large", cors)
+        except HTTPException as exc:
+            return _rpc_error(exc.status_code, -32600, str(exc.detail), cors)
         try:
             message = json.loads(body)
         except ValueError, RecursionError:

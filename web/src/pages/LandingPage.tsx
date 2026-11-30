@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
 // What signed-out visitors see at /. Only claim what works today; anything
@@ -17,6 +18,7 @@ const PREVIEW = [
 ]
 
 export function LandingPage() {
+  const { dira, connector } = useFeatures()
   useTitle('Job application tracker')
   return (
     <div className="landing">
@@ -96,23 +98,38 @@ export function LandingPage() {
               account for good in one step.
             </p>
           </li>
+          <li>
+            <h3>Use your own AI</h3>
+            <p>
+              {connector
+                ? 'Connect Claude or ChatGPT, or copy a context pack into any chatbot.'
+                : 'Copy a context pack of your applications and our coaching rules into any chatbot.'}{' '}
+              It coaches; it never applies for you. <Link to="/connect">How it works</Link>
+            </p>
+          </li>
         </ul>
       </section>
 
+      {!(connector && dira) && (
       <section aria-labelledby="next-title">
         <h2 id="next-title">Coming next</h2>
         <p className="muted">Being built now; not available yet.</p>
         <ul className="next-list">
-          <li>
-            <strong>Your own AI assistant, connected.</strong> Let Claude or ChatGPT read your tracker and help you
-            prepare. It coaches; it never applies for you.
-          </li>
-          <li>
-            <strong>Dira, your career compass.</strong> Optional check-ins on where you want your career to go, and how
-            that changes over time.
-          </li>
+          {!connector && (
+            <li>
+              <strong>Your own AI assistant, connected.</strong> Let Claude or ChatGPT read your tracker and help you
+              prepare. It coaches; it never applies for you.
+            </li>
+          )}
+          {!dira && (
+            <li>
+              <strong>Dira, your career compass.</strong> Optional check-ins on where you want your career to go, and
+              how that changes over time.
+            </li>
+          )}
         </ul>
       </section>
+      )}
 
       <section aria-labelledby="promise-title">
         <h2 id="promise-title">Our promises</h2>

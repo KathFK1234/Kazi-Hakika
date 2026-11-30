@@ -255,3 +255,21 @@ describe('docs page', () => {
     expect(screen.queryByRole('button', { name: 'Copy context pack' })).toBeNull()
   })
 })
+
+describe('landing page', () => {
+  const visitor = () => ({ status: 401, body: { detail: 'Please sign in.' } })
+
+  it('offers the context pack, and lists the connector as coming only while it is off', async () => {
+    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': visitor })
+    renderAt('/')
+    expect(await screen.findByRole('heading', { name: 'Use your own AI' })).toBeInTheDocument()
+    expect(screen.getByText(/Your own AI assistant, connected/)).toBeInTheDocument()
+  })
+
+  it('drops what is switched on from Coming next', async () => {
+    mockApi({ 'GET /api/meta': { ...META, features: { dira: true, connector: true } }, 'GET /api/auth/me': visitor })
+    renderAt('/')
+    expect(await screen.findByText(/Connect Claude or ChatGPT, or copy/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Coming next' })).toBeNull()
+  })
+})

@@ -19,7 +19,19 @@ from app.middleware import (
     SameOriginMiddleware,
     SecurityHeadersMiddleware,
 )
-from app.routers import account, admin, applications, auth, board, checker, dira, health, meta
+from app.routers import (
+    account,
+    admin,
+    applications,
+    auth,
+    board,
+    checker,
+    connections,
+    dira,
+    health,
+    meta,
+    oauth,
+)
 from app.services.ratelimit import RateLimiter
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -63,6 +75,9 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     app.include_router(admin.router)
     app.include_router(checker.router)
     app.include_router(dira.router)
+    app.include_router(connections.router)
+    if settings.connector_enabled:
+        app.include_router(oauth.router)
 
     _mount_frontend(app, settings, static_dir)
 
@@ -113,7 +128,10 @@ def _mount_frontend(app: FastAPI, settings: Settings, static_dir: Path) -> None:
         "/{path:path}", methods=["GET", "HEAD"], include_in_schema=False, response_model=None
     )
     async def spa(path: str) -> FileResponse | HTMLResponse:
-        if path == "api" or path.startswith(("api/", "mcp")):
+        # /oauth/authorize is a page of the app; nothing else under these is.
+        if path in ("api", "mcp") or path.startswith(("api/", "mcp/", ".well-known/")):
+            raise HTTPException(status_code=404)
+        if path.startswith("oauth/") and path != "oauth/authorize":
             raise HTTPException(status_code=404)
         if path:
             candidate = (static_dir / path).resolve()

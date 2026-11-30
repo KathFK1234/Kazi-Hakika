@@ -39,6 +39,7 @@ from app.services.digest import digest_message, today_eat, upcoming
 from app.services.email import Mailer, resend_transport
 from app.services.email_templates import CHECKIN_REMINDER_KIND, Brand, checkin_reminder
 from app.services.lookups import Fetcher
+from app.services.oauth import purge as purge_oauth
 from app.services.verify import verdict
 
 log = logging.getLogger("app.jobs.daily")
@@ -76,6 +77,7 @@ class Counts:
     roles_archived: int = 0
     roles_purged: int = 0
     domain_cache_purged: int = 0
+    oauth_rows_purged: int = 0
 
 
 def _checkin_due(today: date) -> ColumnElement[bool]:
@@ -246,6 +248,13 @@ def purge_expired(sessions: sessionmaker[Session], counts: Counts) -> None:
         ).rowcount  # type: ignore[attr-defined]
 
 
+def purge_connector(sessions: sessionmaker[Session], counts: Counts) -> None:
+    """Expired codes, tokens and connections, and apps nobody uses."""
+    with _job_session(sessions) as db, db.begin():
+        purged = purge_oauth(db, datetime.now(UTC))
+    counts.oauth_rows_purged = purged.codes + purged.tokens + purged.grants + purged.clients
+
+
 def purge_unconfirmed_empty_accounts(sessions: sessionmaker[Session], counts: Counts) -> None:
     """Delete accounts never confirmed and never used, 30 days after sign-up.
 
@@ -380,6 +389,7 @@ def run(
     if settings.dira_enabled:
         send_checkin_reminders(sessions, mailer, brand, today, counts, deadline)
     purge_expired(sessions, counts)
+    purge_connector(sessions, counts)
     purge_unconfirmed_empty_accounts(sessions, counts)
     tidy_board(sessions, today, counts)
     recheck_board_links(sessions, fetcher or Fetcher(), counts, started + MAX_RUNTIME_SECONDS)

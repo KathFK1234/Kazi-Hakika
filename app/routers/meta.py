@@ -11,5 +11,8 @@ async def meta(request: Request) -> dict[str, Any]:
     return {
         "name": settings.app_name,
         "tagline": settings.app_tagline,
-        "features": {"dira": settings.dira_enabled},
+        "features": {
+            "dira": settings.dira_enabled,
+            "connector": settings.connector_enabled,
+        },
     }

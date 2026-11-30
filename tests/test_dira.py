@@ -43,11 +43,11 @@ def _checkin(c: TestClient, **fields: object) -> dict[str, object]:
 def test_off_unless_enabled(client: TestClient, outbox: list[EmailMessage]) -> None:
     me = signed_in(client, outbox, "off")
     assert me.get("/api/dira").status_code == 404
-    assert me.get("/api/meta").json()["features"] == {"dira": False}
+    assert me.get("/api/meta").json()["features"]["dira"] is False
 
 
 def test_turning_checkins_on_makes_one_due_today(me: TestClient) -> None:
-    assert me.get("/api/meta").json()["features"] == {"dira": True}
+    assert me.get("/api/meta").json()["features"]["dira"] is True
     first = me.get("/api/dira").json()
     assert first["settings"] == {
         "checkin_interval_weeks": None,

@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.deps import AuthDep, SettingsDep, SystemDb, UserDb, enforce
 from app.models import Application, BoardRole, Checkin, Entry, Report, User, UserSession
+from app.services import oauth
 from app.services.digest import today_eat, upcoming
 from app.services.ratelimit import Limit
 from app.services.sessions import clear_session_cookie
@@ -93,6 +94,18 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
         "sign_ins": [
             {"created_at": row.created_at.isoformat(), "expires_at": row.expires_at.isoformat()}
             for row in sign_ins
+        ],
+        # AI apps allowed in (no codes or tokens).
+        "connected_apps": [
+            {
+                "name": c.client_name,
+                "returns_to": c.redirect_hosts,
+                "permissions": c.scopes,
+                "connected_at": c.created_at.isoformat(),
+                "last_used_at": _iso(c.last_used_at),
+                "expires_at": c.expires_at.isoformat(),
+            }
+            for c in oauth.connections(user_db, auth.user_id)
         ],
         "applications": [
             {
@@ -211,8 +224,8 @@ def delete_account(
     if body.remove_posts:
         user_db.execute(delete(BoardRole).where(BoardRole.posted_by == auth.user_id))
         user_db.commit()
-    # Foreign keys cascade to applications, stage events, reports, sessions
-    # and tokens; board posts left up lose their poster (SET NULL).
+    # Foreign keys cascade to applications, stage events, reports, sessions,
+    # tokens and connected apps; board posts left up lose their poster (SET NULL).
     db.execute(delete(User).where(User.id == auth.user_id))
     db.commit()
     log.info("account deleted")

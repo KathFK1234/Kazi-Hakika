@@ -22,15 +22,34 @@ ANONYMOUS_WRITES = {
     "/api/auth/password-reset/request",
     "/api/auth/password-reset/confirm",
     "/api/check",
+    # OAuth: called by apps, which carry no session.
+    "/oauth/register",
+    "/oauth/token",
+    "/oauth/revoke",
 }
-PUBLIC_READS = {"/health", "/api/meta", "/api/board", "/api/board/{role_id}", "/api/auth/me"}
+PUBLIC_READS = {
+    "/health",
+    "/api/meta",
+    "/api/board",
+    "/api/board/{role_id}",
+    "/api/auth/me",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/mcp",
+    "/.well-known/oauth-authorization-server",
+}
 UNSAFE = {"POST", "PATCH", "PUT", "DELETE"}
 ZERO_ID = "00000000-0000-0000-0000-000000000000"
 
 
+def _everything_on(settings: Settings) -> Settings:
+    return make_settings(
+        database_url=settings.database_url, dira_enabled=True, connector_enabled=True
+    )
+
+
 def _routes(settings: Settings) -> list[tuple[str, str]]:
     """Every API operation, from the OpenAPI schema (routers are mounted lazily)."""
-    app = create_app(make_settings(database_url=settings.database_url, dira_enabled=True))
+    app = create_app(_everything_on(settings))
     paths: dict[str, dict[str, object]] = app.openapi()["paths"]
     return sorted(
         (method.upper(), path)
@@ -46,8 +65,7 @@ def _concrete(path: str) -> str:
 
 @pytest.fixture
 def dira_client(settings: Settings, client: TestClient) -> TestClient:
-    on = make_settings(database_url=settings.database_url, dira_enabled=True)
-    app = create_app(on)
+    app = create_app(_everything_on(settings))
     app.state.sessionmaker = client.app.state.sessionmaker  # type: ignore[attr-defined]
     app.state.mailer = client.app.state.mailer  # type: ignore[attr-defined]
     return TestClient(app, base_url="http://localhost:8000")
@@ -55,7 +73,7 @@ def dira_client(settings: Settings, client: TestClient) -> TestClient:
 
 def test_routes_are_found(settings: Settings) -> None:
     paths = {p for _, p in _routes(settings)}
-    assert {"/api/board", "/api/admin/queue", "/api/dira/checkins"} <= paths
+    assert {"/api/board", "/api/admin/queue", "/api/dira/checkins", "/api/oauth/decision"} <= paths
     assert len(paths) > 30
 
 

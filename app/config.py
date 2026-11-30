@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     # Dira check-ins stay off until /support lists real contacts (see SPEC 3b.8).
     dira_enabled: bool = False
 
+    # The connector (OAuth server and /mcp, SPEC Phase 3). Off: none of its
+    # endpoints exist. Opening accounts to outside AI apps is the owner's call.
+    connector_enabled: bool = False
+    # Browser pages that may call /mcp, besides our own (comma-separated).
+    # Claude and ChatGPT call from their servers, which send no Origin.
+    mcp_allowed_origins: str = "https://claude.ai,https://chatgpt.com"
+
     # Size caps.
     max_body_bytes: int = 64 * 1024
 
@@ -73,6 +80,21 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @property
+    def issuer(self) -> str:
+        """The OAuth issuer: compared as an exact string by clients."""
+        return self.base_url.rstrip("/")
+
+    @property
+    def mcp_resource(self) -> str:
+        """The audience every connector token is bound to."""
+        return f"{self.issuer}/mcp"
+
+    @property
+    def mcp_origins(self) -> frozenset[str]:
+        extra = (o.strip() for o in self.mcp_allowed_origins.split(","))
+        return frozenset({self.issuer, *(o for o in extra if o)})
 
     @property
     def is_production(self) -> bool:

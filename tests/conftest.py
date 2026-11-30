@@ -127,3 +127,16 @@ def client(
     app.state.sessionmaker = app_sessions
     app.state.mailer = Mailer(app_sessions, settings, outbox.append)
     return TestClient(app, base_url="http://localhost:8000")
+
+
+@pytest.fixture
+def connector(
+    settings: Settings, app_sessions: sessionmaker[Session], outbox: list[EmailMessage]
+) -> Iterator[TestClient]:
+    """The app with the connector switched on (its lifespan running)."""
+    on = make_settings(database_url=settings.database_url, connector_enabled=True)
+    app = create_app(on)
+    app.state.sessionmaker = app_sessions
+    app.state.mailer = Mailer(app_sessions, on, outbox.append)
+    with TestClient(app, base_url="http://localhost:8000") as client:
+        yield client

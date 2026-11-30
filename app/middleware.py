@@ -3,6 +3,8 @@
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+CONSENT_PATH = "/oauth/authorize"
+
 CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
@@ -39,6 +41,17 @@ class SecurityHeadersMiddleware:
                     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
                     (b"cross-origin-opener-policy", b"same-origin"),
                 ]
+                if scope["path"] == CONSENT_PATH:
+                    # AI apps may open this page in a popup and wait for it to
+                    # come back; same-origin would cut that link. It can't be
+                    # framed, and its address (state, challenge) isn't shared.
+                    extra = [
+                        (k, v)
+                        for k, v in extra
+                        if k not in (b"cross-origin-opener-policy", b"referrer-policy")
+                    ]
+                    extra.append((b"cross-origin-opener-policy", b"unsafe-none"))
+                    extra.append((b"referrer-policy", b"no-referrer"))
                 if scope["path"].startswith("/api/"):
                     # Private data must not linger in browser or shared caches
                     # (cybercafés, family phones), including back/forward.

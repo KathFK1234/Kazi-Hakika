@@ -16,6 +16,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db import get_sessionmaker
 from app.deps import (
     Auth,
     AuthDep,
@@ -29,7 +30,7 @@ from app.deps import (
     optional_auth,
 )
 from app.models import AuthToken, User, UserSession
-from app.services import email_templates
+from app.services import email_templates, oauth
 from app.services.passwords import hash_password, needs_rehash, verify_password
 from app.services.ratelimit import (
     LOGIN_FAILS_PER_EMAIL,
@@ -320,8 +321,13 @@ def confirm_reset(
     user.password_hash = hash_password(body.password)
     # Following the emailed link proves the address too.
     user.email_verified_at = user.email_verified_at or datetime.now(UTC)
-    # Sign out everywhere, then sign in here.
+    # Sign out everywhere (connected apps too), then sign in here.
     db.execute(delete(UserSession).where(UserSession.user_id == user.id))
     start_session(db, response, settings, user)
+    # Before and after: nothing allowed in meanwhile by the old session survives,
+    # and a failure leaves the old password rather than the old connections.
+    sessions = get_sessionmaker(request)
+    oauth.disconnect_all(sessions, user.id)
     db.commit()
+    oauth.disconnect_all(sessions, user.id)
     return {"detail": "Password changed."}

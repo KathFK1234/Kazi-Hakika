@@ -491,11 +491,16 @@ def exchange_code(
             )
             db.add(grant)
             db.flush()
-            db.execute(
+            kept = db.execute(
                 update(OAuthCode)
                 .where(OAuthCode.id == row.id, OAuthCode.user_id == owner)
                 .values(grant_id=grant.id)
-            )
+                .returning(OAuthCode.id)
+            ).one_or_none()
+            if kept is None:
+                # Taken away since we used it up (a password reset, a
+                # replay, a disconnect): rolls the new grant back.
+                raise OAuthError(*INVALID_CODE)
             return _mint(db, owner, grant, now)
 
 
@@ -696,7 +701,10 @@ def disconnect(db: Session, user_id: uuid.UUID, grant_id: uuid.UUID) -> bool:
 
 
 def disconnect_all(sessions: sessionmaker[Session], user_id: uuid.UUID) -> None:
-    """After a password reset: whoever had the account loses their apps too."""
+    """After a password reset: whoever had the account loses their apps too.
+
+    Codes go first: an exchange in progress either finds its code gone, or
+    has it locked until its grant is committed and can be deleted below."""
     with sessions() as db:
         set_session_user(db, user_id)
         with db.begin():

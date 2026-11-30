@@ -2,7 +2,9 @@
 
 import logging
 import threading
+import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -829,3 +831,28 @@ def test_refresh_tokens_last_thirty_days(me: TestClient) -> None:
     expires = datetime.fromisoformat(me.get("/api/connections").json()[0]["expires_at"])
     left = expires - datetime.now(UTC)
     assert timedelta(days=29) < left <= timedelta(days=30)
+
+
+def _in_the_middle_of_an_exchange(monkeypatch: pytest.MonkeyPatch, act: Any) -> None:
+    """Runs `act` once, after the code is used up and before the grant exists."""
+    real = oauth.pkce_ok
+    done: list[bool] = []
+
+    def hook(verifier: str, challenge: str) -> bool:
+        if not done:
+            done.append(True)
+            act()
+        return real(verifier, challenge)
+
+    monkeypatch.setattr(oauth, "pkce_ok", hook)
+
+
+def test_a_password_reset_during_an_exchange_wins(
+    me: TestClient, monkeypatch: pytest.MonkeyPatch, owner_engine: Engine
+) -> None:
+    flow, uid = Flow(me), uuid.UUID(me.get("/api/auth/me").json()["id"])
+    code = flow.code()
+    _in_the_middle_of_an_exchange(monkeypatch, lambda: oauth.disconnect_all(_sessions(me), uid))
+    assert flow.token(code=code).json()["error"] == "invalid_grant"
+    assert _count(owner_engine, "oauth_grants") == 0
+    assert _count(owner_engine, "oauth_tokens") == 0

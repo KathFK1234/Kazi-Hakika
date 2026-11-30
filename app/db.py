@@ -12,6 +12,7 @@ from app.config import Settings, get_settings
 
 RLS_USER_KEY = "rls_user_id"
 RLS_JOB_KEY = "rls_job"
+RLS_PRESENTED_KEY = "rls_presented_hash"
 
 
 def make_engine(settings: Settings) -> Engine:
@@ -50,8 +51,15 @@ def _set_rls_user(session: Session, transaction: SessionTransaction, connection:
     """
     user_id = session.info.get(RLS_USER_KEY)
     connection.execute(
-        text("SELECT set_config('app.user_id', :uid, true), set_config('app.job', :job, true)"),
-        {"uid": str(user_id) if user_id else "", "job": session.info.get(RLS_JOB_KEY, "")},
+        text(
+            "SELECT set_config('app.user_id', :uid, true), set_config('app.job', :job, true), "
+            "set_config('app.token_hash', :tok, true)"
+        ),
+        {
+            "uid": str(user_id) if user_id else "",
+            "job": session.info.get(RLS_JOB_KEY, ""),
+            "tok": session.info.get(RLS_PRESENTED_KEY, ""),
+        },
     )
 
 
@@ -73,3 +81,11 @@ def set_session_job(session: Session) -> None:
     if session.in_transaction():
         raise RuntimeError("Set the job identity before the session starts a transaction")
     session.info[RLS_JOB_KEY] = "daily"
+
+
+def set_session_token(session: Session, token_hash: str) -> None:
+    """Let a session read the one OAuth code or token with this hash, whose
+    owner isn't known yet. Only app.services.oauth calls this."""
+    if session.in_transaction():
+        raise RuntimeError("Set the presented token before the session starts a transaction")
+    session.info[RLS_PRESENTED_KEY] = token_hash

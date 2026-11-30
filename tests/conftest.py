@@ -24,6 +24,10 @@ from app.services.email import EmailMessage, Mailer
 
 APP_ROLE_PASSWORD = "kazi_app_test_only"
 TABLES = (
+    "oauth_tokens",
+    "oauth_codes",
+    "oauth_grants",
+    "oauth_clients",
     "entries",
     "checkins",
     "reports",

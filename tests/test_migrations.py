@@ -60,6 +60,9 @@ def test_upgrade_downgrade_upgrade(scratch_db: str) -> None:
             "checkins",
             "entries",
             "nea_agencies",
+            "oauth_codes",
+            "oauth_grants",
+            "oauth_tokens",
             "reports",
             "stage_events",
         ]

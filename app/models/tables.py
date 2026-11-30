@@ -335,3 +335,111 @@ class Entry(UUIDPk, Timestamps, Base):
     happened_on: Mapped[date] = mapped_column(Date)
     application_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+OAUTH_SCOPES = ("tracker:read", "tracker:write", "board:write")
+OAUTH_TOKEN_KINDS = ("access", "refresh")
+
+
+class OAuthClient(UUIDPk, Timestamps, Base):
+    """An outside app that registered itself (open registration, so every
+    field is untrusted). Holds no personal data and no secret: public clients
+    with PKCE only. The app role may only change last_used_at."""
+
+    __tablename__ = "oauth_clients"
+    __table_args__ = (
+        CheckConstraint(
+            "jsonb_typeof(redirect_uris) = 'array' "
+            "AND jsonb_array_length(redirect_uris) BETWEEN 1 AND 10",
+            name="redirect_uris_valid",
+        ),
+        Index("ix_oauth_clients_created_at", "created_at"),
+    )
+
+    client_id: Mapped[str] = mapped_column(String(64), unique=True)
+    client_name: Mapped[str] = mapped_column(String(60))
+    redirect_uris: Mapped[list[str]] = mapped_column(JSONB)
+    # NULL until someone approves it; unused clients are removed after a day.
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class OAuthGrant(UUIDPk, Timestamps, Base):
+    """A connected app: what one person allowed one client to do (forced RLS).
+    Deleting it deletes its codes and tokens, which is how access is revoked."""
+
+    __tablename__ = "oauth_grants"
+    __table_args__ = (
+        CheckConstraint(
+            f"cardinality(scopes) >= 1 AND scopes <@ ARRAY[{', '.join(map(repr, OAUTH_SCOPES))}]"
+            "::varchar[]",
+            name="scopes_valid",
+        ),
+        UniqueConstraint("user_id", "client_id", name="uq_oauth_grants_user_client"),
+        UniqueConstraint("id", "user_id", name="uq_oauth_grants_id_user_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    client_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True
+    )
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(String(20)))
+    # Audience: tokens work only at this MCP endpoint.
+    resource: Mapped[str] = mapped_column(String(300))
+    # When the newest refresh token runs out.
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthCode(UUIDPk, Timestamps, Base):
+    """A single-use authorization code (hashed, forced RLS)."""
+
+    __tablename__ = "oauth_codes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["grant_id", "user_id"],
+            ["oauth_grants.id", "oauth_grants.user_id"],
+            ondelete="CASCADE",
+            name="fk_oauth_codes_grant_owner",
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    client_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("oauth_clients.id", ondelete="CASCADE"), index=True
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    redirect_uri: Mapped[str] = mapped_column(String(512))
+    code_challenge: Mapped[str] = mapped_column(String(43))
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(String(20)))
+    resource: Mapped[str] = mapped_column(String(300))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What it was exchanged for, so a replayed code can revoke it.
+    grant_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+
+
+class OAuthToken(UUIDPk, Timestamps, Base):
+    """An access or refresh token (hashed, forced RLS). A used refresh token
+    stays a while so presenting it again is noticed and revokes the grant."""
+
+    __tablename__ = "oauth_tokens"
+    __table_args__ = (
+        CheckConstraint(_in("kind", OAUTH_TOKEN_KINDS), name="kind_valid"),
+        ForeignKeyConstraint(
+            ["grant_id", "user_id"],
+            ["oauth_grants.id", "oauth_grants.user_id"],
+            ondelete="CASCADE",
+            name="fk_oauth_tokens_grant_owner",
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    grant_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

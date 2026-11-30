@@ -471,7 +471,7 @@ def test_upcoming_deadlines_skips_finished_roles(ai: Caller) -> None:
             {"role_title": "X", "company_name": "X", "notes": "x" * 5001},
             "notes",
         ),
-        ("add_application", {"role_title": "a\x00b", "company_name": "X"}, ""),
+        ("add_application", {"role_title": "a\x00b", "company_name": "X"}, "can't store"),
         ("get_application", {"application_id": "1 OR 1=1"}, "application_id"),
         ("get_application", {}, "application_id"),
         ("list_applications", {"limit": 500}, "limit"),

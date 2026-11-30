@@ -8,6 +8,7 @@ import logging
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 
 log = logging.getLogger("app.errors")
 
@@ -22,7 +23,18 @@ def describe_db_error(exc: BaseException) -> str:
     return f"{type(orig or exc).__name__} sqlstate={sqlstate} table={table} constraint={constraint}"
 
 
+UNSTORABLE = "Some of that text has characters we can't store. Please type it again."
+
+
+def is_unstorable(exc: BaseException) -> bool:
+    """Text Postgres refuses (a NUL character), caught before it was sent:
+    the caller's mistake, not a fault."""
+    return isinstance(exc, DataError) and getattr(exc.orig, "sqlstate", None) is None
+
+
 async def database_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    if is_unstorable(exc):
+        return JSONResponse({"detail": UNSTORABLE}, status_code=422)
     log.error(
         "database error on %s %s: %s", request.method, request.url.path, describe_db_error(exc)
     )

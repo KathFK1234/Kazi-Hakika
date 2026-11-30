@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError
 
 from app.config import Settings
-from app.errors import describe_db_error
+from app.errors import UNSTORABLE, describe_db_error, is_unstorable
 from app.mcp.rules import coaching_rules
 from app.mcp.tools import CALLS_PER_USER, CALLS_PER_USER_DAY, NOTICE, TOOLS, Tool, ToolContext
 from app.services.oauth import Access
@@ -87,6 +87,8 @@ def run_tool(tool: Tool, ctx: ToolContext, access: Access, arguments: Any) -> ty
     except HTTPException as exc:
         return _text(str(exc.detail), error=True)
     except DBAPIError as exc:
+        if is_unstorable(exc):
+            return _text(UNSTORABLE, error=True)
         log.error("database error in tool %s: %s", tool.name, describe_db_error(exc))
         return _text("Something went wrong. Please try again.", error=True)
     except Exception as exc:

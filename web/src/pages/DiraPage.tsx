@@ -126,15 +126,16 @@ function Compare({ checkins }: { checkins: Checkin[] }) {
   const newerId = useId()
   const [older, setOlder] = useState(checkins[checkins.length - 1].id)
   const [newer, setNewer] = useState(checkins[0].id)
-  const a = checkins.find((c) => c.id === older)
-  const b = checkins.find((c) => c.id === newer)
+  // A chosen one may have been deleted since.
+  const a = checkins.find((c) => c.id === older) ?? checkins[checkins.length - 1]
+  const b = checkins.find((c) => c.id === newer) ?? checkins[0]
   return (
     <section aria-labelledby="compare-h">
       <h2 id="compare-h">Compare two check-ins</h2>
       <div className="field-row">
         {[
-          { id: olderId, label: 'From', value: older, set: setOlder },
-          { id: newerId, label: 'To', value: newer, set: setNewer },
+          { id: olderId, label: 'From', value: a.id, set: setOlder },
+          { id: newerId, label: 'To', value: b.id, set: setNewer },
         ].map((s) => (
           <div className="field" key={s.id}>
             <label htmlFor={s.id}>{s.label}</label>
@@ -148,8 +149,7 @@ function Compare({ checkins }: { checkins: Checkin[] }) {
           </div>
         ))}
       </div>
-      {a && b && (
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="Two check-ins side by side">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Two check-ins side by side">
           <table className="data-table compare">
             <thead>
               <tr>
@@ -170,8 +170,7 @@ function Compare({ checkins }: { checkins: Checkin[] }) {
               ))}
             </tbody>
           </table>
-        </div>
-      )}
+      </div>
     </section>
   )
 }
@@ -228,9 +227,14 @@ function Entries() {
   async function act(entry: Entry, action: 'done' | 'undo' | 'delete') {
     setError(null)
     try {
-      if (action === 'delete') await api.deleteEntry(entry.id)
-      else await api.updateEntry(entry.id, { done: action === 'done' })
-      load()
+      // Changed in place: loading again would drop the older pages shown.
+      if (action === 'delete') {
+        await api.deleteEntry(entry.id)
+        setEntries((list) => list?.filter((e) => e.id !== entry.id) ?? null)
+      } else {
+        const changed = await api.updateEntry(entry.id, { done: action === 'done' })
+        setEntries((list) => list?.map((e) => (e.id === entry.id ? changed : e)) ?? null)
+      }
     } catch (e) {
       setError(errorMessage(e))
     }

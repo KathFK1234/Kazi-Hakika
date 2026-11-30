@@ -826,4 +826,6 @@ def test_search_results_name_passed_checks_and_explain_the_rest(
     ids = {c["id"] for c in full["checks"]}
     assert set(found["passed"]) | {c["id"] for c in found["checks"]} == ids
     assert all(c["result"] != "pass" and c["detail"] for c in found["checks"])
+    passed = {c["id"] for c in full["checks"] if c["result"] == "pass"}
+    assert set(found["passed"]) == passed
     assert "domain_match" in {c["id"] for c in found["checks"]}

@@ -100,6 +100,7 @@ export function SettingsPage() {
                     {i.role_title} at {i.company_name}: {dueLabel(i.deadline)}
                   </li>
                 ))}
+                {preview.more && <li>and more: see your tracker</li>}
               </ul>
             ) : (
               <ul className="muted">

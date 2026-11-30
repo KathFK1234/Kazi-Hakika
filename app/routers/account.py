@@ -261,4 +261,6 @@ def digest_preview(auth: AuthDep, db: SystemDb, user_db: UserDb) -> dict[str, An
             }
             for i in items[:MAX_ITEMS]
         ],
+        # Due too, but past what one email lists.
+        "more": len(items) > MAX_ITEMS,
     }

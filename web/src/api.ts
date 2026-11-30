@@ -68,6 +68,7 @@ export type ApplicationInput = {
 export type DigestPreview = {
   will_send: boolean
   reasons: string[]
+  more?: boolean
   items: { role_title: string; company_name: string; stage: Stage; deadline: string }[]
 }
 

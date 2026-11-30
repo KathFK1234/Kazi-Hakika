@@ -36,3 +36,19 @@ def test_a_file_csv_cannot_read_is_refused() -> None:
     with pytest.raises(HTTPException) as refused:
         parse_nea_csv("Name\n" + "x" * 140_000)
     assert refused.value.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["Active, licence no. 123", "Licence No 45", "Valid, expires 31/12/2027", "Expiry 2027"],
+)
+def test_numbers_and_dates_are_not_bad_news(status: str) -> None:
+    assert is_licensed(status)
+
+
+def test_bad_news_past_the_forty_characters_kept_still_counts() -> None:
+    from app.routers.admin import parse_nea_csv
+
+    long = "Licensed recruitment agency, licence was revoked"
+    [(_, kept)] = parse_nea_csv(f'Name,Status\nTausi,"{long}"\n')
+    assert not is_licensed(kept)

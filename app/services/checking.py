@@ -38,7 +38,8 @@ OUTBOUND_ALL = Limit("outbound-all", 600, 3600)
 # Words in an uploaded NEA list's status that mean "not licensed", wherever
 # they stand: "Not licensed", "Licence expired", "Suspended until 2027".
 _UNLICENSED = re.compile(
-    r"\b(?:not?|non|un(?:licen|regist)\w*|revo\w*|suspend\w*|suspension|expir\w*|laps\w*"
+    r"\b(?:not|no(?!\s*[.:#]|\s*\d)|non|un(?:licen|regist)\w*|revo\w*|suspend\w*|suspension"
+    r"|expired|laps\w*"
     r"|de-?regist\w*|de-?list\w*|inactive|invalid|cancel\w*|withdrawn|terminat\w*|blacklist\w*"
     r"|banned|closed|pending|refused|rejected|denied)\b"
 )

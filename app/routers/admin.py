@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.deps import AdminDep, UserDb
 from app.models import VISIBLE_STATUSES, BoardRole, NeaAgency, Report, User
 from app.routers.board import BoardRoleOut, role_out
+from app.services.checking import is_licensed
 from app.services.verify import name_key, verdict
 
 log = logging.getLogger(__name__)
@@ -194,7 +195,10 @@ def parse_nea_csv(text: str) -> list[tuple[str, str]]:
         status_value = (
             row[status_col].strip() if status_col is not None and len(row) > status_col else ""
         )
-        rows.append((row[name_col].strip()[:200], (status_value or "licensed")[:40]))
+        kept = (status_value or "licensed")[:40]
+        if is_licensed(kept) and not is_licensed(status_value):
+            kept = "not licensed"  # the words that said so were cut off
+        rows.append((row[name_col].strip()[:200], kept))
     return rows
 
 

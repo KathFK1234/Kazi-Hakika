@@ -1,6 +1,9 @@
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.main import create_app
@@ -306,3 +309,52 @@ def test_failures_per_account_and_address_are_capped(
     for _ in range(3):
         assert _login_from(proxied, "198.51.100.7", email, PASSWORD) == 200
     assert not limiter.blocked(LOGIN_FAILS_PER_EMAIL_IP, f"{email}|198.51.100.7")
+
+
+def test_a_reset_request_takes_no_longer_for_a_real_address(
+    client: TestClient, outbox: list[EmailMessage], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing that depends on the account happens before the answer is sent."""
+    from app.routers import auth
+
+    signup(client, outbox, "wekesa")
+    order: list[str] = []
+    real = auth._send_reset
+
+    def sending(*args: Any) -> None:
+        order.append("looked up")
+        real(*args)
+
+    monkeypatch.setattr(auth, "_send_reset", sending)
+    real_app = client.app
+
+    async def watched(scope: Any, receive: Any, send: Any) -> None:
+        async def tracking(message: Any) -> None:
+            if message["type"] == "http.response.body":
+                order.append("answered")
+            await send(message)
+
+        await real_app(scope, receive, tracking)
+
+    other = TestClient(watched, base_url="http://localhost:8000")
+    before = len(outbox)
+    for email in ("wekesa@example.com", "nobody@example.com"):
+        r = other.post("/api/auth/password-reset/request", json={"email": email})
+        assert r.status_code == 202
+    assert order == ["answered", "looked up", "answered", "looked up"]
+    assert [m.kind for m in outbox[before:]] == ["password_reset"]
+
+
+def test_a_database_fault_while_sending_a_reset_is_logged_by_code_only(
+    client: TestClient, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routers import auth
+
+    def down(*_: Any) -> None:
+        raise OperationalError("SELECT", {}, Exception("row (nobody@example.com)"))
+
+    monkeypatch.setattr(auth, "select", down)
+    body = {"email": "nobody@example.com"}
+    assert client.post("/api/auth/password-reset/request", json=body).status_code == 202
+    assert "database error sending a reset" in caplog.text
+    assert "nobody@" not in caplog.text

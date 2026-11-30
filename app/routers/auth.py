@@ -10,12 +10,13 @@ import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import delete, select, update
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
 
+from app.config import Settings
 from app.db import get_sessionmaker
 from app.deps import (
     Auth,
@@ -29,8 +30,10 @@ from app.deps import (
     get_limiter,
     optional_auth,
 )
+from app.errors import describe_db_error, is_unstorable
 from app.models import AuthToken, User, UserSession
 from app.services import email_templates, oauth
+from app.services.email import Mailer
 from app.services.passwords import hash_password, needs_rehash, verify_password
 from app.services.ratelimit import (
     LOGIN_FAILS_PER_EMAIL,
@@ -290,21 +293,35 @@ def resend_verification(
 def request_reset(
     body: ResetRequestIn,
     request: Request,
-    db: SystemDb,
+    later: BackgroundTasks,
     mailer: MailerDep,
     settings: SettingsDep,
 ) -> dict[str, str]:
     email = body.email.strip().lower()
     enforce(request, RESET_PER_IP, client_ip(request))
     enforce(request, RESET_PER_EMAIL, email)
-    user = db.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
-    if user is None:
-        return RESET_SENT
-    token = _issue_token(db, user.id, "reset_password", RESET_TTL)
-    db.commit()
-    brand = email_templates.Brand.from_settings(settings)
-    mailer.send(email_templates.password_reset(brand, user.email, token))
+    # All of it after the answer: looking the address up, storing a token and
+    # sending take time only for a real account, and that time would say so.
+    later.add_task(_send_reset, get_sessionmaker(request), mailer, settings, email)
     return RESET_SENT
+
+
+def _send_reset(
+    sessions: sessionmaker[Session], mailer: Mailer, settings: Settings, email: str
+) -> None:
+    try:
+        with sessions() as db:
+            user = db.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
+            if user is None:
+                return
+            token = _issue_token(db, user.id, "reset_password", RESET_TTL)
+            db.commit()
+        brand = email_templates.Brand.from_settings(settings)
+        mailer.send(email_templates.password_reset(brand, user.email, token))
+    except DBAPIError as exc:
+        # Nobody is waiting for this answer: log it by code, as elsewhere.
+        if not is_unstorable(exc):
+            log.error("database error sending a reset: %s", describe_db_error(exc))
 
 
 @router.post("/password-reset/confirm")

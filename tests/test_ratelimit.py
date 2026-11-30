@@ -112,3 +112,17 @@ def test_a_flood_of_keys_does_not_reset_a_day_long_limit() -> None:
     assert len(limiter._hits) <= 10
     clock[0] = 86400.0
     assert limiter.hit(day, "me")
+
+
+def test_a_made_up_forwarded_line_above_the_proxys_is_ignored() -> None:
+    from types import SimpleNamespace
+
+    from starlette.requests import Request
+
+    from app.deps import client_ip
+    from tests.conftest import make_settings
+
+    state = SimpleNamespace(settings=make_settings(trusted_proxy_hops=1))
+    lines = [(b"x-forwarded-for", b"6.6.6.6"), (b"x-forwarded-for", b"41.90.0.1")]
+    scope = {"type": "http", "headers": lines, "app": SimpleNamespace(state=state)}
+    assert client_ip(Request({**scope, "client": ("10.0.0.1", 1)})) == "41.90.0.1"

@@ -35,7 +35,9 @@ def client_ip(request: Request) -> str:
     settings: Settings = request.app.state.settings
     hops = settings.trusted_proxy_hops
     if hops:
-        forwarded = request.headers.get("x-forwarded-for", "")
+        # Several header lines are one list (RFC 9110): a proxy may add its
+        # own line below one the caller made up.
+        forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
         parts = [p.strip() for p in forwarded.split(",") if p.strip()]
         # Each trusted proxy appends the address it saw; read from the right.
         if len(parts) >= hops:

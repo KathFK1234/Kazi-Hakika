@@ -298,6 +298,18 @@ def issue_code(
     with sessions() as db:
         set_session_user(db, user_id)
         with db.begin():
+            # Held until the code is stored: a client nobody has used may be
+            # dropped at any moment, and codes refer to it.
+            kept = db.scalar(
+                select(OAuthClient.id)
+                .where(OAuthClient.id == req.client_pk)
+                .with_for_update(key_share=True)
+            )
+            if kept is None:
+                raise OAuthError(
+                    "invalid_client",
+                    "This app's registration has just expired. Add the connector again.",
+                )
             db.execute(
                 delete(OAuthGrant).where(
                     OAuthGrant.user_id == user_id, OAuthGrant.expires_at <= now

@@ -884,3 +884,17 @@ def test_disconnecting_also_cancels_an_approval_not_yet_used(me: TestClient) -> 
     assert me.delete(f"/api/connections/{grant}").status_code == 204
     assert again.token(code=pending).json()["error"] == "invalid_grant"
     assert me.get("/api/connections").json() == []
+
+
+def test_a_client_dropped_while_the_person_decides_is_explained(
+    me: TestClient, monkeypatch: pytest.MonkeyPatch, owner_engine: Engine
+) -> None:
+    real, flow = oauth.issue_code, Flow(me)
+
+    def dropped_first(*args: Any) -> str:
+        _run(owner_engine, "DELETE FROM oauth_clients")
+        return str(real(*args))
+
+    monkeypatch.setattr(oauth, "issue_code", dropped_first)
+    r = flow.decide()
+    assert r.status_code == 409 and "registration has just expired" in r.json()["detail"]

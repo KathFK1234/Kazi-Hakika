@@ -216,9 +216,9 @@ function Entries() {
     if (!text.trim()) return
     setError(null)
     try {
-      await api.addEntry(kind, text.trim())
+      const added = await api.addEntry(kind, text.trim())
       setText('')
-      load()
+      setEntries((list) => [added, ...(list ?? [])])
     } catch (e) {
       setError(errorMessage(e))
     }

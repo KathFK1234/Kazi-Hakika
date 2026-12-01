@@ -70,7 +70,7 @@ export function PrivacyPage() {
               Only if you use them: your check-in answers (the role you&apos;re aiming for, what excited, energised or
               drained you, what you&apos;d keep or change, and optional confidence ratings), your wins, learnings and
               goals, the tags on your roles, and your career map: what you put on it, the copies kept at check-ins (24 at
-              most, the oldest goes first) and what a connected app suggested for it.
+              most, the oldest goes first) and what a connected app suggested for it (deleting the map deletes that too).
             </li>
             <li>
               This is the most private data we hold. Only you can see it{connector && ', and an AI app only if you tick that when you connect it'}: it is never shown on the board, never counted

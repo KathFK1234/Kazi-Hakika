@@ -75,7 +75,7 @@ export function MapPage() {
           }
           onDismissed={(id) => setData((d) => d && { ...d, suggestions: d.suggestions.filter((s) => s.id !== id) })}
           onDeleted={() => {
-            setData((d) => d && { ...d, map: null })
+            setData((d) => d && { ...d, map: null, suggestions: [] })
             setDraft(null)
           }}
         />
@@ -161,7 +161,7 @@ function Editor({
   }
 
   async function remove() {
-    if (!window.confirm("Delete your map? This can't be undone. Copies kept at check-ins stay until you delete them.")) return
+    if (!window.confirm("Delete your map, and everything suggested for it? This can't be undone. Copies kept at check-ins stay until you delete them.")) return
     setError(null)
     try {
       await api.deleteMap()

@@ -163,8 +163,11 @@ def save(body: MapIn, auth: AuthDep, db: UserDb) -> MapOut:
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def remove(auth: AuthDep, db: UserDb) -> Response:
-    """The current map only; each snapshot is deleted by itself."""
+    """The current map and what apps suggested for it, answered or not: the
+    person has no other way to remove those words. Each snapshot is deleted by
+    itself."""
     one_at_a_time(db, auth.user_id)
+    db.execute(delete(MapSuggestion).where(MapSuggestion.user_id == auth.user_id))
     db.execute(delete(CareerMap).where(CareerMap.user_id == auth.user_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

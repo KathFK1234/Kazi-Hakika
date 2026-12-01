@@ -672,3 +672,18 @@ def test_the_daily_job_counts_a_suggestion_as_used(
         )
     purge_unconfirmed_empty_accounts(me.app.state.sessionmaker, Counts())  # type: ignore[attr-defined]
     assert len(_map(me)["suggestions"]) == 1
+
+
+def test_deleting_the_map_deletes_what_was_suggested_for_it(
+    me: TestClient, other: TestClient, ai: Caller, owner_engine: Engine
+) -> None:
+    """Answered ones too: nothing else lets a person remove those words."""
+    theirs = Caller(other, Flow(other, scope="compass:write").connect()["access_token"])
+    theirs.call("suggest_map_nodes", nodes=[ONE])
+    ai.call("suggest_map_nodes", nodes=[{**ONE, "label": f"L{i}"} for i in range(3)])
+    first, second, _ = _map(me)["suggestions"]
+    me.post(f"/api/dira/map/suggestions/{first['id']}/dismiss")
+    _save(me, [_node("a")], accepted=[second["id"]])
+    assert me.delete("/api/dira/map").status_code == 204
+    assert me.get("/api/account/export").json()["map_suggestions"] == []
+    assert len(_map(other)["suggestions"]) == 1

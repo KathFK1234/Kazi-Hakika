@@ -95,8 +95,9 @@ export function SettingsPage() {
             <h3>Next digest</h3>
             {preview.will_send ? (
               <ul>
-                {preview.items.map((i) => (
-                  <li key={`${i.role_title}-${i.deadline}`}>
+                {/* By place: nothing else about two roles has to differ. */}
+                {preview.items.map((i, place) => (
+                  <li key={place}>
                     {i.role_title} at {i.company_name}: {dueLabel(i.deadline)}
                   </li>
                 ))}

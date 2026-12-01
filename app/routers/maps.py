@@ -3,6 +3,7 @@
 As private as check-ins: forced RLS, every query filters by the person too,
 nothing is logged. Off unless DIRA_ENABLED is set (404 otherwise)."""
 
+import secrets
 import uuid
 from datetime import date
 from typing import Any
@@ -140,7 +141,8 @@ def save(body: MapIn, auth: AuthDep, db: UserDb) -> MapOut:
     maps.only_own_applications(db, auth.user_id, body)
     stored = maps.MapContents.stored(body)
     if found is None:
-        found = CareerMap(user_id=auth.user_id, **stored)
+        # Not 1: a copy of a map deleted since must not match a new one's.
+        found = CareerMap(user_id=auth.user_id, version=1 + secrets.randbelow(10**9), **stored)
         db.add(found)
     else:
         found.nodes, found.edges = stored["nodes"], stored["edges"]

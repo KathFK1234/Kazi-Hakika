@@ -82,14 +82,16 @@ def test_save_read_and_change(me: TestClient) -> None:
     nodes = [_node("c", "Platform engineer", "center"), _node("a", "  Go \n lang ", x=1.234, y=-2)]
     r = _save(me, nodes, [{"from": "c", "to": "a"}])
     assert r.status_code == 200, r.text
-    assert r.json()["version"] == 1
+    first = r.json()["version"]
+    assert first > 0
     got = _map(me)["map"]
     assert got["nodes"] == [
         _node("c", "Platform engineer", "center"),
         _node("a", "Go lang", x=1.2, y=-2.0),
     ]
     assert got["edges"] == [{"from": "c", "to": "a"}]
-    assert _save(me, [_node("c", "Staff engineer", "center")], version=1).json()["version"] == 2
+    again = _save(me, [_node("c", "Staff engineer", "center")], version=first)
+    assert again.json()["version"] == first + 1
     assert len(_map(me)["map"]["nodes"]) == 1
 
 
@@ -155,11 +157,20 @@ def test_text_the_database_cannot_hold_is_refused_kindly(me: TestClient, bad: st
 
 
 def test_an_old_copy_never_overwrites_a_newer_one(me: TestClient) -> None:
-    assert _save(me, [_node("a")]).status_code == 200
+    first = _save(me, [_node("a")]).json()["version"]
     assert _save(me, [_node("b")]).status_code == 409
-    assert _save(me, [_node("b")], version=1).status_code == 200
-    assert _save(me, [_node("c")], version=1).status_code == 409
+    assert _save(me, [_node("b")], version=first).status_code == 200
+    assert _save(me, [_node("c")], version=first).status_code == 409
     assert [n["id"] for n in _map(me)["map"]["nodes"]] == ["b"]
+
+
+def test_a_copy_of_a_deleted_map_never_overwrites_the_next_one(me: TestClient) -> None:
+    old = _save(me, [_node("a")]).json()["version"]
+    me.delete("/api/dira/map")
+    assert _save(me, [_node("a")], version=old).status_code == 409
+    assert _save(me, [_node("new")]).status_code == 200
+    assert _save(me, [_node("a")], version=old).status_code == 409
+    assert [n["id"] for n in _map(me)["map"]["nodes"]] == ["new"]
 
 
 def test_saves_sent_at_once_keep_one(me: TestClient, owner_engine: Engine) -> None:
@@ -191,7 +202,7 @@ def test_only_their_own_roles_can_be_linked(me: TestClient, owner_engine: Engine
     # Deleting the role: the link goes the next time the map is saved.
     assert me.delete(f"/api/applications/{mine}").status_code == 204
     assert _map(me)["roles"] == []
-    again = _save(me, shown["map"]["nodes"], version=1).json()
+    again = _save(me, shown["map"]["nodes"], version=shown["map"]["version"]).json()
     assert "application_ids" not in again["nodes"][0]
 
 
@@ -272,9 +283,10 @@ def test_a_checkin_takes_a_snapshot_that_never_changes(
 ) -> None:
     _checkin(me, owner_engine)
     assert _map(me)["snapshots"] == []  # no map yet, nothing to copy
-    _save(me, [_node("a", "First")])
+    first = _save(me, [_node("a", "First")]).json()["version"]
     _checkin(me, owner_engine)
-    _save(me, [_node("a", "Changed"), _node("b")], version=1)
+    changed = _save(me, [_node("a", "Changed"), _node("b")], version=first)
+    assert changed.status_code == 200
     [taken] = _map(me)["snapshots"]
     assert taken["nodes"] == 1
     path = f"/api/dira/map/snapshots/{taken['id']}"
@@ -352,11 +364,11 @@ def ai(me: TestClient) -> Caller:
 
 
 def test_suggestions_wait_and_change_nothing(me: TestClient, ai: Caller) -> None:
-    _save(me, [_node("a")])
+    first = _save(me, [_node("a")]).json()["version"]
     said = ai.call("suggest_map_nodes", nodes=[ONE, {**ONE, "label": "Go"}])
     assert said["received"] == 2
     shown = _map(me)
-    assert shown["map"]["version"] == 1 and len(shown["map"]["nodes"]) == 1
+    assert shown["map"]["version"] == first and len(shown["map"]["nodes"]) == 1
     assert [s["node"] for s in shown["suggestions"]] == [
         {"label": "Public speaking", "kind": "skill"},
         {"label": "Go", "kind": "skill"},
@@ -507,9 +519,9 @@ def test_map_text_is_never_logged(
     me: TestClient, ai: Caller, owner_engine: Engine, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.DEBUG):
-        _save(me, [_node("a", SENTINEL)])
-        _save(me, [_node("a", SENTINEL * 5)], version=1)
-        _save(me, [_node("a", SENTINEL + "\x00")], version=1)
+        v = _save(me, [_node("a", SENTINEL)]).json()["version"]
+        _save(me, [_node("a", SENTINEL * 5)], version=v)
+        _save(me, [_node("a", SENTINEL + "\x00")], version=v)
         _checkin(me, owner_engine, ideal_role=SENTINEL)
         me.get("/api/dira/map/seed")
         ai.call("suggest_map_nodes", nodes=[{**ONE, "label": SENTINEL, "reason": SENTINEL}])

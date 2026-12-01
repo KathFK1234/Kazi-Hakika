@@ -143,6 +143,7 @@ function Editor({
   }
 
   async function save() {
+    if (busy || !changed) return
     setBusy(true)
     setError(null)
     setNotice('')
@@ -284,7 +285,8 @@ function Editor({
         <FormError message={error} />
         <p role="status">{notice}</p>
         <div className="form-actions">
-          <button type="button" className="primary" disabled={busy || !changed} onClick={() => void save()}>
+          {/* aria-disabled: a disabled button would drop the focus it has just been pressed with. */}
+          <button type="button" className="primary" aria-disabled={busy || !changed} onClick={() => void save()}>
             {busy ? 'Saving…' : changed ? 'Save map' : 'Saved'}
           </button>
           {data.map && (

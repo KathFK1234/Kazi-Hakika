@@ -72,7 +72,11 @@ it('drafts a first map and saves nothing until asked', async () => {
   await user.click(button('Save map'))
   expect(await screen.findByText('Map saved.')).toBeInTheDocument()
   expect(puts(calls)[0]).toMatchObject({ version: 0, nodes: NODES, accepted: [] })
-  expect(button('Saved')).toBeDisabled()
+  // Focus stays on the button, and pressing it again sends nothing.
+  expect(button('Saved')).toHaveFocus()
+  await user.click(button('Saved'))
+  expect(puts(calls)).toHaveLength(1)
+  expect(button('Saved')).toHaveAttribute('aria-disabled', 'true')
 })
 
 it('adds, renames, links and removes, by label and by kind', async () => {
@@ -125,7 +129,7 @@ it('keeps the edit when saving is refused', async () => {
   await user.click(button('Save map'))
   expect(await screen.findByRole('alert')).toHaveTextContent('changed in another tab')
   expect(screen.getByText('Rust', { selector: 'summary' })).toBeInTheDocument()
-  expect(button('Save map')).toBeEnabled()
+  expect(button('Save map')).toHaveAttribute('aria-disabled', 'false')
 })
 
 it('puts an accepted suggestion on the map only with the save', async () => {
@@ -145,7 +149,7 @@ it('dismisses a suggestion without touching the map', async () => {
   await user.click(await screen.findByRole('button', { name: 'Dismiss: Public speaking' }))
   await waitFor(() => expect(screen.queryByText('You won a talk slot.')).toBeNull())
   expect(puts(calls)).toHaveLength(0)
-  expect(button('Saved')).toBeDisabled()
+  expect(button('Saved')).toHaveAttribute('aria-disabled', 'true')
 })
 
 it('marks new, removed and unchanged items between two copies', async () => {

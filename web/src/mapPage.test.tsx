@@ -201,3 +201,21 @@ it('deletes the map, keeping the copies', async () => {
   expect(await screen.findByRole('button', { name: 'Start my map' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'How it has changed' })).toBeInTheDocument()
 })
+
+it('asks before a link would lose what is not saved, and only then', async () => {
+  const { user } = open({
+    'GET /api/board': { items: [], total: 0, next_offset: null },
+    'PUT /api/dira/map': saved,
+  })
+  const ask = vi.fn(() => false)
+  vi.stubGlobal('confirm', ask)
+  await user.type(await screen.findByLabelText('What to add'), 'Rust{enter}')
+  await user.click(screen.getByRole('link', { name: 'Board' }))
+  expect(ask).toHaveBeenCalledOnce()
+  expect(screen.getByText('Rust', { selector: 'summary' })).toBeInTheDocument()
+  ask.mockReturnValue(true)
+  await user.click(screen.getByRole('link', { name: 'Board' }))
+  expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: 'Check a job' }))
+  expect(ask).toHaveBeenCalledTimes(2)
+})

@@ -121,8 +121,20 @@ function Editor({
   useEffect(() => {
     if (!changed) return
     const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    // So would following a link inside the app, which closes nothing.
+    const leave = (event: MouseEvent) => {
+      const to = event.target instanceof Element ? event.target.closest('a[href]') : null
+      if (!to || to.getAttribute('target') === '_blank' || to.getAttribute('href')?.startsWith('#')) return
+      if (window.confirm("Leave without saving your map? What you changed won't be kept.")) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
     window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
+    document.addEventListener('click', leave, true)
+    return () => {
+      window.removeEventListener('beforeunload', ask)
+      document.removeEventListener('click', leave, true)
+    }
   }, [changed])
 
   function edit(map: MapContents, said: string) {

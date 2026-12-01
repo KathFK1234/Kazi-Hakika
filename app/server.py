@@ -1,0 +1,57 @@
+"""uvicorn's HTTP protocol with a deadline for request headers.
+
+uvicorn waits for headers for as long as they take, and the server takes 64
+connections and can't sleep while one is open, so a few dozen half-sent
+requests would keep everyone else out. (Bodies: BodySizeLimitMiddleware.)
+Used by scripts/start-web.sh: uvicorn --http app.server:DeadlineProtocol
+"""
+
+import asyncio
+
+from uvicorn.protocols.http.httptools_impl import HttpToolsProtocol
+
+
+class DeadlineProtocol(HttpToolsProtocol):
+    # For the whole head of a request, however it is spread out.
+    header_seconds = 15.0
+
+    _timer: asyncio.TimerHandle | None = None
+    _awaiting_head = True
+
+    def connection_made(self, transport: asyncio.Transport) -> None:  # type: ignore[override]
+        super().connection_made(transport)
+        self._arm()
+
+    def data_received(self, data: bytes) -> None:
+        super().data_received(data)
+        # While an answer is on its way, uvicorn's own keep-alive timer follows it.
+        idle = self.cycle is None or self.cycle.response_complete
+        if self._awaiting_head and idle:
+            self._arm()
+
+    def on_headers_complete(self) -> None:
+        self._awaiting_head = False
+        self._disarm()
+        super().on_headers_complete()
+
+    def on_message_complete(self) -> None:
+        super().on_message_complete()
+        self._awaiting_head = True
+
+    def connection_lost(self, exc: Exception | None) -> None:
+        self._disarm()
+        super().connection_lost(exc)
+
+    def _arm(self) -> None:
+        # Set once per request: more bytes don't buy more time.
+        if self._timer is None and not self.transport.is_closing():
+            self._timer = self.loop.call_later(self.header_seconds, self._too_slow)
+
+    def _disarm(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def _too_slow(self) -> None:
+        self._timer = None
+        self.transport.close()

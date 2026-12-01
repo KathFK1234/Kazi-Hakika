@@ -15,6 +15,7 @@ unset MIGRATIONS_DATABASE_URL
 exec uvicorn app.main:app \
     --host 0.0.0.0 \
     --port "${PORT:-8000}" \
+    --http app.server:DeadlineProtocol \
     --workers 1 \
     --limit-concurrency 64 \
     --timeout-keep-alive 5 \

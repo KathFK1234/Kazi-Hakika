@@ -193,9 +193,14 @@ function Editor({
             {waiting.map((s) => (
               <li key={s.id}>
                 <p>
-                  <span className="badge">{KIND_LABELS[s.node.kind].one}</span> <strong>{s.node.label}</strong>
+                  <span className="badge">{KIND_LABELS[s.node.kind].one}</span> <strong>
+                    {/* bdi: a right-to-left label cannot rearrange our words around it. */}
+                    <bdi>{s.node.label}</bdi>
+                  </strong>
                 </p>
-                <p>{s.reason}</p>
+                <p>
+                <bdi>{s.reason}</bdi>
+              </p>
                 <div className="form-actions">
                   <button
                     type="button"

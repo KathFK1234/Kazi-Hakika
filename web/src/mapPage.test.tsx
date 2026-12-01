@@ -134,7 +134,9 @@ it('keeps the edit when saving is refused', async () => {
 
 it('puts an accepted suggestion on the map only with the save', async () => {
   const { calls, user } = open({ 'PUT /api/dira/map': saved })
-  expect(await screen.findByText('You won a talk slot.')).toBeInTheDocument()
+  // An app wrote both: isolated, so neither can rearrange our words.
+  expect((await screen.findByText('You won a talk slot.')).tagName).toBe('BDI')
+  expect(screen.getByText('Public speaking').tagName).toBe('BDI')
   await user.click(button('Accept: Public speaking'))
   expect(screen.queryByText('You won a talk slot.')).toBeNull()
   expect(calls.some((c) => c.method !== 'GET')).toBe(false)

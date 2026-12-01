@@ -40,6 +40,7 @@ from app.routers import (
     context,
     dira,
     health,
+    maps,
     meta,
     oauth,
     rules,
@@ -106,6 +107,7 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     app.include_router(admin.router)
     app.include_router(checker.router)
     app.include_router(dira.router)
+    app.include_router(maps.router)
     app.include_router(connections.router)
     app.include_router(context.router)
     app.include_router(rules.router)

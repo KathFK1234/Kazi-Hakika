@@ -240,7 +240,7 @@ describe('Dira permissions', () => {
     const calls = mockApi({ ...BASE, 'GET /api/meta': DIRA, 'POST /api/oauth/request': { ...INFO, scopes } })
     renderAt('/oauth/authorize' + QUERY)
     const read = await screen.findByRole('checkbox', { name: /Read your Dira check-ins/ })
-    const add = screen.getByRole('checkbox', { name: /Add Dira entries/ })
+    const add = screen.getByRole('checkbox', { name: /Add Dira entries and suggest map items/ })
     expect(read).not.toBeChecked()
     expect(add).not.toBeChecked()
     expect(read).toHaveAccessibleName(/most private things here/)

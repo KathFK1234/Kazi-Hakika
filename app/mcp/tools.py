@@ -13,15 +13,16 @@ from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import set_session_user
 from app.models import NOTES_MAX, User
-from app.routers import applications, board, checker, dira
+from app.routers import applications, board, checker, dira, maps
 from app.services.digest import ACTIVE_STAGES, today_eat
 from app.services.lookups import Fetcher
+from app.services.maps import LABEL_MAX, one_line
 from app.services.ratelimit import Limit, RateLimiter
 from app.services.verify import MAX_TEXT
 
@@ -38,6 +39,7 @@ CALLS_PER_USER_DAY = Limit("mcp-user-day", 2000, 86400)
 CHECKS_PER_USER = Limit("mcp-check", 10, 60)
 SHARES_PER_USER = Limit("mcp-share", 10, 3600)
 ENTRIES_PER_USER = Limit("mcp-entry", 30, 3600)
+SUGGESTIONS_PER_USER = Limit("mcp-suggest", 10, 3600)
 
 # As the consent page words them (SCOPE_LABELS in web/src/api.ts).
 SCOPE_LABELS = {
@@ -45,7 +47,7 @@ SCOPE_LABELS = {
     WRITE: "Add and update applications",
     BOARD: "Share roles on the public board",
     COMPASS_READ: "Read your Dira check-ins and entries",
-    COMPASS_WRITE: "Add Dira entries",
+    COMPASS_WRITE: "Add Dira entries and suggest map items",
 }
 
 
@@ -200,6 +202,19 @@ class AddEntryArgs(_Args):
     application_id: uuid.UUID | None = Field(
         default=None, description="The tracked role it is about, if any."
     )
+
+
+class ProposedNode(_Args):
+    label: str = Field(min_length=1, max_length=LABEL_MAX)
+    # Everything but the center, which is theirs to word.
+    kind: Literal["skill", "interest", "value", "energiser", "drainer", "role_type", "other"]
+    reason: str = Field(min_length=1, max_length=300, description="Why, in a sentence, for them.")
+
+    _clean = field_validator("label", "reason", mode="before")(one_line)
+
+
+class SuggestArgs(_Args):
+    nodes: list[ProposedNode] = Field(min_length=1, max_length=10)
 
 
 def _brief(app: applications.ApplicationOut) -> dict[str, Any]:
@@ -378,6 +393,19 @@ def add_entry(ctx: ToolContext, args: AddEntryArgs) -> dict[str, Any]:
     return {"entry": entry.model_dump(mode="json", exclude={"id"})}
 
 
+def suggest_map_nodes(ctx: ToolContext, args: SuggestArgs) -> dict[str, Any]:
+    ctx.limit(SUGGESTIONS_PER_USER)
+    with ctx.user_db() as db:
+        maps.suggest(
+            db, ctx.user_id, [({"label": n.label, "kind": n.kind}, n.reason) for n in args.nodes]
+        )
+    # Not which were new: what is on their map takes compass:read to know.
+    return {
+        "received": len(args.nodes),
+        "message": "They wait in the person's map. Nothing changes until they accept one there.",
+    }
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -515,6 +543,18 @@ TOOLS: dict[str, Tool] = {
             "first, and use their own words.",
             AddEntryArgs,
             add_entry,
+            frozenset({COMPASS_WRITE}),
+            read_only=False,
+            dira=True,
+        ),
+        Tool(
+            "suggest_map_nodes",
+            "Suggest items for their map",
+            "Use this to propose items (skills, interests, values, energisers, drainers, role "
+            "types) for the person's Dira map, each with a reason. Ask the person first. Nothing "
+            "is added until they accept it themselves in Kazi Hakika.",
+            SuggestArgs,
+            suggest_map_nodes,
             frozenset({COMPASS_WRITE}),
             read_only=False,
             dira=True,

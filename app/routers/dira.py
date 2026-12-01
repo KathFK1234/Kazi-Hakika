@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.deps import AuthDep, SystemDb, UserDb
 from app.models import Application, Checkin, Entry, StageEvent, User
 from app.routers.applications import one_at_a_time
-from app.services import patterns
+from app.services import maps, patterns
 from app.services.digest import eat_date, today_eat
 
 
@@ -145,6 +145,8 @@ class RoleReminder(BaseModel):
 class CheckinPrompt(BaseModel):
     last_checkin_on: date | None
     checked_in_today: bool
+    # The day of the map snapshot that saving this check-in will remove, if any.
+    drops_snapshot_from: date | None
     roles_since: list[RoleReminder]
 
 
@@ -216,12 +218,14 @@ def checkin_prompt(auth: AuthDep, db: UserDb) -> CheckinPrompt:
     return CheckinPrompt(
         last_checkin_on=last,
         checked_in_today=last == today_eat(),
+        drops_snapshot_from=maps.dropped_next(db, auth.user_id),
         roles_since=[RoleReminder(id=a.id, role_title=a.role_title) for a in roles],
     )
 
 
 @router.post("/checkins", status_code=status.HTTP_201_CREATED)
 def save_checkin(body: CheckinIn, auth: AuthDep, db: UserDb, system_db: SystemDb) -> CheckinOut:
+    one_at_a_time(db, auth.user_id)
     count = db.scalar(select(func.count()).where(Checkin.user_id == auth.user_id)) or 0
     if count >= MAX_CHECKINS:
         raise HTTPException(
@@ -235,6 +239,9 @@ def save_checkin(body: CheckinIn, auth: AuthDep, db: UserDb, system_db: SystemDb
     checkin = Checkin(user_id=auth.user_id, on_date=today, roles_shown=shown, **body.model_dump())
     db.add(checkin)
     try:
+        db.flush()
+        # Together with the check-in, or not at all.
+        maps.take_snapshot(db, auth.user_id, checkin.id)
         db.commit()
     except IntegrityError:
         db.rollback()

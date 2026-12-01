@@ -11,7 +11,18 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import selectinload
 
 from app.deps import AuthDep, SettingsDep, SystemDb, UserDb, enforce
-from app.models import Application, BoardRole, Checkin, Entry, Report, User, UserSession
+from app.models import (
+    Application,
+    BoardRole,
+    CareerMap,
+    Checkin,
+    Entry,
+    MapSnapshot,
+    MapSuggestion,
+    Report,
+    User,
+    UserSession,
+)
 from app.services import oauth
 from app.services.digest import MAX_ITEMS, today_eat, upcoming
 from app.services.ratelimit import Limit
@@ -71,6 +82,18 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
     ).all()
     entries = user_db.scalars(
         select(Entry).where(Entry.user_id == auth.user_id).order_by(Entry.happened_on)
+    ).all()
+    career_map = user_db.scalar(select(CareerMap).where(CareerMap.user_id == auth.user_id))
+    exported_map = {"nodes": career_map.nodes, "edges": career_map.edges} if career_map else None
+    snapshots = user_db.scalars(
+        select(MapSnapshot)
+        .where(MapSnapshot.user_id == auth.user_id)
+        .order_by(MapSnapshot.created_at)
+    ).all()
+    suggestions = user_db.scalars(
+        select(MapSuggestion)
+        .where(MapSuggestion.user_id == auth.user_id)
+        .order_by(MapSuggestion.created_at)
     ).all()
     sign_ins = system_db.execute(
         select(UserSession.created_at, UserSession.expires_at)
@@ -171,6 +194,25 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
                 "done_at": _iso(e.done_at),
             }
             for e in entries
+        ],
+        "map": exported_map,
+        "map_snapshots": [
+            {
+                "taken_at": s.created_at.isoformat(),
+                "checkin_id": str(s.checkin_id) if s.checkin_id else None,
+                "nodes": s.nodes,
+                "edges": s.edges,
+            }
+            for s in snapshots
+        ],
+        "map_suggestions": [
+            {
+                "node": s.node,
+                "reason": s.reason,
+                "status": s.status,
+                "created_at": s.created_at.isoformat(),
+            }
+            for s in suggestions
         ],
         "reports": [
             {

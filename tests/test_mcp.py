@@ -175,7 +175,7 @@ def test_exactly_the_specs_tools_and_none_that_apply_email_or_delete(ai: Caller)
 def test_write_tools_need_write_scopes_and_read_tools_only_read() -> None:
     needs = {name: set(t.scopes) for name, t in TOOLS.items()}
     assert needs.pop("get_direction") == needs.pop("list_entries") == {"compass:read"}
-    assert needs.pop("add_entry") == {"compass:write"}
+    assert needs.pop("add_entry") == needs.pop("suggest_map_nodes") == {"compass:write"}
     assert needs.pop("share_role_to_board") == {"board:write"}
     for name in ("add_application", "update_application"):
         assert needs.pop(name) == {"tracker:read", "tracker:write"}

@@ -32,7 +32,8 @@ from tests.test_mcp import Caller, _uid
 
 EVERY = f"{ALL_SCOPES} compass:read compass:write"
 SENTINEL = "zq-reflection-sentinel-7702"
-DIRA_TOOLS = {"get_direction", "list_entries", "add_entry"}
+DIRA_TOOLS = {"get_direction", "list_entries", "add_entry", "suggest_map_nodes"}
+WRITERS = {"add_entry", "suggest_map_nodes"}
 
 
 def _start(
@@ -77,7 +78,7 @@ def test_on_they_are_listed_offered_and_rule_10_is_told(me: TestClient, ai: Call
     listed = {t["name"]: t for t in ai.rpc("tools/list").json()["result"]["tools"]}
     assert set(listed) == set(TOOLS) and set(listed) >= DIRA_TOOLS
     for name in DIRA_TOOLS:
-        assert listed[name]["annotations"]["readOnlyHint"] is (name != "add_entry")
+        assert listed[name]["annotations"]["readOnlyHint"] is (name not in WRITERS)
         assert listed[name]["annotations"]["destructiveHint"] is False
         assert listed[name]["annotations"]["openWorldHint"] is False
         assert listed[name]["inputSchema"]["additionalProperties"] is False
@@ -144,7 +145,7 @@ def test_off_an_app_that_still_asks_gets_the_rest(
         (ALL_SCOPES, set()),
         ("tracker:read compass:read", {"get_direction", "list_entries"}),
         ("compass:read", {"get_direction", "list_entries"}),
-        ("compass:write", {"add_entry"}),
+        ("compass:write", WRITERS),
     ],
 )
 def test_each_tool_needs_its_own_permission(
@@ -152,7 +153,11 @@ def test_each_tool_needs_its_own_permission(
 ) -> None:
     ai = Caller(me, Flow(me, scope=granted).connect()["access_token"])
     for name in DIRA_TOOLS:
-        r = ai.raw(name, **({"kind": "win", "text": "x"} if name == "add_entry" else {}))
+        sample: dict[str, dict[str, Any]] = {
+            "add_entry": {"kind": "win", "text": "x"},
+            "suggest_map_nodes": {"nodes": [{"label": "Go", "kind": "skill", "reason": "Why"}]},
+        }
+        r = ai.raw(name, **sample.get(name, {}))
         assert (r.status_code == 200) is (name in allowed), name
         if name not in allowed:
             assert r.status_code == 403

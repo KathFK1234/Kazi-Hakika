@@ -144,6 +144,8 @@ export type DiraOverview = {
 export type CheckinPrompt = {
   last_checkin_on: string | null
   checked_in_today: boolean
+  /** The day of the map snapshot that saving will remove, if any. */
+  drops_snapshot_from?: string | null
   roles_since: { id: string; role_title: string }[]
 }
 export type EntryKind = 'win' | 'learning' | 'goal'
@@ -164,6 +166,24 @@ export type Patterns = {
   stops: { stage: Stage; count: number; ended: number } | null
   direction: { recent: number; matching: number; tags: string[] } | null
   ideal_role: string | null
+}
+
+export const NODE_KINDS = ['center', 'skill', 'interest', 'value', 'energiser', 'drainer', 'role_type', 'other'] as const
+export type NodeKind = (typeof NODE_KINDS)[number]
+export type MapNode = { id: string; label: string; kind: NodeKind; application_ids?: string[]; x?: number; y?: number }
+export type MapEdge = { from: string; to: string }
+export type MapContents = { nodes: MapNode[]; edges: MapEdge[] }
+export type MapRole = { id: string; role_title: string; company_name: string }
+export type MapSuggestion = { id: string; node: { label: string; kind: NodeKind }; reason: string }
+export type MapSnapshot = { id: string; taken_on: string; nodes: number }
+export type MapOverview = {
+  map: (MapContents & { version: number }) | null
+  roles: MapRole[]
+  suggestions: MapSuggestion[]
+  snapshots: MapSnapshot[]
+  max_snapshots: number
+  max_nodes: number
+  max_edges: number
 }
 
 export const SCOPES = ['tracker:read', 'tracker:write', 'board:write', 'compass:read', 'compass:write'] as const
@@ -187,8 +207,9 @@ export const SCOPE_LABELS: Record<Scope, { label: string; detail: string }> = {
       'Your latest check-in in full, the roles you were aiming for in earlier ones, counts and tags from your applications, and your wins, learnings and goals. These are the most private things here.',
   },
   'compass:write': {
-    label: 'Add Dira entries',
-    detail: "Add a win, learning or goal. It can't change or delete any.",
+    label: 'Add Dira entries and suggest map items',
+    detail:
+      "Add a win, learning or goal, and propose items for your map, which you accept or dismiss. It can't change or delete any.",
   },
 }
 export type ConsentParams = Partial<
@@ -310,7 +331,7 @@ async function send(method: string, path: string, accept: string, body?: unknown
 }
 
 export async function request<T>(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -382,6 +403,16 @@ export const api = {
   updateEntry: (id: string, patch: { text?: string; done?: boolean }) =>
     request<Entry>('PATCH', `/api/dira/entries/${encodeURIComponent(id)}`, patch),
   deleteEntry: (id: string) => request<void>('DELETE', `/api/dira/entries/${encodeURIComponent(id)}`),
+
+  diraMap: () => getJson<MapOverview>('/api/dira/map'),
+  mapSeed: () => getJson<MapContents>('/api/dira/map/seed'),
+  saveMap: (map: MapContents, version: number, accepted: string[]) =>
+    request<MapContents & { version: number }>('PUT', '/api/dira/map', { ...map, version, accepted }),
+  deleteMap: () => request<void>('DELETE', '/api/dira/map'),
+  mapSnapshot: (id: string) => getJson<MapContents>(`/api/dira/map/snapshots/${encodeURIComponent(id)}`),
+  deleteSnapshot: (id: string) => request<void>('DELETE', `/api/dira/map/snapshots/${encodeURIComponent(id)}`),
+  dismissSuggestion: (id: string) =>
+    request<void>('POST', `/api/dira/map/suggestions/${encodeURIComponent(id)}/dismiss`),
 
   contextPack: async (applicationId?: string) => {
     const query = applicationId ? `?application_id=${encodeURIComponent(applicationId)}` : ''

@@ -368,8 +368,6 @@ def test_nea_upload_feeds_the_overseas_check(
     csv_text = "﻿Agency Name,Licence Status\nLicensed Partners Ltd,Active\nGone Ltd,Revoked\n"
     r = admin.post("/api/admin/nea", json={"csv": csv_text})
     assert r.status_code == 200 and r.json()["total"] == 2
-    more = admin.post("/api/admin/nea", json={"csv": "Name\nThird Agency\n", "replace": False})
-    assert more.json()["total"] == 3
     assert admin.post("/api/admin/nea", json={"csv": "Company\nX"}).status_code == 422
 
     _established(owner_engine, "kazimod")

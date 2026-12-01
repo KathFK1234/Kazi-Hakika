@@ -47,11 +47,13 @@ export function AdminPage() {
     const file = event.target.files?.[0]
     if (!file) return
     setError(null)
+    setNotice(null)
     try {
       const chunks = chunkCsv(await file.text())
+      const upload = `${Date.now()}-${Math.random().toString(36).slice(2)}`
       let status: NeaStatus | null = null
       for (const [index, chunk] of chunks.entries()) {
-        status = await api.uploadNea(chunk, index === 0)
+        status = await api.uploadNea(chunk, upload, index, chunks.length)
       }
       setNea(status)
       setNotice(`Loaded the NEA list: ${status?.total ?? 0} agencies.`)

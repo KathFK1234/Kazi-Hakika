@@ -8,14 +8,15 @@ Non-admins get 404, as if the page didn't exist.
 import csv
 import io
 import logging
+import threading
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, func, insert, select, text
 from sqlalchemy.orm import Session
 
 from app.deps import AdminDep, UserDb
@@ -29,6 +30,7 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 QUEUE_LIMIT = 100
 NEA_MAX_ROWS = 5000
+NEA_MAX_PARTS = 200
 NEA_CHUNK_MAX = 60_000  # characters per upload; the page splits bigger files
 
 
@@ -54,8 +56,11 @@ class NeaUpload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     csv: str = Field(min_length=1, max_length=NEA_CHUNK_MAX)
-    # The first chunk replaces the list; later chunks of the same file add to it.
-    replace: bool = True
+    # A file bigger than one request comes in parts, in order. The list changes
+    # only when the last one is in, all at once.
+    upload: str = Field(default="one", min_length=1, max_length=64)
+    part: int = Field(default=0, ge=0, lt=NEA_MAX_PARTS)
+    parts: int = Field(default=1, ge=1, le=NEA_MAX_PARTS)
 
 
 class NeaStatus(BaseModel):
@@ -166,12 +171,12 @@ def restore(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
     return _done(db, role, auth.user_id)
 
 
-def parse_nea_csv(text: str) -> list[tuple[str, str]]:
+def parse_nea_csv(content: str) -> list[tuple[str, str]]:
     """(name, licence status) rows. Needs a header with a name column
     ("name", "agency" or "agency name"); a status column is optional."""
     try:
         # newline=None: lines may end the Windows, Unix or old Mac way.
-        table = list(csv.reader(io.StringIO(text.lstrip("﻿"), newline=None)))
+        table = list(csv.reader(io.StringIO(content.lstrip("﻿"), newline=None)))
     except csv.Error:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail="That file couldn't be read as a CSV."
@@ -202,32 +207,78 @@ def parse_nea_csv(text: str) -> list[tuple[str, str]]:
     return rows
 
 
+@dataclass
+class _Upload:
+    """The parts of one file so far. Kept in memory (there is one process): a
+    restart loses it, the next part is refused and the old list still stands."""
+
+    name: str
+    parts: int
+    next_part: int = 0
+    rows: dict[str, tuple[str, str]] = field(default_factory=dict)
+
+
+# One per admin at most: a new upload takes the place of an unfinished one.
+_uploads: dict[uuid.UUID, _Upload] = {}
+_uploads_lock = threading.Lock()
+
+
+def _add_part(admin: uuid.UUID, body: NeaUpload, rows: list[tuple[str, str]]) -> _Upload:
+    with _uploads_lock:
+        if body.part == 0:
+            # Admins are few (ADMIN_EMAILS), but people stop being one.
+            if len(_uploads) >= 20:
+                _uploads.clear()
+            _uploads[admin] = _Upload(body.upload, body.parts)
+        now = _uploads.get(admin)
+        if now is None or (now.name, now.parts, now.next_part) != (
+            body.upload,
+            body.parts,
+            body.part,
+        ):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail="That upload was interrupted. The list is unchanged: upload the file again.",
+            )
+        for name, licence in rows:
+            if key := name_key(name):
+                now.rows.setdefault(key, (name, licence))
+        if len(now.rows) > NEA_MAX_ROWS:
+            del _uploads[admin]
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"The list can hold up to {NEA_MAX_ROWS} agencies. It is unchanged.",
+            )
+        now.next_part += 1
+        if now.next_part == now.parts:
+            del _uploads[admin]
+        return now
+
+
 @router.post("/nea")
 def upload_nea(body: NeaUpload, auth: AdminDep, db: UserDb) -> NeaStatus:
-    rows = parse_nea_csv(body.csv)
-    now = datetime.now(UTC)
-    if body.replace:
-        db.execute(delete(NeaAgency))
-    existing = db.scalar(select(func.count()).select_from(NeaAgency)) or 0
-    if existing + len(rows) > NEA_MAX_ROWS:
+    upload = _add_part(auth.user_id, body, parse_nea_csv(body.csv))
+    if upload.next_part < upload.parts:
+        return nea_status(auth, db)
+    if not upload.rows:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"The list can hold up to {NEA_MAX_ROWS} agencies.",
+            detail="That file lists no agencies. The list is unchanged.",
         )
-    seen: set[str] = set()
-    for name, licence in rows:
-        key = name_key(name)
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        values = {"name": name, "licence_status": licence, "synced_at": now}
-        db.execute(
-            insert(NeaAgency)
-            .values(name_key=key, **values)
-            .on_conflict_do_update(index_elements=["name_key"], set_={**values, "updated_at": now})
-        )
+    now = datetime.now(UTC)
+    # One replacement at a time: two at once would each delete only what was
+    # there before, and leave both lists.
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('nea_agencies'))"))
+    db.execute(delete(NeaAgency))
+    db.execute(
+        insert(NeaAgency),
+        [
+            {"name_key": key, "name": name, "licence_status": licence, "synced_at": now}
+            for key, (name, licence) in upload.rows.items()
+        ],
+    )
     db.commit()
-    log.info("NEA list upload: %d rows", len(seen))
+    log.info("NEA list upload: %d rows", len(upload.rows))
     return nea_status(auth, db)
 
 

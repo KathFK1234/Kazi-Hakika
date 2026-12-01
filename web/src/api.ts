@@ -398,8 +398,8 @@ export const api = {
   moderate: (id: string, action: 'approve' | 'hide' | 'restore') =>
     request<AdminRole>('POST', `/api/admin/board/${encodeURIComponent(id)}/${action}`),
   neaStatus: () => getJson<NeaStatus>('/api/admin/nea'),
-  uploadNea: (csv: string, replace: boolean) =>
-    request<NeaStatus>('POST', '/api/admin/nea', { csv, replace }),
+  uploadNea: (csv: string, upload: string, part: number, parts: number) =>
+    request<NeaStatus>('POST', '/api/admin/nea', { csv, upload, part, parts }),
 }
 
 /** Every page of a list, 50 at a time (the API's cap). */

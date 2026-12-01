@@ -244,6 +244,42 @@ describe('moderation', () => {
   })
 })
 
+describe('the NEA upload', () => {
+  const admin = {
+    'GET /api/meta': META,
+    'GET /api/auth/me': { ...ME, is_admin: true },
+    'GET /api/admin/queue': { pending: [], hidden: [], flagged: [] },
+    'GET /api/admin/nea': { total: 3, synced_at: null },
+  }
+  const big = 'Name\n' + 'Some Agency Limited\n'.repeat(4000)
+
+  it('sends every part of one file under one name', async () => {
+    const calls = mockApi({ ...admin, 'POST /api/admin/nea': { total: 4000, synced_at: null } })
+    renderAt('/admin')
+    await userEvent.upload(await screen.findByLabelText('Upload the CSV'), new File([big], 'nea.csv', { type: 'text/csv' }))
+    expect(await screen.findByText('Loaded the NEA list: 4000 agencies.')).toBeInTheDocument()
+    const sent = calls.filter((c) => c.method === 'POST').map((c) => c.body as Record<string, unknown>)
+    expect(sent.map((b) => [b.part, b.parts])).toEqual([
+      [0, 2],
+      [1, 2],
+    ])
+    expect(new Set(sent.map((b) => b.upload)).size).toBe(1)
+  })
+
+  it('says when a part is refused, and not that it loaded', async () => {
+    let n = 0
+    mockApi({
+      ...admin,
+      'POST /api/admin/nea': () =>
+        n++ ? { status: 409, body: { detail: 'The list is unchanged.' } } : { body: { total: 3, synced_at: null } },
+    })
+    renderAt('/admin')
+    await userEvent.upload(await screen.findByLabelText('Upload the CSV'), new File([big], 'nea.csv', { type: 'text/csv' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The list is unchanged.')
+    expect(screen.queryByText(/Loaded the NEA list/)).toBeNull()
+  })
+})
+
 describe('chunkCsv', () => {
   it('splits on line ends and repeats the header', () => {
     const csv = 'Name,Status\r\n' + Array.from({ length: 10 }, (_, i) => `Agency ${i},Active`).join('\r\n') + '\r\n'

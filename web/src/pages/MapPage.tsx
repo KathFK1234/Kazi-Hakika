@@ -521,7 +521,10 @@ function Snapshots({ data, onDeleted }: { data: MapOverview; onDeleted: (id: str
             ].map((s) => (
               <div className="field" key={s.key}>
                 <label htmlFor={`${id}-${s.key}`}>{s.label}</label>
-                <select id={`${id}-${s.key}`} value={s.value} onChange={(e) => s.set(e.target.value)}>
+                <select id={`${id}-${s.key}`} value={s.value} onChange={(e) => {
+                    setError(null)
+                    s.set(e.target.value)
+                  }}>
                   {choices.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}

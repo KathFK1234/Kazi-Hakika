@@ -219,3 +219,11 @@ it('asks before a link would lose what is not saved, and only then', async () =>
   await user.click(screen.getByRole('link', { name: 'Check a job' }))
   expect(ask).toHaveBeenCalledTimes(2)
 })
+
+it('clears a failed comparison when another copy is chosen', async () => {
+  const { user } = open({ 'GET /api/dira/map/snapshots/n1': () => ({ status: 500, body: { detail: 'Try again.' } }) })
+  expect(await screen.findByText('Try again.')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('From'), 'n2')
+  expect(await screen.findByText('0 new, 0 removed.')).toBeInTheDocument()
+  expect(screen.queryByText('Try again.')).toBeNull()
+})

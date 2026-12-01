@@ -6,6 +6,7 @@ logs reflection text. Off unless DIRA_ENABLED is set (404 otherwise).
 """
 
 import uuid
+from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -13,13 +14,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app.deps import AuthDep, SystemDb, UserDb
 from app.models import Application, Checkin, Entry, StageEvent, User
 from app.routers.applications import one_at_a_time
 from app.services import patterns
-from app.services.digest import today_eat
+from app.services.digest import eat_date, today_eat
 
 
 def require_dira(request: Request) -> None:
@@ -293,21 +294,46 @@ class PatternsOut(BaseModel):
     ideal_role: str | None
 
 
-def _facts(app: Application) -> patterns.AppFacts:
-    stages = {e.to_stage for e in app.events} | {app.stage}
-    ended_from = None
-    for event in app.events:
-        if event.to_stage in patterns.ENDED and event.from_stage is not None:
-            ended_from = event.from_stage
-    if app.stage in patterns.ENDED and ended_from is None:
-        ended_from = "saved"  # added straight as rejected/withdrawn
-    return patterns.AppFacts(
-        tags=tuple(app.tags),
-        source=app.source,
-        created_on=(app.created_at + timedelta(hours=3)).date(),
-        stages=frozenset(stages),
-        ended_from=ended_from if app.stage in patterns.ENDED else None,
-    )
+def _facts(db: Session, user_id: uuid.UUID) -> list[patterns.AppFacts]:
+    """Only the columns the rules count by: up to 2,000 roles with their notes
+    and histories would be a lot to load for a few numbers."""
+    history: dict[uuid.UUID, list[tuple[str | None, str]]] = defaultdict(list)
+    for app_id, from_stage, to_stage in db.execute(
+        select(StageEvent.application_id, StageEvent.from_stage, StageEvent.to_stage)
+        .where(StageEvent.user_id == user_id)
+        .order_by(StageEvent.at)
+    ):
+        history[app_id].append((from_stage, to_stage))
+    apps = db.execute(
+        select(
+            Application.id,
+            Application.tags,
+            Application.source,
+            Application.stage,
+            Application.created_at,
+        ).where(Application.user_id == user_id)
+    ).all()
+    return [
+        patterns.AppFacts(
+            tags=tuple(a.tags),
+            source=a.source,
+            created_on=eat_date(a.created_at),
+            stages=frozenset({to for _, to in history[a.id]} | {a.stage}),
+            ended_from=_ended_from(a.stage, history[a.id]),
+        )
+        for a in apps
+    ]
+
+
+def _ended_from(stage: str, events: list[tuple[str | None, str]]) -> str | None:
+    """The stage it was in when it (last) ended, if it has."""
+    if stage not in patterns.ENDED:
+        return None
+    ended_from = "saved"  # added straight as rejected/withdrawn
+    for from_stage, to_stage in events:
+        if to_stage in patterns.ENDED and from_stage is not None:
+            ended_from = from_stage
+    return ended_from
 
 
 @router.get("/patterns")
@@ -317,12 +343,7 @@ def get_patterns(auth: AuthDep, db: UserDb) -> PatternsOut:
 
 def find_patterns(db: Session, user_id: uuid.UUID) -> PatternsOut:
     """Also what the connector's tools call. `db` is RLS-bound to user_id."""
-    apps = db.scalars(
-        select(Application)
-        .where(Application.user_id == user_id)
-        .options(selectinload(Application.events))
-    ).all()
-    facts = [_facts(a) for a in apps]
+    facts = _facts(db, user_id)
     latest = db.scalar(
         select(Checkin.ideal_role)
         .where(Checkin.user_id == user_id)

@@ -233,3 +233,24 @@ it('clears a failed comparison when another copy is chosen', async () => {
   expect(await screen.findByText('0 new, 0 removed.')).toBeInTheDocument()
   expect(screen.queryByText('Try again.')).toBeNull()
 })
+
+it('keeps what is changed while a save is on its way', async () => {
+  const { calls, user } = open({ 'PUT /api/dira/map': saved })
+  const real = globalThis.fetch
+  let answer = () => {}
+  const gate = new Promise<void>((r) => (answer = r))
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') await gate
+    return real(path, init)
+  })
+  await user.type(await screen.findByLabelText('What to add'), 'Rust{enter}')
+  await user.click(button('Save map'))
+  await user.type(screen.getByLabelText('What to add'), 'Meanwhile{enter}')
+  answer()
+  expect(await screen.findByText('Map saved, but not what you changed since.')).toBeInTheDocument()
+  expect(screen.getByText('Meanwhile', { selector: 'summary' })).toBeInTheDocument()
+  await user.click(button('Save map'))
+  await waitFor(() => expect(puts(calls)).toHaveLength(2))
+  expect(puts(calls)[1].version).toBe(5)
+  expect(puts(calls)[1].nodes.map((n) => n.label)).toContain('Meanwhile')
+})

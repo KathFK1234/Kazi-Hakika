@@ -113,6 +113,10 @@ function Editor({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const addRef = useRef<HTMLInputElement>(null)
+  const latest = useRef(draft)
+  useEffect(() => {
+    latest.current = draft
+  }, [draft])
   const changed = !same(draft, data.map)
   const full = draft.nodes.length >= data.max_nodes
   const waiting = data.suggestions.filter((s) => !accepted.includes(s.id))
@@ -150,9 +154,14 @@ function Editor({
     try {
       const { nodes, edges, version } = await api.saveMap(draft, data.map?.version ?? 0, accepted)
       onSaved({ nodes, edges, version }, accepted)
-      setDraft({ nodes, edges })
-      setAccepted([])
-      setNotice('Map saved.')
+      setAccepted((now) => now.filter((id) => !accepted.includes(id)))
+      // What was changed while it was on its way is still to be saved.
+      if (latest.current === draft) {
+        setDraft({ nodes, edges })
+        setNotice('Map saved.')
+      } else {
+        setNotice('Map saved, but not what you changed since.')
+      }
     } catch (e) {
       setError(errorMessage(e))
     } finally {

@@ -1,6 +1,7 @@
 """The NEA list is replaced whole or not at all, however many parts it comes in."""
 
 import threading
+import uuid
 from collections.abc import Iterator
 from typing import Any
 
@@ -133,3 +134,12 @@ def test_a_full_size_list_goes_in(admin: TestClient) -> None:
         r = _send(admin, f"Name\n{rows}", "big", part, 5)
         assert r.status_code == 200, r.text
     assert r.json()["total"] == 5000
+
+
+def test_unfinished_uploads_do_not_pile_up() -> None:
+    admin_router._uploads.clear()
+    body = admin_router.NeaUpload(csv="Name", upload="x", part=0, parts=2)
+    for _ in range(50):
+        admin_router._add_part(uuid.uuid4(), body, [("Some Agency", "licensed")])
+    assert len(admin_router._uploads) <= 20
+    admin_router._uploads.clear()

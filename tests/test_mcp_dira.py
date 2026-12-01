@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -107,6 +108,10 @@ def test_off_they_do_not_exist_whatever_was_granted(
         for name in DIRA_TOOLS:
             for r in (same.raw(name), same.modern("tools/call", {"name": name, "arguments": {}})):
                 assert "Unknown tool" in r.text and "Backend" not in r.text
+        # Without the permission too: a 403 would say there is such a tool.
+        plain = Caller(off, Flow(me, scope="tracker:read").connect()["access_token"])
+        for name in DIRA_TOOLS:
+            assert "Unknown tool" in plain.raw(name).text
         for where in ("oauth-protected-resource/mcp", "oauth-authorization-server"):
             assert "compass" not in off.get(f"/.well-known/{where}").text
         assert "compass" not in Caller(off, None).rpc("ping").headers["www-authenticate"]
@@ -231,6 +236,7 @@ def test_entries_page_filter_and_add(me: TestClient, ai: Caller) -> None:
     assert goal["happened_on"] == today_eat().isoformat() and "id" not in goal
     first = ai.call("list_entries", kind="win", limit=2)
     assert [e["text"] for e in first["entries"]] == ["win 2", "win 1"]
+    assert all("id" not in e for e in first["entries"])
     rest = ai.call("list_entries", kind="win", limit=2, offset=first["next_offset"])
     assert [e["text"] for e in rest["entries"]] == ["win 0"] and rest["next_offset"] is None
     assert len(me.get("/api/dira/entries").json()) == 4
@@ -319,6 +325,23 @@ def test_every_dira_tool_forgetting_its_filter_would_still_be_stopped(
         assert dira.find_patterns(db, other).applications == 0
         with pytest.raises(Exception, match="row-level security"):
             dira.save_entry(db, other, dira.EntryIn(kind="win", text="x"))
+
+
+def test_the_filters_alone_would_stop_it_too(me: TestClient, owner_engine: Engine) -> None:
+    """The other layer: a session RLS doesn't bind (the owner's)."""
+    other = make_user(owner_engine)
+    theirs = make_application(owner_engine, other)
+    make_checkin(owner_engine, other)
+    make_entry(owner_engine, other)
+    mine = _uid(me)
+    with Session(owner_engine) as db:
+        assert dira.find_checkins(db, mine) == []
+        assert dira.find_entries(db, mine) == []
+        found = dira.find_patterns(db, mine)
+        assert found.applications == 0 and found.ideal_role is None
+        body = dira.EntryIn(kind="win", text="x", application_id=theirs)
+        with pytest.raises(HTTPException, match="Application not found"):
+            dira.save_entry(db, mine, body)
 
 
 def test_reflections_are_never_logged(

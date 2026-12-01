@@ -147,6 +147,33 @@ def test_big_bodies_are_not_counted_as_heads(address: tuple[str, int]) -> None:
         _answers(s)
 
 
+def test_only_heads_are_counted_and_each_afresh(
+    address: tuple[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Quick, "header_bytes", 1000)
+    with socket.create_connection(address, timeout=4) as s:
+        for _ in range(4):
+            s.sendall(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 5000\r\n\r\n")
+            time.sleep(0.05)
+            s.sendall(b"b" * 5000)  # more than a head may be, in one read
+            _answers(s)
+        for _ in range(4):
+            s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nA: " + b"a" * 600)
+            time.sleep(0.05)
+            s.sendall(b"\r\n\r\n")
+            _answers(s)
+
+
+def test_a_head_in_pieces_leaves_no_timer_behind(address: tuple[str, int]) -> None:
+    with socket.create_connection(address, timeout=4) as s:
+        for piece in (b"POST / HTTP/1.1\r\n", b"Host: x\r\n", b"Content-Length: 2\r\n\r\n"):
+            s.sendall(piece)
+            time.sleep(0.05)
+        time.sleep(SECONDS * 1.5)  # its body is still to come
+        s.sendall(b"ab")
+        _answers(s)
+
+
 def test_the_server_is_started_with_it() -> None:
     start = Path("scripts/start-web.sh").read_text(encoding="utf-8")
     assert "--http app.server:DeadlineProtocol" in start

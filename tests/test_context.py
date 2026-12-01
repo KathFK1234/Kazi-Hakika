@@ -41,7 +41,7 @@ def test_the_whole_pack(me: TestClient) -> None:
     _add(me, "Undated")
     _add(me, "Closed", stage="rejected")
     pack = _pack(me)
-    assert coaching_rules(False) in pack
+    assert coaching_rules(False) in pack and "Dira" not in pack
     assert "- saved: 3, rejected: 1" in pack
     assert f"- Soon at Acme (saved, deadline {today + timedelta(days=1)} (in 1 day))" in pack
     assert pack.index("- Soon") < pack.index("- Later") < pack.index("- Undated")

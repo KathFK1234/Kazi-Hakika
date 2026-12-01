@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.routers import auth
 from app.services.email import EmailMessage
-from app.services.ratelimit import LOGIN_PER_IP
+from app.services.ratelimit import LOGIN_PER_IP, Limit
 from tests.helpers import PASSWORD, signup
 
 # pragma: allowlist nextline secret
@@ -55,7 +55,15 @@ def test_the_accounts_own_limit_holds_across_addresses(
             return next(made)
 
     monkeypatch.setattr(auth, "client_ip", somewhere)
-    monkeypatch.setattr(
-        auth, "LOGIN_FAILS_PER_EMAIL", type(LOGIN_PER_IP)("t-login-email", 10, 3600)
-    )
+    monkeypatch.setattr(auth, "LOGIN_FAILS_PER_EMAIL", Limit("t-login-email", 10, 3600))
     assert _at_once(connector, [WRONG] * 40) == [401] * 10 + [429] * 30
+
+
+def test_one_account_from_one_address_has_its_own_hourly_limit(
+    connector: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth, "LOGIN_PER_IP", Limit("t-ip", 1000, 60))
+    monkeypatch.setattr(auth, "LOGIN_FAILS_PER_EMAIL_IP", Limit("t-email-ip", 2, 60))
+    other = {**WRONG, "email": "b@example.com"}
+    codes = [connector.post("/api/auth/login", json=b).status_code for b in (WRONG,) * 3 + (other,)]
+    assert codes == [401, 401, 429, 401]

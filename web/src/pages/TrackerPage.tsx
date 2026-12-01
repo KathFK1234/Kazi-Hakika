@@ -76,6 +76,7 @@ export function TrackerPage() {
       )
     if (byKeyboard) refocus.current = id
     setStage(stage)
+    setError(null)
     try {
       const updated = await api.updateApplication(id, { stage })
       setApps((list) => list?.map((a) => (a.id === id ? updated : a)) ?? null)

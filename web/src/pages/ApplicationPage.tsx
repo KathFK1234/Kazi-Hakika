@@ -264,6 +264,7 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
   async function add(event: FormEvent) {
     event.preventDefault()
     if (!text.trim()) return
+    setError(null)
     try {
       const entry = await api.addEntry(kind, text.trim(), applicationId)
       setEntries((list) => [entry, ...(list ?? [])])

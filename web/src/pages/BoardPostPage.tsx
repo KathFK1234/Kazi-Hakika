@@ -187,6 +187,7 @@ export function MyPostsPage() {
 
   async function more(offset: number) {
     setLoading(true)
+    setError(null)
     try {
       const page = await api.myPosts(offset)
       setPosts((list) => [...(list ?? []), ...page.items])

@@ -90,6 +90,7 @@ export function BoardPage() {
       if (mine !== search.current) return
       setRoles((prev) => [...prev, ...page.items])
       setNextOffset(page.next_offset)
+      setError(null)
     } catch (e) {
       if (mine === search.current) setError(errorMessage(e))
     } finally {

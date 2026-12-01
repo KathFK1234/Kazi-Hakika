@@ -1,4 +1,4 @@
-"""uvicorn's HTTP protocol with a deadline for request headers.
+"""uvicorn's HTTP protocol with a deadline and a size limit for request heads.
 
 uvicorn waits for headers for as long as they take, and the server takes 64
 connections and can't sleep while one is open, so a few dozen half-sent
@@ -14,7 +14,10 @@ from uvicorn.protocols.http.httptools_impl import HttpToolsProtocol
 class DeadlineProtocol(HttpToolsProtocol):
     # For the whole head of a request, however it is spread out.
     header_seconds = 15.0
+    # Nor does uvicorn limit its size: it is held in memory until it ends.
+    header_bytes = 64 * 1024
 
+    _head_read = 0
     _timer: asyncio.TimerHandle | None = None
     _awaiting_head = True
 
@@ -23,7 +26,14 @@ class DeadlineProtocol(HttpToolsProtocol):
         self._arm()
 
     def data_received(self, data: bytes) -> None:
+        was_awaiting = self._awaiting_head
         super().data_received(data)
+        # Both before and after: otherwise these bytes were (partly) a body's.
+        if was_awaiting and self._awaiting_head:
+            self._head_read += len(data)
+            if self._head_read > self.header_bytes and not self.transport.is_closing():
+                self.transport.close()
+                return
         # While an answer is on its way, uvicorn's own keep-alive timer follows it.
         idle = self.cycle is None or self.cycle.response_complete
         if self._awaiting_head and idle:
@@ -31,6 +41,7 @@ class DeadlineProtocol(HttpToolsProtocol):
 
     def on_headers_complete(self) -> None:
         self._awaiting_head = False
+        self._head_read = 0
         self._disarm()
         super().on_headers_complete()
 

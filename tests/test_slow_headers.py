@@ -126,6 +126,27 @@ def test_half_sent_requests_do_not_keep_others_out(address: tuple[str, int]) -> 
         s.close()
 
 
+def test_a_head_past_the_size_limit_is_cut_off(address: tuple[str, int]) -> None:
+    with socket.create_connection(address, timeout=4) as s:
+        sent = 0
+        with pytest.raises(OSError):
+            s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nA: ")
+            while sent < 50_000_000:
+                s.sendall(b"a" * 50_000)
+                sent += 50_000
+        assert sent < 20_000_000
+
+
+def test_big_bodies_are_not_counted_as_heads(address: tuple[str, int]) -> None:
+    with socket.create_connection(address, timeout=4) as s:
+        for _ in range(3):
+            s.sendall(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 300000\r\n\r\n")
+            s.sendall(b"b" * 300_000)
+            _answers(s)
+        s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nA: " + b"a" * 30_000 + b"\r\n\r\n")
+        _answers(s)
+
+
 def test_the_server_is_started_with_it() -> None:
     start = Path("scripts/start-web.sh").read_text(encoding="utf-8")
     assert "--http app.server:DeadlineProtocol" in start

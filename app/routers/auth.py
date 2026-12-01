@@ -7,6 +7,7 @@ password-hashing time as known ones.
 
 import logging
 import re
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -201,27 +202,40 @@ def signup(
     return CHECK_EMAIL
 
 
+# Only failures count, and a failure is known only once the password has been
+# checked: tries sent together would all get in before the first was counted.
+# So they take turns, per address and per account. A fixed number of locks,
+# shared out by hash; always the address's first, so nobody waits in a ring.
+_ip_turns = [threading.Lock() for _ in range(64)]
+_email_turns = [threading.Lock() for _ in range(64)]
+
+
+def _check_login(request: Request, db: Session, email: str, password: str, ip: str) -> User:
+    email_ip = f"{email}|{ip}"
+    with _ip_turns[hash(ip) % 64]:
+        # Per IP too, failures only: many people share one address on mobile
+        # data (carrier-grade NAT), cybercafés and campuses.
+        enforce_not_blocked(request, LOGIN_PER_IP, ip)
+        with _email_turns[hash(email) % 64]:
+            enforce_not_blocked(request, LOGIN_FAILS_PER_EMAIL_IP, email_ip)
+            enforce_not_blocked(request, LOGIN_FAILS_PER_EMAIL, email)
+            user = db.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
+            password_ok = verify_password(user.password_hash if user else None, password)
+            if user is not None and password_ok:
+                return user
+            limiter = get_limiter(request)
+            limiter.hit(LOGIN_PER_IP, ip)
+            limiter.hit(LOGIN_FAILS_PER_EMAIL_IP, email_ip)
+            limiter.hit(LOGIN_FAILS_PER_EMAIL, email)
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Wrong email or password.")
+
+
 @router.post("/login")
 def login(
     body: LoginIn, request: Request, response: Response, db: SystemDb, settings: SettingsDep
 ) -> dict[str, str]:
     email = body.email.strip().lower()
-    ip = client_ip(request)
-    email_ip = f"{email}|{ip}"
-    # Only failures count, per IP too: many people share one address on
-    # mobile data (carrier-grade NAT), cybercafés and campuses.
-    enforce_not_blocked(request, LOGIN_PER_IP, ip)
-    enforce_not_blocked(request, LOGIN_FAILS_PER_EMAIL_IP, email_ip)
-    enforce_not_blocked(request, LOGIN_FAILS_PER_EMAIL, email)
-
-    user = db.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
-    password_ok = verify_password(user.password_hash if user else None, body.password)
-    if user is None or not password_ok:
-        limiter = get_limiter(request)
-        limiter.hit(LOGIN_PER_IP, ip)
-        limiter.hit(LOGIN_FAILS_PER_EMAIL_IP, email_ip)
-        limiter.hit(LOGIN_FAILS_PER_EMAIL, email)
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Wrong email or password.")
+    user = _check_login(request, db, email, body.password, client_ip(request))
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
     start_session(db, response, settings, user)

@@ -29,6 +29,7 @@ export function DiraPage() {
 
   async function remove(c: Checkin) {
     if (!window.confirm(`Delete your check-in from ${formatDate(c.on_date)}? This can't be undone.`)) return
+    setError(null)
     try {
       await api.deleteCheckin(c.id)
       load()

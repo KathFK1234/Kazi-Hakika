@@ -243,15 +243,38 @@ RECRUIT_RE = re.compile(
 _BLANKS = frozenset("\u115f\u1160\u2800\u3164")
 
 
+# Cyrillic, Greek and small-capital letters drawn like Latin ones, by the shape
+# people see: a capital can look like a different letter from its small form.
+_LOOKALIKE_CAPITALS = str.maketrans(
+    "\u0412\u041d\u0420\u0421\u0422\u0423\u0425\u041a\u041c"
+    "\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u03a1\u03a4\u03a5\u03a7\u0391\u039f",
+    "BHPCTYXKMBEZHIKMNPTYXAO",
+)
+_LOOKALIKES = str.maketrans(
+    # Cyrillic a v e k m n o r s t u h, dze, i, j, dotted h, palochka, komi d, qa, we
+    "\u0430\u0432\u0435\u043a\u043c\u043d\u043e\u0440\u0441\u0442\u0443\u0445"
+    "\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d"
+    # Greek alpha iota kappa nu omicron rho tau upsilon chi
+    "\u03b1\u03b9\u03ba\u03bd\u03bf\u03c1\u03c4\u03c5\u03c7"
+    # Dotless i, script a and g, and small capitals a b c d e g h i j k l m n o p r t u v w y z f s
+    "\u0131\u0251\u0261"
+    "\u1d00\u0299\u1d04\u1d05\u1d07\u0262\u029c\u026a\u1d0a\u1d0b\u029f\u1d0d\u0274\u1d0f"
+    "\u1d18\u0280\u1d1b\u1d1c\u1d20\u1d21\u028f\u1d22\ua730\ua731",
+    "abekmhopctyxsijhldqwaikvoptuxiagabcdeghijklmnoprtuvwyzfs",  # pragma: allowlist secret
+)
+
+
 def _invisible(char: str) -> bool:
     return unicodedata.category(char) == "Cf" or char in _BLANKS
 
 
 def _readings(text: str) -> tuple[str, str]:
-    """As a person sees it: full-width and accented letters folded. Invisible
-    characters can split a word the rules look for ("f-ee"), or be all that
-    parts two words, so it's read both ways: without them, and as spaces."""
-    folded = unicodedata.normalize("NFKD", text[:MAX_TEXT]).lower()
+    """As a person sees it: full-width and accented letters folded, letters
+    of other alphabets that look Latin read as Latin. Invisible characters can
+    split a word the rules look for ("f-ee"), or be all that parts two words,
+    so it's read both ways: without them, and as spaces."""
+    folded = unicodedata.normalize("NFKD", text[:MAX_TEXT]).translate(_LOOKALIKE_CAPITALS)
+    folded = folded.lower().translate(_LOOKALIKES)
     seen = [c for c in folded if unicodedata.category(c) not in ("Mn", "Me")]
     joined = "".join(c for c in seen if not _invisible(c))
     parted = "".join(" " if _invisible(c) else c for c in seen)

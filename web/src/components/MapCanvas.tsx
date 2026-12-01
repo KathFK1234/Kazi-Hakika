@@ -45,7 +45,7 @@ export default function MapCanvas({
     position: places.get(n.id) ?? { x: 0, y: 0 },
     data: { label: n.label, kind: n.kind, change: changes?.get(n.id) ?? 'same' },
   }))
-  const edges: Edge[] = map.edges.map((e) => ({ id: `${e.from}-${e.to}`, source: e.from, target: e.to, type: 'straight' }))
+  const edges: Edge[] = map.edges.map((e) => ({ id: `${e.from} ${e.to}`, source: e.from, target: e.to, type: 'straight' }))
   // Drawn afresh when what it shows changes, not when something is dragged.
   const shown = JSON.stringify([nodes.map((n) => [n.id, n.data]), map.edges])
   return (

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.deps import AuthDep, SystemDb, UserDb
 from app.models import Application, Checkin, Entry, StageEvent, User
+from app.routers.applications import one_at_a_time
 from app.services import patterns
 from app.services.digest import today_eat
 
@@ -404,6 +405,7 @@ def list_entries(
 
 @router.post("/entries", status_code=status.HTTP_201_CREATED)
 def add_entry(body: EntryIn, auth: AuthDep, db: UserDb) -> EntryOut:
+    one_at_a_time(db, auth.user_id)
     count = db.scalar(select(func.count()).where(Entry.user_id == auth.user_id)) or 0
     if count >= MAX_ENTRIES:
         raise HTTPException(

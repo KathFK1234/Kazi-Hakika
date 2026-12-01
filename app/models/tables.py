@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -292,6 +293,8 @@ class Checkin(UUIDPk, Timestamps, Base):
         ),
         CheckConstraint("jsonb_typeof(roles_shown) = 'array'", name="roles_shown_is_array"),
         UniqueConstraint("user_id", "on_date", name="uq_checkins_user_id_on_date"),
+        # Lets map_snapshots prove a check-in belongs to the snapshot's owner.
+        UniqueConstraint("id", "user_id", name="uq_checkins_id_user_id"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -335,6 +338,71 @@ class Entry(UUIDPk, Timestamps, Base):
     happened_on: Mapped[date] = mapped_column(Date)
     application_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+MAP_CONTENTS = (
+    "CASE WHEN jsonb_typeof(nodes) = 'array' AND jsonb_typeof(edges) = 'array' "
+    "THEN jsonb_array_length(nodes) <= 120 AND jsonb_array_length(edges) <= 200 "
+    "AND octet_length(nodes::text) + octet_length(edges::text) <= 65536 ELSE false END"
+)
+SUGGESTION_STATUSES = ("pending", "accepted", "dismissed")
+
+
+class CareerMap(UUIDPk, Timestamps, Base):
+    """A person's current Dira map (forced RLS). `version` goes up with every
+    save, so one made from an old copy is refused instead of overwriting."""
+
+    __tablename__ = "maps"
+    __table_args__ = (CheckConstraint(MAP_CONTENTS, name="contents_valid"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True
+    )
+    nodes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    edges: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
+    version: Mapped[int] = mapped_column(Integer, server_default="1", default=1)
+
+
+class MapSnapshot(UUIDPk, Timestamps, Base):
+    """The map as it was at a check-in (forced RLS). The app role can't update
+    one: there is no such grant."""
+
+    __tablename__ = "map_snapshots"
+    __table_args__ = (
+        CheckConstraint(MAP_CONTENTS, name="contents_valid"),
+        ForeignKeyConstraint(
+            ["checkin_id", "user_id"],
+            ["checkins.id", "checkins.user_id"],
+            ondelete="SET NULL (checkin_id)",
+            name="fk_map_snapshots_checkin_owner",
+        ),
+        Index("ix_map_snapshots_user_id_created_at", "user_id", "created_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    checkin_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    nodes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    edges: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
+
+
+class MapSuggestion(UUIDPk, Timestamps, Base):
+    """A node a connected app proposed (forced RLS). It changes no map: the
+    person accepts or dismisses it in the editor."""
+
+    __tablename__ = "map_suggestions"
+    __table_args__ = (
+        CheckConstraint(
+            "jsonb_typeof(node) = 'object' AND octet_length(node::text) <= 2048",
+            name="node_valid",
+        ),
+        CheckConstraint(_in("status", SUGGESTION_STATUSES), name="status_valid"),
+        Index("ix_map_suggestions_user_id_status", "user_id", "status"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    node: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    reason: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(10), server_default="pending", default="pending")
 
 
 # Dira's: offered, and their tools there, only while Dira is on.

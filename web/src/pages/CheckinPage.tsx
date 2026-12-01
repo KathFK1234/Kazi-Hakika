@@ -4,6 +4,7 @@ import { api, CONFIDENCE, type CheckinInput, type CheckinPrompt } from '../api'
 import { CONFIDENCE_LABELS } from '../dira'
 import { FormError } from '../components/Field'
 import { formatDate } from '../dates'
+import { useFeatures } from '../features'
 import { errorMessage, fieldError, toProblem, type Problem } from '../errors'
 import { useTitle } from '../useTitle'
 
@@ -20,6 +21,7 @@ const orNull = (v: string) => (v.trim() === '' ? null : v)
 export function CheckinPage() {
   useTitle('Career check-in')
   const navigate = useNavigate()
+  const { connector } = useFeatures()
   const [prompt, setPrompt] = useState<CheckinPrompt | null>(null)
   const [form, setForm] = useState<CheckinInput>(EMPTY)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -69,11 +71,11 @@ export function CheckinPage() {
       <h1>Career check-in</h1>
       <p className="lead-small">
         A few minutes on where you want your career to go. Only the first question is needed; answer the rest if they
-        help. Only you can see this.
+        help. Only you can see this{connector && ', and any AI app you have allowed to read Dira'}.
       </p>
 
       {prompt.roles_since.length > 0 && (
-        <div className="reminders" aria-labelledby="since-h">
+        <section className="reminders" aria-labelledby="since-h">
           <h2 id="since-h">
             {prompt.last_checkin_on
               ? `Roles you added or moved since ${formatDate(prompt.last_checkin_on)}`
@@ -85,7 +87,7 @@ export function CheckinPage() {
               <li key={r.id}>{r.role_title}</li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
 
       <form onSubmit={save} noValidate>

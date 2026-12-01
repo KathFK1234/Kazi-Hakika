@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { errorMessage } from '../errors'
+import { useFeatures } from '../features'
 import { FormError } from './Field'
 
 /** Offered once after a role moves to Rejected. Optional: Skip is as easy as Save. */
@@ -17,6 +18,7 @@ export function LearningPrompt({
   autoFocus?: boolean
 }) {
   const id = useId()
+  const { connector } = useFeatures()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +47,7 @@ export function LearningPrompt({
         {roleTitle} moved to Rejected. One thing you&apos;d keep or change next time? (optional)
       </label>
       <textarea id={id} ref={ref} rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
-      <p className="hint">Saved to your Dira learnings, only for you.</p>
+      <p className="hint">Saved to your Dira learnings, only for you{connector && ' and any AI app you have allowed to read Dira'}.</p>
       <FormError message={error} />
       <div className="form-actions">
         <button className="primary" disabled={busy}>

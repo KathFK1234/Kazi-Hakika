@@ -81,7 +81,7 @@ Logs never hold request bodies, email addresses or database values: database err
 
 With Dira on, users whose check-in is due get a reminder: inside that day's digest if they get one (still one email a day), otherwise a link-only email from the budget left after the digest reserve, once per check-in period. The job also looks after the board: it re-checks up to 200 links a day (4 at a time, inside a 10-minute cap), archives roles past their deadline (or 60 days old without one) and deletes archived roles after 180 days.
 
-The same job deletes accounts whose email was never confirmed and which was never used (no roles, check-ins, entries, posts, reports or connected apps), 30 days after sign-up. Signed-in users can see what their next digest would hold under Settings (`/api/account/digest-preview`), and the export in Settings includes their account, applications, stage history, active sign-ins and connected apps.
+The same job deletes accounts whose email was never confirmed and which was never used (no roles, check-ins, entries, map or suggestions for one, posts, reports or connected apps), 30 days after sign-up. Signed-in users can see what their next digest would hold under Settings (`/api/account/digest-preview`), and the export in Settings includes their account, applications, stage history, active sign-ins and connected apps.
 
 ### Job checks and outbound requests
 

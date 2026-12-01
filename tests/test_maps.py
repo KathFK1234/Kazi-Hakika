@@ -1,5 +1,6 @@
 """Dira maps (3c): caps, saving, seed, snapshots, suggestions, privacy."""
 
+import contextlib
 import json
 import logging
 import threading
@@ -8,6 +9,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -563,3 +565,110 @@ def test_the_daily_job_counts_a_map_as_used(me: TestClient, owner_engine: Engine
         )
     purge_unconfirmed_empty_accounts(me.app.state.sessionmaker, Counts())  # type: ignore[attr-defined]
     assert _map(me)["map"] is not None
+
+
+# --- each layer by itself, and the caps in the database -----------------------------
+
+
+def test_every_route_filters_by_itself(
+    me: TestClient, other: TestClient, owner_engine: Engine
+) -> None:
+    """The same routes with a session RLS doesn't bind (the owner's)."""
+    from app.deps import get_user_db
+
+    role = str(make_application(owner_engine, _uid(other), "Theirs"))
+    body = {"role_title": "R", "company_name": "C", "tags": ["their-tag"]}
+    assert other.post("/api/applications", json=body).status_code == 201
+    first = _save(other, [_node("a", "Theirs")]).json()["version"]
+    _checkin(other, owner_engine)
+    Caller(other, Flow(other, scope="compass:write").connect()["access_token"]).call(
+        "suggest_map_nodes", nodes=[ONE]
+    )
+    theirs = _map(other)
+    snapshot, suggestion = theirs["snapshots"][0]["id"], theirs["suggestions"][0]["id"]
+
+    def unbound() -> Iterator[Session]:
+        with Session(owner_engine, expire_on_commit=False) as s:
+            yield s
+
+    me.app.dependency_overrides[get_user_db] = unbound  # type: ignore[attr-defined]
+    shown = _map(me)
+    assert shown["map"] is None
+    assert shown["snapshots"] == shown["suggestions"] == shown["roles"] == []
+    path = f"/api/dira/map/snapshots/{snapshot}"
+    assert me.get(path).status_code == me.delete(path).status_code == 404
+    assert me.post(f"/api/dira/map/suggestions/{suggestion}/dismiss").status_code == 404
+    assert "their-tag" not in me.get("/api/dira/map/seed").text
+    assert me.get("/api/dira/checkin").json()["drops_snapshot_from"] is None
+    mine = _save(me, [_node("m", application_ids=[role])], accepted=[suggestion]).json()
+    assert "application_ids" not in mine["nodes"][0]
+    assert me.delete("/api/dira/map").status_code == 204
+    exported = me.get("/api/account/export").json()
+    assert exported["map"] is None
+    assert exported["map_snapshots"] == exported["map_suggestions"] == []
+    after = _map(other)
+    assert after["map"]["version"] == first
+    assert len(after["snapshots"]) == len(after["suggestions"]) == 1
+
+
+def test_no_more_than_24_copies_are_stored(me: TestClient, owner_engine: Engine) -> None:
+    _save(me, [_node("a")])
+    for _ in range(26):
+        _checkin(me, owner_engine)
+    with owner_engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM map_snapshots")).scalar_one() == 24
+
+
+def test_the_draft_takes_a_few_of_each_and_twenty_roles_a_tag(
+    me: TestClient, owner_engine: Engine
+) -> None:
+    _checkin(me, owner_engine, energised=", ".join(f"thing {i}" for i in range(12)))
+    for _ in range(maps.MAX_LINKS + 2):
+        body = {"role_title": "R", "company_name": "C", "tags": ["go"]}
+        assert me.post("/api/applications", json=body).status_code == 201
+    nodes = me.get("/api/dira/map/seed").json()["nodes"]
+    assert len([n for n in nodes if n["kind"] == "energiser"]) == maps.SEED_PER_KIND
+    [tag] = [n for n in nodes if n["kind"] == "role_type"]
+    assert len(tag["application_ids"]) == maps.MAX_LINKS
+
+
+def test_suggestions_sent_at_once_stop_at_the_cap(
+    me: TestClient, owner_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(maps_router, "MAX_PENDING", 3)
+    sessions = me.app.state.sessionmaker  # type: ignore[attr-defined]
+    uid, ready = _uid(me), threading.Barrier(5)
+
+    def go(i: int) -> None:
+        from app.db import set_session_user
+
+        with sessions() as db:
+            set_session_user(db, uid)
+            ready.wait()
+            with contextlib.suppress(HTTPException):
+                maps_router.suggest(db, uid, [({"label": f"L{i}", "kind": "skill"}, "why")])
+
+    threads = [threading.Thread(target=go, args=(i,)) for i in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    with owner_engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM map_suggestions")).scalar_one() == 3
+
+
+def test_the_daily_job_counts_a_suggestion_as_used(
+    me: TestClient, ai: Caller, owner_engine: Engine
+) -> None:
+    from app.jobs.daily import Counts, purge_unconfirmed_empty_accounts
+
+    ai.call("suggest_map_nodes", nodes=[ONE])
+    with owner_engine.begin() as c:
+        c.execute(text("DELETE FROM oauth_grants"))
+        c.execute(
+            text(
+                "UPDATE users SET email_verified_at = NULL, created_at = now() - interval '60 days'"
+            )
+        )
+    purge_unconfirmed_empty_accounts(me.app.state.sessionmaker, Counts())  # type: ignore[attr-defined]
+    assert len(_map(me)["suggestions"]) == 1

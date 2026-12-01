@@ -36,7 +36,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     // A busy machine (or CI runner) needs longer than the 5 s default.
-    testTimeout: 20_000,
+    testTimeout: 30_000,
+    // A browser-like page per worker is heavy: leave the machine some room.
+    maxWorkers: 3,
     restoreMocks: true,
     unstubGlobals: true,
   },

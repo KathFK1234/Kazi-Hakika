@@ -69,7 +69,8 @@ export function PrivacyPage() {
             <li>
               Only if you use them: your check-in answers (the role you&apos;re aiming for, what excited, energised or
               drained you, what you&apos;d keep or change, and optional confidence ratings), your wins, learnings and
-              goals, and the tags on your roles.
+              goals, the tags on your roles, and your career map: what you put on it, the copies kept at check-ins (24 at
+              most, the oldest goes first) and what a connected app suggested for it.
             </li>
             <li>
               This is the most private data we hold. Only you can see it{connector && ', and an AI app only if you tick that when you connect it'}: it is never shown on the board, never counted
@@ -79,7 +80,7 @@ export function PrivacyPage() {
               Check-in reminders are off unless you turn them on, and the email holds only a link, never anything you
               wrote. Patterns are simple counts from your own tracker, worked out when you open the page.
             </li>
-            <li>It is in your data download, and deleting a check-in, an entry or your account removes it for good.</li>
+            <li>It is in your data download, and deleting a check-in, an entry, your map, a copy of it or your account removes it for good.</li>
           </ul>
         </>
       )}
@@ -100,7 +101,7 @@ export function PrivacyPage() {
               Through the connection it can do only what you ticked. Reading your applications, with their notes and
               salary notes, starts ticked; adding or changing them, and sharing roles on the board, start unticked.
               {dira
-                ? 'Reading your Dira check-ins and entries, and adding entries, start unticked too. Ticking the first shares your latest check-in in full, the roles you were aiming for in earlier ones, your entries, and counts and tags worked out from your applications. '
+                ? 'Reading your Dira check-ins and entries, and adding entries, start unticked too. Adding entries lets it suggest items for your map too, which you accept or dismiss; it cannot read your map. Ticking the first shares your latest check-in in full, the roles you were aiming for in earlier ones, your entries, and counts and tags worked out from your applications. '
                 : "It can't read your Dira check-ins. "}
               It never gets your email address or your password. If it shares a role on the board for you, it sees your handle, as everyone does. What it reads leaves Kazi
               Hakika and is handled by that company (for example Anthropic or OpenAI, in the United States) under its own

@@ -51,6 +51,9 @@ export function DiraPage() {
           <Link className={`button${data.due ? ' primary' : ''}`} to="/dira/checkin">
             Check in
           </Link>
+          <Link className="button" to="/dira/map">
+            Map
+          </Link>
           <Link className="button" to="/dira/patterns">
             Patterns
           </Link>

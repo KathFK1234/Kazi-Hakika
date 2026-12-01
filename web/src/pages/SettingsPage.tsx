@@ -127,7 +127,7 @@ export function SettingsPage() {
         <h2 id="export-h">Your data</h2>
         <p>
           Download everything we hold about you: your account details, every application and its stage history, the
-          roles you shared on the board, the reports you filed, your Dira check-ins and entries, if any, and the apps you connected, as JSON.
+          roles you shared on the board, the reports you filed, your Dira check-ins, entries and map, if any, and the apps you connected, as JSON.
         </p>
         <a className="button" href="/api/account/export" download>
           Download my data

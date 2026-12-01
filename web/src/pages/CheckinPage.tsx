@@ -136,6 +136,12 @@ export function CheckinPage() {
           ))}
         </fieldset>
 
+        {prompt.drops_snapshot_from && (
+          <p className="notice">
+            You have the most map copies we keep. Saving this check-in adds one and removes the oldest, from{' '}
+            {formatDate(prompt.drops_snapshot_from)}.
+          </p>
+        )}
         <FormError message={problem && problem.field !== 'ideal_role' ? problem.message : null} />
         <div className="form-actions">
           <button className="primary" disabled={busy}>

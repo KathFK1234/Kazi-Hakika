@@ -12,6 +12,7 @@ import { BoardPostPage, MyPostsPage } from './pages/BoardPostPage'
 import { CheckerPage } from './pages/CheckerPage'
 import { CheckinPage } from './pages/CheckinPage'
 import { DiraPage } from './pages/DiraPage'
+import { MapPage } from './pages/MapPage'
 import { PatternsPage } from './pages/PatternsPage'
 import { SupportPage } from './pages/SupportPage'
 import { FeaturesContext } from './features'
@@ -191,6 +192,7 @@ export function AppRoutes() {
             <>
               <Route path="/dira" element={<RequireAuth><DiraPage /></RequireAuth>} />
               <Route path="/dira/checkin" element={<RequireAuth><CheckinPage /></RequireAuth>} />
+              <Route path="/dira/map" element={<RequireAuth><MapPage /></RequireAuth>} />
               <Route path="/dira/patterns" element={<RequireAuth><PatternsPage /></RequireAuth>} />
               <Route path="/support" element={<SupportPage />} />
             </>

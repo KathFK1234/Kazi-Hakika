@@ -1394,3 +1394,181 @@ button.link.inline {
   border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
+
+/* Career map */
+
+.career-map section ul {
+  list-style: none;
+  padding: 0;
+}
+
+.map-suggestions {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1rem;
+}
+
+.map-suggestions li + li {
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+
+.map-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-bottom: 0.5rem;
+  padding: 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.map-item[open] {
+  padding-bottom: 0.75rem;
+}
+
+.map-item summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+  min-height: 44px;
+}
+
+.map-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  align-items: flex-end;
+}
+
+.map-rename .field {
+  flex: 1 1 12rem;
+}
+
+.map-rename button {
+  margin-bottom: 1rem;
+}
+
+.map-links {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 0 0 0.75rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.map-save {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0;
+}
+
+/* With something to save, saving stays in reach however long the list is. */
+.map-save.unsaved {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+}
+
+/* What has focus isn't hidden behind it. */
+.career-map :is(input, select, summary, button, a) {
+  scroll-margin-bottom: 8rem;
+}
+
+.map-save p {
+  margin: 0 0 0.25rem;
+  min-height: 1.5em;
+}
+
+.map-diff li {
+  padding: 0.35rem 0.6rem;
+  border-left: 4px solid var(--border);
+  margin-bottom: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.map-diff .diff-added {
+  border-left-color: var(--ok);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.map-diff .diff-removed {
+  border-left-style: dashed;
+  color: var(--muted);
+}
+
+.map-canvas {
+  height: min(70vh, 36rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-bottom: 1rem;
+}
+
+.map-node {
+  width: 150px;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--control-border);
+  border-left-width: 5px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.map-node-kind {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.map-node.map-center {
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.map-node.map-energiser {
+  border-left-color: var(--ok);
+}
+
+.map-node.map-drainer {
+  border-left-color: var(--danger);
+}
+
+.map-node.map-added {
+  outline: 3px solid var(--ok);
+}
+
+.map-node.map-removed {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.map-node .react-flow__handle {
+  opacity: 0;
+}
+
+/* The app's button style would squeeze the zoom icons out. */
+.map-canvas .react-flow__controls-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--text);
+}
+
+.map-canvas .react-flow__controls-button svg {
+  width: 16px;
+  height: 16px;
+  max-width: none;
+  max-height: none;
+  fill: currentColor;
+}
+
+.map-canvas .react-flow__edge-path {
+  stroke: var(--control-border);
+}

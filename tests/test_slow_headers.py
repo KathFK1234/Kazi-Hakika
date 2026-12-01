@@ -19,7 +19,8 @@ class Quick(DeadlineProtocol):
 
 
 async def _app(scope, receive, send):  # type: ignore[no-untyped-def]
-    while scope["type"] == "http" and (await receive()).get("more_body"):
+    # /early answers without reading what was sent.
+    while scope["path"] != "/early" and (await receive()).get("more_body"):
         pass
     await send(
         {"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"2")]}
@@ -87,6 +88,29 @@ def test_on_a_connection_that_has_already_been_answered(
         _answers(s)
         s.sendall(second)
         assert _closed_after(s) < 2.5
+
+
+def test_a_body_still_coming_after_the_answer(address: tuple[str, int]) -> None:
+    with socket.create_connection(address, timeout=4) as s:
+        s.sendall(b"POST /early HTTP/1.1\r\nHost: x\r\nContent-Length: 9999\r\n\r\na")
+        _answers(s)
+        started = time.monotonic()
+        with pytest.raises(OSError):
+            while time.monotonic() - started < 4:
+                s.sendall(b"a")
+                time.sleep(0.1)
+        assert time.monotonic() - started < 3
+
+
+def test_a_body_that_does_arrive_after_the_answer(address: tuple[str, int]) -> None:
+    with socket.create_connection(address, timeout=4) as s:
+        for _ in range(3):
+            s.sendall(b"POST /early HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\n\r\nab")
+            _answers(s)
+            s.sendall(b"cd")
+            time.sleep(0.1)
+        s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+        _answers(s)
 
 
 def test_ordinary_requests_are_untouched(address: tuple[str, int]) -> None:

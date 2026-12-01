@@ -36,7 +36,9 @@ class DeadlineProtocol(HttpToolsProtocol):
                 return
         # While an answer is on its way, uvicorn's own keep-alive timer follows it.
         idle = self.cycle is None or self.cycle.response_complete
-        if self._awaiting_head and idle:
+        if idle:
+            # A new head, or the rest of a body nobody is reading any more
+            # (a refusal can be sent before all of it is in).
             self._arm()
 
     def on_headers_complete(self) -> None:
@@ -48,6 +50,8 @@ class DeadlineProtocol(HttpToolsProtocol):
     def on_message_complete(self) -> None:
         super().on_message_complete()
         self._awaiting_head = True
+        # The rest of an unread body is in: what follows gets its own time.
+        self._disarm()
 
     def connection_lost(self, exc: Exception | None) -> None:
         self._disarm()

@@ -172,11 +172,11 @@ def test_register_authorise_call_every_tool_revoke(
 
     async def everything(client: Client) -> set[str]:
         if mode != MODERN:  # pinning a version skips the step that fetches them
-            assert (client.instructions or "").startswith(coaching_rules())
+            assert (client.instructions or "").startswith(coaching_rules(False))
         listed = await client.list_tools()
-        assert {t.name for t in listed.tools} == set(TOOLS)
+        assert {t.name for t in listed.tools} == {n for n, t in TOOLS.items() if not t.dira}
         prompt = await client.get_prompt("coaching_rules")
-        assert prompt.messages[0].content.text == coaching_rules()  # type: ignore[union-attr]
+        assert prompt.messages[0].content.text == coaching_rules(False)  # type: ignore[union-attr]
 
         used = set()
 
@@ -211,7 +211,9 @@ def test_register_authorise_call_every_tool_revoke(
         assert refused.is_error
         return used
 
-    assert anyio.run(_use, live, storage, person, everything, mode) == set(TOOLS)
+    assert anyio.run(_use, live, storage, person, everything, mode) == {
+        n for n, t in TOOLS.items() if not t.dira
+    }
     assert person.asked == 1
     assert storage.client is not None and storage.client.client_secret is None
     assert storage.tokens is not None and storage.tokens.access_token.startswith("kha_")

@@ -41,7 +41,7 @@ def test_the_whole_pack(me: TestClient) -> None:
     _add(me, "Undated")
     _add(me, "Closed", stage="rejected")
     pack = _pack(me)
-    assert coaching_rules() in pack
+    assert coaching_rules(False) in pack
     assert "- saved: 3, rejected: 1" in pack
     assert f"- Soon at Acme (saved, deadline {today + timedelta(days=1)} (in 1 day))" in pack
     assert pack.index("- Soon") < pack.index("- Later") < pack.index("- Undated")
@@ -76,7 +76,7 @@ def test_a_pack_for_one_role_adds_its_details(me: TestClient) -> None:
 
 def test_someone_with_nothing_tracked_still_gets_the_rules(me: TestClient) -> None:
     pack = _pack(me)
-    assert "I'm not tracking any roles yet." in pack and coaching_rules() in pack
+    assert "I'm not tracking any roles yet." in pack and coaching_rules(False) in pack
 
 
 def test_other_peoples_roles_never_appear(

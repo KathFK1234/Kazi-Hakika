@@ -68,3 +68,39 @@ def test_upgrade_downgrade_upgrade(scratch_db: str) -> None:
         ]
     finally:
         engine.dispose()
+
+
+def test_going_back_before_compass_drops_only_what_it_cannot_hold(scratch_db: str) -> None:
+    """0008: the old schema has no compass scopes."""
+    cfg = Config("alembic.ini")
+    cfg.attributes["url"] = scratch_db
+    engine = create_engine(scratch_db)
+    try:
+        command.upgrade(cfg, "0008")
+        with engine.begin() as c:
+            c.execute(
+                text("INSERT INTO users (email, password_hash, handle) VALUES ('a@x.y','x','abc')")
+            )
+            for name, scopes in (
+                ("plain", "{tracker:read}"),
+                ("dira", "{tracker:read,compass:read}"),
+            ):
+                c.execute(
+                    text(
+                        "WITH k AS (INSERT INTO oauth_clients (client_id, client_name, "
+                        "redirect_uris) VALUES (:n, :n, '[\"https://x.example\"]') RETURNING id) "
+                        "INSERT INTO oauth_grants (user_id, client_id, scopes, resource, "
+                        "expires_at) SELECT u.id, k.id, :s, 'r', now() FROM users u, k"
+                    ),
+                    {"n": name, "s": scopes},
+                )
+        command.downgrade(cfg, "0007")
+        with engine.connect() as c:
+            kept = c.execute(text("SELECT scopes FROM oauth_grants")).scalars().all()
+            forced = c.execute(
+                text("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'oauth_grants'")
+            ).scalar_one()
+        assert kept == [["tracker:read"]] and forced
+        command.upgrade(cfg, "head")
+    finally:
+        engine.dispose()

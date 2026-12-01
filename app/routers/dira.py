@@ -159,15 +159,15 @@ class Overview(BaseModel):
     checkins: list[CheckinOut]
 
 
-def _checkins(db: Session, user_id: uuid.UUID) -> list[Checkin]:
-    return list(
-        db.scalars(
-            select(Checkin)
-            .where(Checkin.user_id == user_id)
-            .order_by(Checkin.on_date.desc())
-            .limit(MAX_CHECKINS)
-        )
+def find_checkins(db: Session, user_id: uuid.UUID) -> list[CheckinOut]:
+    """Newest first. Also what the connector's tools call."""
+    rows = db.scalars(
+        select(Checkin)
+        .where(Checkin.user_id == user_id)
+        .order_by(Checkin.on_date.desc())
+        .limit(MAX_CHECKINS)
     )
+    return [CheckinOut.model_validate(c) for c in rows]
 
 
 def _roles_since(db: Session, user_id: uuid.UUID, since: date | None) -> list[Application]:
@@ -204,7 +204,7 @@ def overview(auth: AuthDep, db: UserDb, system_db: SystemDb) -> Overview:
         settings=_settings(user),
         due=user.next_checkin_on is not None and user.next_checkin_on <= today,
         week=WeekProgress(target=user.weekly_target, applied_this_week=applied or 0),
-        checkins=[CheckinOut.model_validate(c) for c in _checkins(db, auth.user_id)],
+        checkins=find_checkins(db, auth.user_id),
     )
 
 
@@ -312,15 +312,20 @@ def _facts(app: Application) -> patterns.AppFacts:
 
 @router.get("/patterns")
 def get_patterns(auth: AuthDep, db: UserDb) -> PatternsOut:
+    return find_patterns(db, auth.user_id)
+
+
+def find_patterns(db: Session, user_id: uuid.UUID) -> PatternsOut:
+    """Also what the connector's tools call. `db` is RLS-bound to user_id."""
     apps = db.scalars(
         select(Application)
-        .where(Application.user_id == auth.user_id)
+        .where(Application.user_id == user_id)
         .options(selectinload(Application.events))
     ).all()
     facts = [_facts(a) for a in apps]
     latest = db.scalar(
         select(Checkin.ideal_role)
-        .where(Checkin.user_id == auth.user_id)
+        .where(Checkin.user_id == user_id)
         .order_by(Checkin.on_date.desc())
         .limit(1)
     )
@@ -390,23 +395,43 @@ def list_entries(
     application_id: uuid.UUID | None = None,
     offset: Annotated[int, Query(ge=0, le=MAX_ENTRIES)] = 0,
 ) -> list[EntryOut]:
-    query = select(Entry).where(Entry.user_id == auth.user_id)
+    return find_entries(
+        db, auth.user_id, kind=kind, application_id=application_id, offset=offset, limit=ENTRY_PAGE
+    )
+
+
+def find_entries(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    kind: Kind | None = None,
+    application_id: uuid.UUID | None = None,
+    offset: int = 0,
+    limit: int = ENTRY_PAGE,
+) -> list[EntryOut]:
+    """Also what the connector's tools call. `db` is RLS-bound to user_id."""
+    query = select(Entry).where(Entry.user_id == user_id)
     if kind:
         query = query.where(Entry.kind == kind)
     if application_id:
         query = query.where(Entry.application_id == application_id)
     rows = db.scalars(
-        query.order_by(Entry.happened_on.desc(), Entry.created_at.desc())
+        query.order_by(Entry.happened_on.desc(), Entry.created_at.desc(), Entry.id)
         .offset(offset)
-        .limit(ENTRY_PAGE)
+        .limit(limit)
     )
     return [EntryOut.model_validate(e) for e in rows]
 
 
 @router.post("/entries", status_code=status.HTTP_201_CREATED)
 def add_entry(body: EntryIn, auth: AuthDep, db: UserDb) -> EntryOut:
-    one_at_a_time(db, auth.user_id)
-    count = db.scalar(select(func.count()).where(Entry.user_id == auth.user_id)) or 0
+    return save_entry(db, auth.user_id, body)
+
+
+def save_entry(db: Session, user_id: uuid.UUID, body: EntryIn) -> EntryOut:
+    """Also what the connector's tools call. `db` is RLS-bound to user_id."""
+    one_at_a_time(db, user_id)
+    count = db.scalar(select(func.count()).where(Entry.user_id == user_id)) or 0
     if count >= MAX_ENTRIES:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -415,13 +440,13 @@ def add_entry(body: EntryIn, auth: AuthDep, db: UserDb) -> EntryOut:
     if body.application_id is not None:
         owned = db.scalar(
             select(Application.id).where(
-                Application.id == body.application_id, Application.user_id == auth.user_id
+                Application.id == body.application_id, Application.user_id == user_id
             )
         )
         if owned is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Application not found.")
     entry = Entry(
-        user_id=auth.user_id,
+        user_id=user_id,
         kind=body.kind,
         text=body.text,
         happened_on=_check_day(body.happened_on or today_eat()),

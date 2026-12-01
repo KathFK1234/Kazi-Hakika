@@ -72,7 +72,7 @@ export function PrivacyPage() {
               goals, and the tags on your roles.
             </li>
             <li>
-              This is the most private data we hold. Only you can see it: it is never shown on the board, never counted
+              This is the most private data we hold. Only you can see it{connector && ', and an AI app only if you tick that when you connect it'}: it is never shown on the board, never counted
               in any statistics and never written to our logs.
             </li>
             <li>
@@ -99,7 +99,10 @@ export function PrivacyPage() {
             <li>
               Through the connection it can do only what you ticked. Reading your applications, with their notes and
               salary notes, starts ticked; adding or changing them, and sharing roles on the board, start unticked.
-              It never gets your email address, your password or your Dira check-ins. If it shares a role on the board for you, it sees your handle, as everyone does. What it reads leaves Kazi
+              {dira
+                ? 'Reading your Dira check-ins and entries, and adding entries, start unticked too. Ticking the first shares your latest check-in in full, the roles you were aiming for in earlier ones, your entries, and counts and tags worked out from your applications. '
+                : "It can't read your Dira check-ins. "}
+              It never gets your email address or your password. If it shares a role on the board for you, it sees your handle, as everyone does. What it reads leaves Kazi
               Hakika and is handled by that company (for example Anthropic or OpenAI, in the United States) under its own
               terms, and may be kept in your chats there.
             </li>

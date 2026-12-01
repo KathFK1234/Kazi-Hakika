@@ -194,7 +194,10 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
           ))}
         </fieldset>
         <p className="hint">
-          It can never apply for you, email employers, delete anything, or see your email, password or Dira check-ins.
+          It can never apply for you, email employers, delete anything, or see your email or password.{' '}
+          {info.scopes.includes('compass:read')
+            ? 'It sees your Dira check-ins and entries only if you tick that.'
+            : "It can't see your Dira check-ins or entries."}{' '}
           What it reads goes to that app&apos;s company, which may be outside Kenya, under its own terms, not ours (
           <a href="/privacy" target="_blank" rel="noopener">
             how your data is used, in a new tab

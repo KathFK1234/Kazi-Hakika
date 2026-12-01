@@ -1,6 +1,7 @@
 from app.models.base import Base
 from app.models.tables import (
     BOARD_STATUSES,
+    COMPASS_SCOPES,
     ENTRY_KINDS,
     NOTES_MAX,
     OAUTH_SCOPES,
@@ -30,6 +31,7 @@ from app.models.tables import (
 
 __all__ = [
     "BOARD_STATUSES",
+    "COMPASS_SCOPES",
     "ENTRY_KINDS",
     "NOTES_MAX",
     "OAUTH_SCOPES",

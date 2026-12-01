@@ -167,7 +167,7 @@ def test_unknown_scopes_are_refused(
     owner_engine: Engine, two: tuple[uuid.UUID, uuid.UUID], app_sessions: sessionmaker[Session]
 ) -> None:
     client = make_client_row(owner_engine)
-    for scopes in ("{admin}", "{}", "{tracker:read,compass:read}"):
+    for scopes in ("{admin}", "{}", "{tracker:read,compass:admin}"):
         with app_sessions() as s:
             set_session_user(s, two[0])
             with pytest.raises(DBAPIError, match="scopes_valid"):

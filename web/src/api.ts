@@ -166,7 +166,7 @@ export type Patterns = {
   ideal_role: string | null
 }
 
-export const SCOPES = ['tracker:read', 'tracker:write', 'board:write'] as const
+export const SCOPES = ['tracker:read', 'tracker:write', 'board:write', 'compass:read', 'compass:write'] as const
 export type Scope = (typeof SCOPES)[number]
 export const SCOPE_LABELS: Record<Scope, { label: string; detail: string }> = {
   'tracker:read': {
@@ -180,6 +180,15 @@ export const SCOPE_LABELS: Record<Scope, { label: string; detail: string }> = {
   'board:write': {
     label: 'Share roles on the public board',
     detail: 'Posts under your handle, with the same checks and the same 5 a day as you have here.',
+  },
+  'compass:read': {
+    label: 'Read your Dira check-ins and entries',
+    detail:
+      'Your latest check-in in full, the roles you were aiming for in earlier ones, counts and tags from your applications, and your wins, learnings and goals. These are the most private things here.',
+  },
+  'compass:write': {
+    label: 'Add Dira entries',
+    detail: "Add a win, learning or goal. It can't change or delete any.",
   },
 }
 export type ConsentParams = Partial<

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import set_session_user
 from app.models import NOTES_MAX, User
-from app.routers import applications, board, checker
+from app.routers import applications, board, checker, dira
 from app.services.digest import ACTIVE_STAGES, today_eat
 from app.services.lookups import Fetcher
 from app.services.ratelimit import Limit, RateLimiter
@@ -28,6 +28,8 @@ from app.services.verify import MAX_TEXT
 READ = "tracker:read"
 WRITE = "tracker:write"
 BOARD = "board:write"
+COMPASS_READ = "compass:read"
+COMPASS_WRITE = "compass:write"
 
 # Shared with the person's own use of the site where one exists (posts a day,
 # lookups an hour); these are on top, per person across all their apps.
@@ -35,12 +37,15 @@ CALLS_PER_USER = Limit("mcp-user", 60, 60)
 CALLS_PER_USER_DAY = Limit("mcp-user-day", 2000, 86400)
 CHECKS_PER_USER = Limit("mcp-check", 10, 60)
 SHARES_PER_USER = Limit("mcp-share", 10, 3600)
+ENTRIES_PER_USER = Limit("mcp-entry", 30, 3600)
 
 # As the consent page words them (SCOPE_LABELS in web/src/api.ts).
 SCOPE_LABELS = {
     READ: "Read your applications",
     WRITE: "Add and update applications",
     BOARD: "Share roles on the public board",
+    COMPASS_READ: "Read your Dira check-ins and entries",
+    COMPASS_WRITE: "Add Dira entries",
 }
 
 
@@ -176,6 +181,25 @@ class ShareArgs(_Args):
         description="The ad's text, for the checks only. It isn't stored.",
     )
     agency_name: str | None = Field(default=None, max_length=200)
+
+
+class DirectionArgs(_Args):
+    pass
+
+
+class EntriesArgs(_Args):
+    kind: dira.Kind | None = Field(default=None, description="Only this kind.")
+    offset: Annotated[int, Field(ge=0, le=dira.MAX_ENTRIES, description="Skip this many.")] = 0
+    limit: PageLimit = 50
+
+
+class AddEntryArgs(_Args):
+    kind: dira.Kind
+    text: str = Field(min_length=1, max_length=1000, description="In the person's own words.")
+    happened_on: date | None = Field(default=None, description="YYYY-MM-DD. Today if left out.")
+    application_id: uuid.UUID | None = Field(
+        default=None, description="The tracked role it is about, if any."
+    )
 
 
 def _brief(app: applications.ApplicationOut) -> dict[str, Any]:
@@ -316,6 +340,44 @@ def share_role_to_board(ctx: ToolContext, args: ShareArgs) -> dict[str, Any]:
     }
 
 
+def get_direction(ctx: ToolContext, args: DirectionArgs) -> dict[str, Any]:
+    with ctx.user_db() as db:
+        checkins = dira.find_checkins(db, ctx.user_id)
+        found = dira.find_patterns(db, ctx.user_id)
+    return {
+        "latest_checkin": (
+            checkins[0].model_dump(mode="json", exclude={"id"}) if checkins else None
+        ),
+        # Newest first: what they were aiming for, and when.
+        "ideal_roles": [
+            {"on_date": c.on_date.isoformat(), "ideal_role": c.ideal_role} for c in checkins
+        ],
+        # Counted from their own tracker. Never a prediction.
+        "patterns_so_far": found.model_dump(mode="json", exclude={"ideal_role"}),
+    }
+
+
+def list_entries(ctx: ToolContext, args: EntriesArgs) -> dict[str, Any]:
+    with ctx.user_db() as db:
+        # One more than asked for, to know whether there are others.
+        found = dira.find_entries(
+            db, ctx.user_id, kind=args.kind, offset=args.offset, limit=args.limit + 1
+        )
+    shown = found[: args.limit]
+    return {
+        "entries": [e.model_dump(mode="json", exclude={"id"}) for e in shown],
+        "next_offset": args.offset + len(shown) if len(found) > len(shown) else None,
+    }
+
+
+def add_entry(ctx: ToolContext, args: AddEntryArgs) -> dict[str, Any]:
+    ctx.limit(ENTRIES_PER_USER)
+    body = dira.EntryIn(**args.model_dump())
+    with ctx.user_db() as db:
+        entry = dira.save_entry(db, ctx.user_id, body)
+    return {"entry": entry.model_dump(mode="json", exclude={"id"})}
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -330,6 +392,8 @@ class Tool:
     # Only update_application overwrites something.
     destructive: bool = False
     idempotent: bool = False
+    # There only while Dira is on.
+    dira: bool = False
 
 
 TOOLS: dict[str, Tool] = {
@@ -421,5 +485,45 @@ TOOLS: dict[str, Tool] = {
             read_only=False,
             open_world=True,
         ),
+        Tool(
+            "get_direction",
+            "Get their career direction",
+            "Use this when suggesting or weighing up roles: the person's latest Dira check-in, the "
+            "roles they were aiming for over time, and counts so far from their tracker (not "
+            "predictions). These are private reflections: never quote them back as judgement.",
+            DirectionArgs,
+            get_direction,
+            frozenset({COMPASS_READ}),
+            read_only=True,
+            dira=True,
+        ),
+        Tool(
+            "list_entries",
+            "List wins, learnings and goals",
+            "Use this to read the wins, learnings and goals the person noted in Dira, newest "
+            "first. They are private: never quote them back as judgement.",
+            EntriesArgs,
+            list_entries,
+            frozenset({COMPASS_READ}),
+            read_only=True,
+            dira=True,
+        ),
+        Tool(
+            "add_entry",
+            "Add a win, learning or goal",
+            "Use this to note one win, learning or goal in the person's Dira. Ask the person "
+            "first, and use their own words.",
+            AddEntryArgs,
+            add_entry,
+            frozenset({COMPASS_WRITE}),
+            read_only=False,
+            dira=True,
+        ),
     )
 }
+
+
+def find_tool(name: str, *, dira: bool) -> Tool | None:
+    """While Dira is off, its tools don't exist, whatever an app was granted."""
+    tool = TOOLS.get(name)
+    return tool if tool is not None and (dira or not tool.dira) else None

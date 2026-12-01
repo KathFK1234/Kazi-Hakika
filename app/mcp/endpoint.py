@@ -29,9 +29,8 @@ from app.db import get_sessionmaker
 from app.deps import client_ip, get_fetcher, get_limiter
 from app.errors import describe_db_error
 from app.mcp.server import ACCESS_KEY, CONTEXT_KEY, build_server
-from app.mcp.tools import TOOLS, Tool, ToolContext, permission_needed
-from app.models import OAUTH_SCOPES
-from app.services.oauth import Access, check_access, looks_like_access_token
+from app.mcp.tools import Tool, ToolContext, find_tool, permission_needed
+from app.services.oauth import Access, check_access, looks_like_access_token, offered_scopes
 from app.services.ratelimit import Limit
 
 log = logging.getLogger(__name__)
@@ -61,6 +60,7 @@ class MCPEndpoint:
         self.settings = settings
         self.host = urlsplit(settings.issuer).netloc
         self.metadata = f"{settings.issuer}/.well-known/oauth-protected-resource/mcp"
+        self.scopes = offered_scopes(settings.dira_enabled)
         self.manager: StreamableHTTPSessionManager | None = None
         # The SDK's log lines can quote what clients send; ours never do.
         logging.getLogger("mcp").setLevel(logging.CRITICAL + 1)
@@ -143,7 +143,7 @@ class MCPEndpoint:
             return _rpc_error(400, -32600, "Send one JSON-RPC message", cors)
         if message.get("method") == "subscriptions/listen":
             return _rpc_error(404, -32601, "Method not found", cors)
-        tool = _called(message)
+        tool = _called(message, dira=self.settings.dira_enabled)
         if tool is not None and (missing := tool.scopes - access.scopes):
             return self._forbidden(missing, access, cors)
 
@@ -206,7 +206,7 @@ class MCPEndpoint:
         }
 
     def _unauthorized(self, sent_one: bool, cors: dict[str, str]) -> Response:
-        parts = [f'resource_metadata="{self.metadata}"', f'scope="{" ".join(OAUTH_SCOPES)}"']
+        parts = [f'resource_metadata="{self.metadata}"', f'scope="{" ".join(self.scopes)}"']
         if sent_one:
             parts.insert(0, 'error="invalid_token"')
         challenge = {"WWW-Authenticate": "Bearer " + ", ".join(parts), **cors}
@@ -216,7 +216,7 @@ class MCPEndpoint:
         """Asks for what's missing and for what it has: a new connection replaces
         the old one, so asking for the new permission alone would take the
         others away."""
-        needed = [s for s in OAUTH_SCOPES if s in missing | access.scopes]
+        needed = [s for s in self.scopes if s in missing | access.scopes]
         told = permission_needed(missing)
         challenge = (
             f'Bearer error="insufficient_scope", scope="{" ".join(needed)}", '
@@ -233,12 +233,12 @@ def _bearer(headers: Headers) -> str | None:
     return match[1] if match and looks_like_access_token(match[1]) else None
 
 
-def _called(message: dict[str, Any]) -> Tool | None:
+def _called(message: dict[str, Any], *, dira: bool) -> Tool | None:
     params = message.get("params")
     if message.get("method") != "tools/call" or not isinstance(params, dict):
         return None
     name = params.get("name")
-    return TOOLS.get(name) if isinstance(name, str) else None
+    return find_tool(name, dira=dira) if isinstance(name, str) else None
 
 
 class MCPRoute:

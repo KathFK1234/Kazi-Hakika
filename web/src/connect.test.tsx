@@ -232,6 +232,52 @@ describe('consent page', () => {
   })
 })
 
+describe('Dira permissions', () => {
+  const DIRA = { ...META, features: { dira: true, connector: true } }
+  const scopes = [...INFO.scopes, 'compass:read', 'compass:write']
+
+  it('start unticked, say what they share, and are granted only when ticked', async () => {
+    const calls = mockApi({ ...BASE, 'GET /api/meta': DIRA, 'POST /api/oauth/request': { ...INFO, scopes } })
+    renderAt('/oauth/authorize' + QUERY)
+    const read = await screen.findByRole('checkbox', { name: /Read your Dira check-ins/ })
+    const add = screen.getByRole('checkbox', { name: /Add Dira entries/ })
+    expect(read).not.toBeChecked()
+    expect(add).not.toBeChecked()
+    expect(read).toHaveAccessibleName(/most private things here/)
+    expect(screen.getByText(/only if you tick that/)).toBeInTheDocument()
+    const user = userEvent.setup()
+    // Adding needs no reading: an app may note a win without seeing the rest.
+    await user.click(add)
+    expect(read).not.toBeChecked()
+    const allow = screen.getByRole('button', { name: 'Allow' })
+    await waitFor(() => expect(allow).toHaveAttribute('aria-disabled', 'false'), { timeout: 2000 })
+    await user.click(allow)
+    await waitFor(() => expect(leaveTo).toHaveBeenCalled())
+    expect(calls.find((c) => c.path === '/api/oauth/decision')?.body).toMatchObject({
+      scopes: ['tracker:read', 'compass:write'],
+    })
+  })
+
+  it('are not mentioned as possible when the app did not ask', async () => {
+    mockApi(BASE)
+    renderAt('/oauth/authorize' + QUERY)
+    expect(await screen.findByText(/can't see your Dira check-ins/)).toBeInTheDocument()
+  })
+
+  it.each([[true], [false]])('the guide and the privacy notice match the switch (%s)', async (dira) => {
+    mockApi({ ...BASE, 'GET /api/meta': { ...META, features: { dira, connector: true } } })
+    const { unmount } = renderAt('/connect')
+    await screen.findByRole('heading', { name: 'Claude' })
+    expect(screen.getByRole('main').textContent?.includes('separate boxes')).toBe(dira)
+    unmount()
+    renderAt('/privacy')
+    await screen.findByText(/If you connect an AI app/)
+    const text = screen.getByRole('main').textContent ?? ''
+    expect(text.includes('start unticked too')).toBe(dira)
+    expect(text.includes("It can't read your Dira check-ins")).toBe(!dira)
+  })
+})
+
 describe('leaveTo', () => {
   it('only follows web addresses', async () => {
     const { leaveTo: real } = await vi.importActual<typeof import('./leave')>('./leave')

@@ -337,7 +337,9 @@ class Entry(UUIDPk, Timestamps, Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-OAUTH_SCOPES = ("tracker:read", "tracker:write", "board:write")
+# Dira's: offered, and their tools there, only while Dira is on.
+COMPASS_SCOPES = ("compass:read", "compass:write")
+OAUTH_SCOPES = ("tracker:read", "tracker:write", "board:write", *COMPASS_SCOPES)
 OAUTH_TOKEN_KINDS = ("access", "refresh")
 
 

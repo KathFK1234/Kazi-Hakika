@@ -59,7 +59,7 @@ def test_token_used_while_its_app_is_disconnected(
         "resource": RESOURCE,
     }
     with app_sessions() as db:
-        req = oauth.parse_authorize(db, ISSUER, RESOURCE, params)
+        req = oauth.parse_authorize(db, ISSUER, RESOURCE, params, dira=False)
     code = oauth.issue_code(app_sessions, user, req, req.scopes)
     form = {"client_id": client.client_id, "code": code, "code_verifier": verifier}
     pair = oauth.exchange_code(app_sessions, RESOURCE, form)

@@ -19,7 +19,7 @@ function Out({ href, children }: { href: string; children: ReactNode }) {
 export function ConnectPage() {
   useTitle('Use your own AI')
   const { me } = useAuth()
-  const { connector } = useFeatures()
+  const { connector, dira } = useFeatures()
   return (
     <article className="prose">
       <h1>Use your own AI</h1>
@@ -66,7 +66,7 @@ export function ConnectPage() {
       </p>
 
       <h2>Connect it directly</h2>
-      {connector ? <Guides /> : <NotYet />}
+      {connector ? <Guides dira={dira} /> : <NotYet />}
     </article>
   )
 }
@@ -80,14 +80,15 @@ function NotYet() {
   )
 }
 
-function Guides() {
+function Guides({ dira }: { dira: boolean }) {
   const server = `${window.location.origin}/mcp`
   return (
     <>
       <p>
         The connector lets your assistant read your tracker, look up deadlines, search the board and check a job. It can
         also add and update roles, or share a role on the board, but only if you tick those boxes when you connect: they
-        start unticked. You can <Link to="/connected-apps">disconnect it</Link> at any time.
+        start unticked.{dira && ' Reading your Dira check-ins and entries, and adding entries, are separate boxes that start unticked too.'}{' '}
+        You can <Link to="/connected-apps">disconnect it</Link> at any time.
       </p>
       <p>The server address, exactly as it must be entered:</p>
       <p className="server-address">

@@ -14,7 +14,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import get_sessionmaker
 from app.deps import AuthDep, SettingsDep, SystemDb, client_ip, enforce
-from app.models import OAUTH_SCOPES
 from app.services import oauth
 from app.services.oauth import OAuthError, RedirectableError
 from app.services.ratelimit import Limit
@@ -50,7 +49,7 @@ async def protected_resource(settings: SettingsDep) -> dict[str, Any]:
         "resource": settings.mcp_resource,
         "resource_name": settings.app_name,
         "authorization_servers": [settings.issuer],
-        "scopes_supported": list(OAUTH_SCOPES),
+        "scopes_supported": list(oauth.offered_scopes(settings.dira_enabled)),
         "bearer_methods_supported": ["header"],
         "resource_documentation": f"{settings.issuer}/connect",
         "resource_policy_uri": f"{settings.issuer}/privacy",
@@ -73,7 +72,10 @@ async def authorization_server(settings: SettingsDep) -> dict[str, Any]:
         "token_endpoint_auth_methods_supported": ["none"],
         "revocation_endpoint_auth_methods_supported": ["none"],
         # offline_access: ChatGPT asks for refresh tokens only if it's listed.
-        "scopes_supported": [*OAUTH_SCOPES, oauth.OFFLINE_ACCESS],
+        "scopes_supported": [
+            *oauth.offered_scopes(settings.dira_enabled),
+            oauth.OFFLINE_ACCESS,
+        ],
         "authorization_response_iss_parameter_supported": True,
         "client_id_metadata_document_supported": False,
         "service_documentation": f"{base}/connect",
@@ -252,7 +254,9 @@ def _parse(
         if k in ConsentParams.model_fields and v is not None
     }
     try:
-        return oauth.parse_authorize(db, settings.issuer, settings.mcp_resource, params)
+        return oauth.parse_authorize(
+            db, settings.issuer, settings.mcp_resource, params, dira=settings.dira_enabled
+        )
     except RedirectableError as exc:
         # The app may hear about this one, but only if the person follows the
         # link: we never bounce a browser on to a self-registered address.

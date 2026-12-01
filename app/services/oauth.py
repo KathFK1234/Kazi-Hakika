@@ -26,7 +26,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import set_session_token, set_session_user
-from app.models import OAUTH_SCOPES, OAuthClient, OAuthCode, OAuthGrant, OAuthToken, User
+from app.models import (
+    COMPASS_SCOPES,
+    OAUTH_SCOPES,
+    OAuthClient,
+    OAuthCode,
+    OAuthGrant,
+    OAuthToken,
+    User,
+)
 from app.services.tokens import hash_token, new_token
 
 log = logging.getLogger(__name__)
@@ -258,8 +266,13 @@ def same_resource(value: str, expected: str) -> bool:
     return hmac.compare_digest((head + rest).encode(), expected.encode())
 
 
+def offered_scopes(dira: bool) -> tuple[str, ...]:
+    """What an app can be allowed now: Dira's only while Dira is on."""
+    return tuple(s for s in OAUTH_SCOPES if dira or s not in COMPASS_SCOPES)
+
+
 def parse_authorize(
-    db: Session, issuer: str, resource: str, params: dict[str, str]
+    db: Session, issuer: str, resource: str, params: dict[str, str], *, dira: bool
 ) -> AuthorizeRequest:
     """Checks in OAuth's order: until the client and redirect URI are known
     good, errors are only shown here and never sent anywhere."""
@@ -302,7 +315,9 @@ def parse_authorize(
         asked = [OAUTH_SCOPES[0]]
     if any(s not in OAUTH_SCOPES and s != OFFLINE_ACCESS for s in asked):
         raise fail("invalid_scope", "The app asked for a permission that doesn't exist.")
-    scopes = [s for s in OAUTH_SCOPES if s in asked]
+    # One that isn't offered now is left out, not refused: the app may have
+    # learned of it while it was.
+    scopes = [s for s in offered_scopes(dira) if s in asked]
     if not scopes:
         raise fail("invalid_scope", "The app asked for no permission.")
     return AuthorizeRequest(

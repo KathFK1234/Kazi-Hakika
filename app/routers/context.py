@@ -28,6 +28,6 @@ def get_context_pack(
     enforce(request, PACKS_PER_USER, str(auth.user_id))
     role = detail(db, auth.user_id, application_id) if application_id else None
     text = context_pack.build(
-        db, auth.user_id, coaching_rules(), settings.issuer, today_eat(), role
+        db, auth.user_id, coaching_rules(settings.dira_enabled), settings.issuer, today_eat(), role
     )
     return Response(text, media_type="text/markdown; charset=utf-8")

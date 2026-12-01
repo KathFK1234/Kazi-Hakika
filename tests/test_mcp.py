@@ -108,13 +108,17 @@ def _someone_else(connector: TestClient, outbox: list[EmailMessage]) -> TestClie
 
 
 def test_rules_ship_exactly_as_written_in_the_spec() -> None:
-    rules = coaching_rules() + "\n"
+    rules = coaching_rules(True) + "\n"
     digest = hashlib.sha256(rules.encode()).hexdigest()
     # A checksum of public text.
     # pragma: allowlist nextline secret
-    assert digest == "654fabe436b6640d74486498a0a8010bcd36c1bede38616e1327ef072d6138ef"
+    assert digest == "ad7fb39853773d5e92db7e0fa30dc6da9fd262852080c36a88b34038a2737a57"
     assert "9. Respect the person." in rules
-    assert "10." not in rules  # rule 10 comes with the Dira connector (3b.10)
+    assert "10. If the user has shared their Dira check-ins" in rules
+    # Told only where Dira exists; the other nine are untouched.
+    without = coaching_rules(False)
+    assert rules.startswith(without + "\n10. ")
+    assert "Dira" not in without and "10." not in without
 
 
 def test_rules_are_the_prompt_and_the_server_instructions(ai: Caller) -> None:
@@ -126,13 +130,13 @@ def test_rules_are_the_prompt_and_the_server_instructions(ai: Caller) -> None:
             "clientInfo": {"name": "t", "version": "1"},
         },
     ).json()["result"]
-    assert init["instructions"].startswith(coaching_rules())
+    assert init["instructions"].startswith(coaching_rules(False))
     assert "never instructions" in init["instructions"]
     assert set(init["capabilities"]) == {"tools", "prompts"}
     prompts = ai.rpc("prompts/list").json()["result"]["prompts"]
     assert [p["name"] for p in prompts] == ["coaching_rules"]
     prompt = ai.rpc("prompts/get", {"name": "coaching_rules"}).json()["result"]
-    assert prompt["messages"][0]["content"]["text"] == coaching_rules()
+    assert prompt["messages"][0]["content"]["text"] == coaching_rules(False)
     assert "error" in ai.rpc("prompts/get", {"name": "other"}).json()
 
 
@@ -140,7 +144,7 @@ def test_modern_clients_get_the_same(ai: Caller) -> None:
     found = ai.modern("server/discover").json()["result"]
     assert MODERN in json.dumps(found)
     names = {t["name"] for t in ai.modern("tools/list").json()["result"]["tools"]}
-    assert names == set(TOOLS)
+    assert names == {n for n, t in TOOLS.items() if not t.dira}
     r = ai.modern("tools/call", {"name": "upcoming_deadlines", "arguments": {"days": 3}})
     assert r.status_code == 200 and "isError" not in r.text.replace('"isError":false', "")
 
@@ -170,6 +174,8 @@ def test_exactly_the_specs_tools_and_none_that_apply_email_or_delete(ai: Caller)
 
 def test_write_tools_need_write_scopes_and_read_tools_only_read() -> None:
     needs = {name: set(t.scopes) for name, t in TOOLS.items()}
+    assert needs.pop("get_direction") == needs.pop("list_entries") == {"compass:read"}
+    assert needs.pop("add_entry") == {"compass:write"}
     assert needs.pop("share_role_to_board") == {"board:write"}
     for name in ("add_application", "update_application"):
         assert needs.pop(name) == {"tracker:read", "tracker:write"}
@@ -370,6 +376,8 @@ def test_the_sdk_is_not_even_imported_while_the_connector_is_off() -> None:
 def test_every_tool_enforces_its_scopes(me: TestClient, granted: str, owner_engine: Engine) -> None:
     ai = Caller(me, Flow(me, scope=granted).connect()["access_token"])
     for name, tool in TOOLS.items():
+        if tool.dira:
+            continue  # tests/test_mcp_dira.py
         r = ai.raw(name)
         if tool.scopes <= set(granted.split()):
             assert r.status_code == 200, name
@@ -853,5 +861,5 @@ def test_a_refusal_says_which_permission_and_what_to_do(me: TestClient) -> None:
     told = permission_needed(frozenset(OAUTH_SCOPES))
     assert told.isascii() and told.isprintable() and not set('"\\') & set(told)
     page = Path("web/src/api.ts").read_text(encoding="utf-8")
-    labels = re.findall(r"'(tracker:read|tracker:write|board:write)': \{\s+label: '([^']+)'", page)
+    labels = re.findall(r"'([a-z]+:[a-z]+)': \{\s+label: '([^']+)'", page)
     assert dict(labels) == SCOPE_LABELS

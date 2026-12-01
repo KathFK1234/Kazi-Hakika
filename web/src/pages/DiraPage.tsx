@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, type Checkin, type DiraOverview, type Entry, type EntryKind } from '../api'
 import { ConfidenceChart } from '../components/ConfidenceChart'
@@ -189,6 +189,7 @@ function Entries() {
   const [kind, setKind] = useState<EntryKind>('win')
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const sending = useRef(false)
 
   // The API sends 100 at a time; a full page means there may be older ones.
   const [more, setMore] = useState(false)
@@ -217,7 +218,9 @@ function Entries() {
 
   async function add(event: FormEvent) {
     event.preventDefault()
-    if (!text.trim()) return
+    // A second tap before the answer would add it twice.
+    if (!text.trim() || sending.current) return
+    sending.current = true
     setError(null)
     try {
       const added = await api.addEntry(kind, text.trim())
@@ -225,6 +228,8 @@ function Entries() {
       setEntries((list) => [added, ...(list ?? [])])
     } catch (e) {
       setError(errorMessage(e))
+    } finally {
+      sending.current = false
     }
   }
 

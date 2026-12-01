@@ -1,5 +1,5 @@
 import { useTitle } from '../useTitle'
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, STAGE_LABELS, STAGES, type ApplicationDetail, type ApplicationInput, type Entry, type Stage } from '../api'
 import { ContextPackButton } from '../components/ContextPack'
@@ -255,6 +255,7 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [kind, setKind] = useState<'learning' | 'win'>('learning')
   const [text, setText] = useState('')
+  const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -263,7 +264,9 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
 
   async function add(event: FormEvent) {
     event.preventDefault()
-    if (!text.trim()) return
+    // A second tap before the answer would add it twice.
+    if (!text.trim() || sending.current) return
+    sending.current = true
     setError(null)
     try {
       const entry = await api.addEntry(kind, text.trim(), applicationId)
@@ -271,6 +274,8 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
       setText('')
     } catch (e) {
       setError(errorMessage(e))
+    } finally {
+      sending.current = false
     }
   }
 

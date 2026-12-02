@@ -191,6 +191,8 @@ describe('account', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
     expect(await screen.findByText('amina')).toBeInTheDocument()
     expect(screen.queryByLabelText('Choose your handle')).not.toBeInTheDocument()
+    // Said where focus lands, as the form it was in has gone.
+    await waitFor(() => expect(screen.getByText('Your handle is amina.')).toHaveFocus())
     expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ handle: 'taken' }, { handle: 'amina' }])
   })
 

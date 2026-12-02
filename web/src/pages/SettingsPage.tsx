@@ -1,5 +1,5 @@
 import { useTitle } from '../useTitle'
-import { startTransition, useEffect, useState, type FormEvent } from 'react'
+import { startTransition, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, type CheckinInterval, type DigestPreview, type DiraSettings } from '../api'
 import { useAuth } from '../auth-context'
@@ -16,6 +16,7 @@ export function SettingsPage() {
   const [preview, setPreview] = useState<DigestPreview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const noticeRef = useRef<HTMLParagraphElement>(null)
   const [confirm, setConfirm] = useState('')
   const [removePosts, setRemovePosts] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -34,6 +35,13 @@ export function SettingsPage() {
     } catch (e) {
       setError(errorMessage(e))
     }
+  }
+
+  // The form goes away once it is saved: say so where focus can land.
+  async function chosen(handle: string) {
+    await refresh()
+    setNotice(`Your handle is ${handle}.`)
+    noticeRef.current?.focus()
   }
 
   async function resend() {
@@ -65,7 +73,9 @@ export function SettingsPage() {
     <div className="settings">
       <h1>Settings</h1>
       <FormError message={error} />
-      {notice && <p role="status">{notice}</p>}
+      <p role="status" ref={noticeRef} tabIndex={-1}>
+        {notice}
+      </p>
 
       <section aria-labelledby="account-h">
         <h2 id="account-h">Account</h2>
@@ -77,7 +87,7 @@ export function SettingsPage() {
           <dt>Handle</dt>
           <dd>{me.handle_chosen ? me.handle : me.email_verified ? 'Not chosen yet' : 'You can choose one once your email is confirmed'}</dd>
         </dl>
-        {!me.handle_chosen && me.email_verified && <ChooseHandle onChosen={refresh} />}
+        {!me.handle_chosen && me.email_verified && <ChooseHandle onChosen={chosen} />}
         {!me.email_verified && (
           <button type="button" onClick={resend}>
             Send a new confirmation link
@@ -249,7 +259,7 @@ function CheckinSettings() {
 
 /** Once, after the email is confirmed: sign-up never asks, so it can't tell
  * anyone whether an email address has an account. */
-function ChooseHandle({ onChosen }: { onChosen: () => Promise<unknown> }) {
+function ChooseHandle({ onChosen }: { onChosen: (handle: string) => Promise<unknown> }) {
   const [handle, setHandle] = useState('')
   const [error, setError] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
@@ -258,8 +268,7 @@ function ChooseHandle({ onChosen }: { onChosen: () => Promise<unknown> }) {
     setBusy(true)
     setError(null)
     try {
-      await api.chooseHandle(handle)
-      await onChosen()
+      await onChosen((await api.chooseHandle(handle)).handle)
     } catch (e) {
       setError(toProblem(e))
       setBusy(false)

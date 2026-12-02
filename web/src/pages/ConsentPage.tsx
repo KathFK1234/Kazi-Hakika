@@ -107,6 +107,8 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
   const { pathname, search } = useLocation()
   // Only reading starts ticked: anything that writes is the person's to add.
   const [ticked, setTicked] = useState<Scope[]>(info.scopes.filter((s) => s === 'tracker:read'))
+  // Reading the most private things and posting in public, together.
+  const risky = ticked.includes('board:write') && ticked.includes('compass:read')
   const needId = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -206,8 +208,10 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
           days after it last renews its access.
         </p>
         {/* Always there, so a screen reader hears it fill. */}
-        <p role="status" id={needId}>
+        <p role="status" id={needId} className={risky ? 'notice' : undefined}>
           {ticked.length === 0 && 'Tick at least one permission to allow this app, or choose “Don’t allow”.'}
+          {risky &&
+            'With both “Share roles on the public board” and “Read your Dira check-ins” ticked, a job ad or page the app reads could trick it into posting your check-ins or entries on the public board, where anyone can see them. Tick both only if you need both.'}
         </p>
         <FormError message={error} />
         <div className="form-actions">

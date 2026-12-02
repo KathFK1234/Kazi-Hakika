@@ -258,6 +258,22 @@ describe('Dira permissions', () => {
     })
   })
 
+  it('warn while sharing to the board and reading Dira are both ticked', async () => {
+    mockApi({ ...BASE, 'GET /api/meta': DIRA, 'POST /api/oauth/request': { ...INFO, scopes } })
+    renderAt('/oauth/authorize' + QUERY)
+    const read = await screen.findByRole('checkbox', { name: /Read your Dira check-ins/ })
+    const share = screen.getByRole('checkbox', { name: /Share roles on the public board/ })
+    const warning = /trick it into posting your check-ins/
+    const user = userEvent.setup()
+    await user.click(share)
+    expect(screen.queryByText(warning)).toBeNull()
+    await user.click(read)
+    expect(screen.getByRole('status')).toHaveTextContent(warning)
+    expect(screen.getByRole('status')).toHaveClass('notice')
+    await user.click(share)
+    expect(screen.queryByText(warning)).toBeNull()
+  })
+
   it('are not mentioned as possible when the app did not ask', async () => {
     mockApi(BASE)
     renderAt('/oauth/authorize' + QUERY)

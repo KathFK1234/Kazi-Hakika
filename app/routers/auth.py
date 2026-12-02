@@ -6,7 +6,6 @@ password-hashing time as known ones.
 """
 
 import logging
-import re
 import threading
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -35,6 +34,7 @@ from app.errors import describe_db_error, is_unstorable
 from app.models import AuthToken, User, UserSession
 from app.services import email_templates, oauth
 from app.services.email import Mailer
+from app.services.handles import is_placeholder, new_placeholder
 from app.services.passwords import hash_password, needs_rehash, verify_password
 from app.services.ratelimit import (
     LOGIN_FAILS_PER_EMAIL,
@@ -56,11 +56,6 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 VERIFY_TTL = timedelta(hours=24)
 RESET_TTL = timedelta(hours=1)
 PASSWORD_MIN, PASSWORD_MAX = 10, 128
-HANDLE_RE = re.compile(r"^[a-z0-9_-]{3,30}$")
-RESERVED_HANDLES = frozenset(
-    {"admin", "administrator", "support", "help", "kazi", "kazihakika", "kazi-hakika",
-     "deleted-user", "moderator", "staff", "system", "root", "null", "anonymous", "api"}
-)  # fmt: skip
 CHECK_EMAIL = {"detail": "Check your email to finish signing up."}
 RESET_SENT = {"detail": "If that email has an account, a reset link is on its way."}
 
@@ -80,22 +75,13 @@ def _check_password(value: str) -> str:
 class SignupIn(_Strict):
     email: EmailStr = Field(max_length=254)
     password: str
-    handle: str
+    # Sent by pages loaded before handles were chosen after confirming; ignored.
+    handle: str | None = Field(default=None, max_length=64)
 
     @field_validator("email")
     @classmethod
     def _lower(cls, v: str) -> str:
         return v.strip().lower()
-
-    @field_validator("handle")
-    @classmethod
-    def _handle(cls, v: str) -> str:
-        v = v.strip().lower()
-        if not HANDLE_RE.fullmatch(v):
-            raise ValueError("Handle: 3 to 30 letters, numbers, - or _.")
-        if v in RESERVED_HANDLES:
-            raise ValueError("That handle is reserved. Please pick another.")
-        return v
 
     _pw = field_validator("password")(_check_password)
 
@@ -123,6 +109,7 @@ class MeOut(BaseModel):
     id: str
     email: str
     handle: str
+    handle_chosen: bool
     email_verified: bool
     reminder_opt_in: bool
     is_admin: bool
@@ -169,11 +156,6 @@ def signup(
     enforce(request, SIGNUP_PER_IP, client_ip(request))
     brand = email_templates.Brand.from_settings(settings)
 
-    # Checked first, for everyone: the answer depends only on the handle, so
-    # it can't reveal whether the email has an account.
-    if db.scalar(select(User.id).where(User.handle == body.handle)) is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="That handle is taken.")
-
     may_email = get_limiter(request).hit(SIGNUP_EMAIL_PER_ADDRESS, body.email)
 
     existing = db.scalar(select(User).where(User.email == body.email))
@@ -184,17 +166,17 @@ def signup(
             mailer.send(email_templates.already_registered(brand, body.email))
         return CHECK_EMAIL
 
-    user = User(email=body.email, handle=body.handle, password_hash=hash_password(body.password))
+    # The handle is chosen after the email is confirmed (app/services/handles.py).
+    user = User(
+        email=body.email, handle=new_placeholder(), password_hash=hash_password(body.password)
+    )
     db.add(user)
     try:
         db.flush()
     except IntegrityError:
-        # Lost a race on the same email or handle. Only the handle may be
-        # named: a 409 for the email would say it has an account.
+        # Lost a race on the same email: the same answer as any other sign-up.
         db.rollback()
-        if db.scalar(select(User.id).where(User.handle == body.handle)) is None:
-            return CHECK_EMAIL
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="That handle is taken.") from None
+        return CHECK_EMAIL
     token = _issue_token(db, user.id, "verify_email", VERIFY_TTL)
     db.commit()
     if may_email:
@@ -266,6 +248,7 @@ def me(
         id=str(user.id),
         email=user.email,
         handle=user.handle,
+        handle_chosen=not is_placeholder(user.handle),
         email_verified=user.email_verified_at is not None,
         reminder_opt_in=user.reminder_opt_in,
         is_admin=user.is_admin and user.email_verified_at is not None,

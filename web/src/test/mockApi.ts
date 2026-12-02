@@ -35,6 +35,7 @@ export const ME = {
   email: 'wanjiru@example.com',
   handle: 'wanjiru',
   email_verified: true,
+  handle_chosen: true,
   reminder_opt_in: true,
   is_admin: false,
   csrf_token: 'csrf-123',

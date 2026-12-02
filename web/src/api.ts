@@ -26,6 +26,8 @@ export type Me = {
   id: string
   email: string
   handle: string
+  /** False until the owner chooses one, after confirming the email. */
+  handle_chosen: boolean
   email_verified: boolean
   reminder_opt_in: boolean
   is_admin: boolean
@@ -350,8 +352,8 @@ export const getJson = <T>(path: string) => request<T>('GET', path)
 export const api = {
   meta: () => getJson<Meta>('/api/meta'),
   me: () => getJson<Me>('/api/auth/me'),
-  signup: (email: string, password: string, handle: string) =>
-    request<{ detail: string }>('POST', '/api/auth/signup', { email, password, handle }),
+  signup: (email: string, password: string) =>
+    request<{ detail: string }>('POST', '/api/auth/signup', { email, password }),
   login: (email: string, password: string) =>
     request<{ detail: string }>('POST', '/api/auth/login', { email, password }),
   logout: () => request<void>('POST', '/api/auth/logout'),
@@ -374,6 +376,7 @@ export const api = {
   deleteApplication: (id: string) =>
     request<void>('DELETE', `/api/applications/${encodeURIComponent(id)}`),
 
+  chooseHandle: (handle: string) => request<{ handle: string }>('PUT', '/api/account/handle', { handle }),
   updateSettings: (reminder_opt_in: boolean) =>
     request<{ reminder_opt_in: boolean }>('PATCH', '/api/account/settings', { reminder_opt_in }),
   digestPreview: () => getJson<DigestPreview>('/api/account/digest-preview'),

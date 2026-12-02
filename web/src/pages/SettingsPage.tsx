@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { api, type CheckinInterval, type DigestPreview, type DiraSettings } from '../api'
 import { useAuth } from '../auth-context'
 import { Field, FormError } from '../components/Field'
-import { errorMessage } from '../errors'
+import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { dueLabel, formatDate } from '../dates'
 import { useFeatures } from '../features'
 
@@ -75,8 +75,9 @@ export function SettingsPage() {
             {me.email} {me.email_verified ? <span className="badge ok">confirmed</span> : <span className="badge warn">not confirmed</span>}
           </dd>
           <dt>Handle</dt>
-          <dd>{me.handle}</dd>
+          <dd>{me.handle_chosen ? me.handle : me.email_verified ? 'Not chosen yet' : 'You can choose one once your email is confirmed'}</dd>
         </dl>
+        {!me.handle_chosen && me.email_verified && <ChooseHandle onChosen={refresh} />}
         {!me.email_verified && (
           <button type="button" onClick={resend}>
             Send a new confirmation link
@@ -243,5 +244,48 @@ function CheckinSettings() {
         <button disabled={current === null}>Save check-in settings</button>
       </form>
     </section>
+  )
+}
+
+/** Once, after the email is confirmed: sign-up never asks, so it can't tell
+ * anyone whether an email address has an account. */
+function ChooseHandle({ onChosen }: { onChosen: () => Promise<unknown> }) {
+  const [handle, setHandle] = useState('')
+  const [error, setError] = useState<Problem | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await api.chooseHandle(handle)
+      await onChosen()
+    } catch (e) {
+      setError(toProblem(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} noValidate className="choose-handle">
+      <Field
+        label="Choose your handle"
+        name="handle"
+        error={fieldError(error, 'handle')}
+        autoComplete="nickname"
+        autoCapitalize="none"
+        spellCheck={false}
+        required
+        minLength={3}
+        maxLength={30}
+        pattern="[a-zA-Z0-9_-]{3,30}"
+        value={handle}
+        onChange={(e) => setHandle(e.target.value)}
+        hint="Public, shown with anything you share on the board. 3 to 30 letters, numbers, - or _. Not your real name. It can't be changed later."
+      />
+      <FormError message={formError(error, ['handle'])} />
+      <button className="primary" disabled={busy}>
+        {busy ? 'Saving…' : 'Save handle'}
+      </button>
+    </form>
   )
 }

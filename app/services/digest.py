@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import Application
 from app.services.email import DIGEST_KIND, EmailMessage
 from app.services.email_templates import Brand, checkin_link, layout, text_footer
+from app.services.handles import hello
 
 DIGEST_DAYS = 3
 # Rejected and withdrawn roles need no reminder.
@@ -90,7 +91,7 @@ def digest_message(
     )
     text = "\n".join(
         [
-            f"Hi {handle},",
+            hello(handle),
             "",
             "These deadlines are in the next 3 days:",
             "",
@@ -119,7 +120,7 @@ def digest_message(
         rows += "<li>and more: see your tracker</li>"
     html = layout(
         brand,
-        f"<p>Hi {escape(handle)},</p><p>These deadlines are in the next 3 days:</p>"
+        f"<p>{escape(hello(handle))}</p><p>These deadlines are in the next 3 days:</p>"
         f"<ul>{rows}</ul>"
         f'<p><a href="{escape(app_url, quote=True)}">Open your tracker</a></p>' + checkin_html,
         footer_html="Turn these reminders off in "

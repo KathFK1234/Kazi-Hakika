@@ -83,6 +83,21 @@ export function BoardPostPage() {
     )
   }
 
+  if (me && !me.handle_chosen) {
+    return (
+      <section className="form-page">
+        <p>
+          <Link to="/board">← Board</Link>
+        </p>
+        <h1>Share a role</h1>
+        <p>
+          Posts are shown with your public handle, so choose one first in <Link to="/settings">Settings</Link>
+          {me.email_verified ? '.' : ', once your email is confirmed.'}
+        </p>
+      </section>
+    )
+  }
+
   return (
     <section className="form-page">
       <p>

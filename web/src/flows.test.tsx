@@ -27,14 +27,14 @@ describe('sign-up', () => {
     })
     renderAt('/signup')
     await userEvent.type(await screen.findByLabelText('Email'), 'amina@example.com')
-    await userEvent.type(screen.getByLabelText('Handle'), 'amina')
+    // The handle is chosen after confirming the email, never at sign-up.
+    expect(screen.queryByLabelText('Handle')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/api/auth/signup')?.body).toEqual({
       email: 'amina@example.com',
       password: 'correct horse battery',
-      handle: 'amina',
     })
   })
 
@@ -44,20 +44,19 @@ describe('sign-up', () => {
       'GET /api/auth/me': signedOut,
       'POST /api/auth/signup': () => ({
         status: 422,
-        body: { detail: [{ loc: ['body', 'handle'], msg: 'Value error, That handle is reserved. Please pick another.' }] },
+        body: { detail: [{ loc: ['body', 'password'], msg: "Value error, Password can't be only spaces." }] },
       }),
     })
     renderAt('/signup')
     await userEvent.type(await screen.findByLabelText('Email'), 'a@example.com')
-    await userEvent.type(screen.getByLabelText('Handle'), 'admin')
-    await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery')
+    await userEvent.type(screen.getByLabelText('Password'), '            ')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    // Shown under the handle field, which is marked invalid and focused.
-    const handle = screen.getByLabelText('Handle')
-    await waitFor(() => expect(handle).toHaveAttribute('aria-invalid', 'true'))
-    expect(handle).toHaveAccessibleDescription(/That handle is reserved\. Please pick another\./)
-    expect(handle).toHaveFocus()
-    expect(screen.queryByText(/handle:/)).not.toBeInTheDocument()
+    // Shown under the password field, which is marked invalid and focused.
+    const password = screen.getByLabelText('Password')
+    await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'true'))
+    expect(password).toHaveAccessibleDescription(/Password can't be only spaces\./)
+    expect(password).toHaveFocus()
+    expect(screen.queryByText(/password:/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
@@ -167,6 +166,45 @@ describe('editing an application', () => {
 })
 
 describe('account', () => {
+  it('chooses the handle once the email is confirmed', async () => {
+    let me = { ...ME, handle: 'new-0123456789', handle_chosen: false }
+    const calls = mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': () => ({ body: me }),
+      'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
+      'PUT /api/account/handle': (init) => {
+        const { handle } = JSON.parse(String(init?.body))
+        if (handle === 'taken') return { status: 409, body: { detail: 'That handle is taken.' } }
+        me = { ...me, handle, handle_chosen: true }
+        return { body: { handle } }
+      },
+    })
+    renderAt('/settings')
+    expect(await screen.findByText('Not chosen yet')).toBeInTheDocument()
+    expect(screen.queryByText('new-0123456789')).not.toBeInTheDocument()
+    const field = screen.getByLabelText('Choose your handle')
+    await userEvent.type(field, 'taken')
+    await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That handle is taken.')
+    await userEvent.clear(field)
+    await userEvent.type(field, 'amina')
+    await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
+    expect(await screen.findByText('amina')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Choose your handle')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ handle: 'taken' }, { handle: 'amina' }])
+  })
+
+  it('offers no handle form before the email is confirmed', async () => {
+    mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': { ...ME, handle: 'new-0123456789', handle_chosen: false, email_verified: false },
+      'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
+    })
+    renderAt('/settings')
+    expect(await screen.findByText(/once your email is confirmed/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Choose your handle')).not.toBeInTheDocument()
+  })
+
   it('turns reminders off', async () => {
     let optIn = true
     const calls = mockApi({
@@ -260,7 +298,7 @@ describe('account', () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut })
     renderAt('/signup')
     expect(await screen.findByLabelText('Email')).toHaveAttribute('autocomplete', 'username')
-    expect(screen.getByLabelText(/Handle/)).toHaveAttribute('autocomplete', 'nickname')
+    expect(screen.queryByLabelText(/Handle/)).not.toBeInTheDocument()
     expect(screen.getByLabelText(/Password/)).toHaveAttribute('autocomplete', 'new-password')
     await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' }))
     expect(await screen.findByLabelText('Email')).toHaveAttribute('autocomplete', 'username')

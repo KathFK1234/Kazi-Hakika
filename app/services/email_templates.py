@@ -5,6 +5,7 @@ from html import escape
 
 from app.config import Settings
 from app.services.email import EmailMessage
+from app.services.handles import hello
 
 
 @dataclass(frozen=True)
@@ -77,7 +78,7 @@ def verify_email(brand: Brand, to: str, handle: str, token: str) -> EmailMessage
         "verify_email",
         f"Confirm your email for {brand.name}",
         [
-            f"Hi {handle},",
+            hello(handle),
             "Confirm this email address to turn on deadline reminders. "
             "The link works for 24 hours.",
             "If you didn't sign up, ignore this email.",
@@ -133,7 +134,7 @@ def checkin_reminder(brand: Brand, to: str, handle: str) -> EmailMessage:
         CHECKIN_REMINDER_KIND,
         f"Time for your career check-in: {brand.name}",
         [
-            f"Hi {handle},",
+            hello(handle),
             "Your Dira check-in is ready whenever you are. It takes a few minutes: where you "
             "want your career to go, and what to keep or change.",
             "You can change how often these come, or turn them off, in Settings.",

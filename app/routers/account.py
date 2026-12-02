@@ -6,11 +6,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, select
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from app.deps import AuthDep, SettingsDep, SystemDb, UserDb, enforce
+from app.deps import AuthDep, SettingsDep, SystemDb, UserDb, VerifiedDep, enforce
 from app.models import (
     Application,
     BoardRole,
@@ -25,6 +26,7 @@ from app.models import (
 )
 from app.services import oauth
 from app.services.digest import MAX_ITEMS, today_eat, upcoming
+from app.services.handles import check_handle, is_placeholder
 from app.services.ratelimit import Limit
 from app.services.sessions import clear_session_cookie
 
@@ -33,6 +35,7 @@ router = APIRouter(prefix="/api/account", tags=["account"])
 
 EXPORT_PER_USER = Limit("export", 10, 3600)
 DELETE_PER_USER = Limit("delete-account", 5, 3600)
+HANDLE_PER_USER = Limit("choose-handle", 20, 3600)
 
 
 class SettingsIn(BaseModel):
@@ -47,6 +50,44 @@ class DeleteIn(BaseModel):
     confirm_handle: str = Field(max_length=30)
     # Board posts otherwise stay up, shown as posted by "deleted-user".
     remove_posts: bool = False
+
+
+class HandleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    handle: str = Field(max_length=64)
+
+    _handle = field_validator("handle")(check_handle)
+
+
+@router.put("/handle")
+def choose_handle(
+    body: HandleIn, request: Request, auth: VerifiedDep, db: SystemDb
+) -> dict[str, str]:
+    """Once, after the email is confirmed: a handle is public and others may
+    know someone by it, so it doesn't change after that."""
+    enforce(request, HANDLE_PER_USER, str(auth.user_id))
+    user = db.get(User, auth.user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Please sign in.")
+    if not is_placeholder(user.handle):
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Your handle is already chosen.")
+    # Only from the placeholder: of two choices sent at once, one wins.
+    try:
+        changed = db.scalar(
+            update(User)
+            .where(User.id == auth.user_id, User.handle == user.handle)
+            .values(handle=body.handle)
+            .returning(User.id)
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="That handle is taken.") from None
+    if changed is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Your handle is already chosen.")
+    return {"handle": body.handle}
 
 
 @router.patch("/settings")

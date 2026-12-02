@@ -16,14 +16,17 @@ def token_from(message: EmailMessage) -> str:
 
 
 def signup(client: TestClient, outbox: list[EmailMessage], handle: str) -> str:
-    """Sign up and verify; returns the email address."""
+    """Sign up, verify and choose `handle`, signed out again; returns the email."""
     email = f"{handle}@example.com"
-    r = client.post(
-        "/api/auth/signup", json={"email": email, "password": PASSWORD, "handle": handle}
-    )
+    r = client.post("/api/auth/signup", json={"email": email, "password": PASSWORD})
     assert r.status_code == 202, r.text
     r = client.post("/api/auth/verify-email", json={"token": token_from(outbox[-1])})
     assert r.status_code == 200, r.text
+    login(client, email)
+    r = client.put("/api/account/handle", json={"handle": handle})
+    assert r.status_code == 200, r.text
+    assert client.post("/api/auth/logout").status_code == 204
+    client.headers.pop("X-CSRF-Token", None)
     return email
 
 

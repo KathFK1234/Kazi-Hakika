@@ -29,6 +29,7 @@ from app.models import VISIBLE_STATUSES, Application, BoardRole, Report, User
 from app.routers.applications import ApplicationDetail, add_application, detail, one_at_a_time
 from app.services.checking import run_checks
 from app.services.digest import today_eat
+from app.services.handles import is_placeholder
 from app.services.lookups import Fetcher
 from app.services.ratelimit import Limit, RateLimiter
 from app.services.verify import Ad, parse_link
@@ -305,6 +306,13 @@ def share_role(
     share_role_to_board. `db` is RLS-bound to user_id, whose email the caller
     has checked is confirmed."""
     now = datetime.now(UTC)
+    users_handle = system_db.scalar(select(User.handle).where(User.id == user_id))
+    system_db.rollback()
+    if users_handle is None or is_placeholder(users_handle):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Choose your public handle first (in Settings): posts are shown with it.",
+        )
     if limiter.blocked(POSTS_PER_USER, str(user_id)):
         raise _enough_for_today()
     _refuse_past_daily_posts(db, user_id, now)
@@ -366,8 +374,6 @@ def share_role(
         message = "Thank you! A moderator will look at it before it appears on the board."
     else:
         message = "Thank you! It's on the board now."
-    users_handle = system_db.scalar(select(User.handle).where(User.id == user_id))
-    system_db.rollback()
     return PostResult(
         role=role_out(role, users_handle, user_id),
         message=message,

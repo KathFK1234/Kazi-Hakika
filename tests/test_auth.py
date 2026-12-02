@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.main import create_app
 from app.services.email import EmailMessage, Mailer
+from app.services.handles import is_placeholder
 from app.services.ratelimit import LOGIN_FAILS_PER_EMAIL, LOGIN_FAILS_PER_EMAIL_IP, RateLimiter
 from tests.conftest import make_settings
 from tests.helpers import PASSWORD, login, signup, token_from
@@ -25,7 +26,7 @@ def test_signup_verify_login_me_logout(client: TestClient, outbox: list[EmailMes
     # Unverified users can sign in; the flag says they're unverified.
     login(client, "wanjiru@example.com")
     me = client.get("/api/auth/me").json()
-    assert me["handle"] == "wanjiru"
+    assert is_placeholder(me["handle"]) and me["handle_chosen"] is False
     assert me["email_verified"] is False
 
     r = client.post("/api/auth/verify-email", json={"token": token_from(outbox[-1])})
@@ -77,42 +78,84 @@ def test_signup_existing_email_does_not_reveal_it(
 @pytest.mark.parametrize(
     ("payload", "status"),
     [
-        ({"email": "a@example.com", "password": "short", "handle": "abc"}, 422),
-        ({"email": "a@example.com", "password": PASSWORD, "handle": "admin"}, 422),
-        ({"email": "a@example.com", "password": PASSWORD, "handle": "no spaces"}, 422),
-        ({"email": "not-an-email", "password": PASSWORD, "handle": "abcd"}, 422),
-        ({"email": "a@example.com", "password": "x" * 129, "handle": "abcd"}, 422),
-        ({"email": "a@example.com", "password": PASSWORD, "handle": "abcd", "is_admin": 1}, 422),
+        ({"email": "a@example.com", "password": "short"}, 422),
+        ({"email": "not-an-email", "password": PASSWORD}, 422),
+        ({"email": "a@example.com", "password": "x" * 129}, 422),
+        ({"email": "a@example.com", "password": PASSWORD, "is_admin": 1}, 422),
+        ({"email": "a@example.com", "password": PASSWORD, "handle": "x" * 65}, 422),
     ],
 )
 def test_signup_validation(client: TestClient, payload: dict[str, object], status: int) -> None:
     assert client.post("/api/auth/signup", json=payload).status_code == status
 
 
-def test_taken_handle_does_not_reveal_whether_email_exists(
-    client: TestClient, outbox: list[EmailMessage]
+def test_signup_says_nothing_about_handles(
+    client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
 ) -> None:
+    """Sign-up once answered 409 for a taken handle: signing up with
+    someone's email and a new handle, then trying that handle again, told
+    whether the email had an account. Now a handle sent to sign-up is ignored."""
     signup(client, outbox, "known")
     signup(client, outbox, "takenhandle")
-    registered = client.post(
-        "/api/auth/signup",
-        json={"email": "known@example.com", "password": PASSWORD, "handle": "takenhandle"},
-    )
-    unregistered = client.post(
-        "/api/auth/signup",
-        json={"email": "fresh@example.com", "password": PASSWORD, "handle": "takenhandle"},
-    )
-    assert registered.status_code == unregistered.status_code == 409
-    assert registered.json() == unregistered.json()
+    client.app.state.limiter.reset()  # type: ignore[attr-defined]
+    answers = [
+        client.post(
+            "/api/auth/signup",
+            json={"email": email, "password": PASSWORD, "handle": handle},
+        )
+        for email, handle in (
+            ("known@example.com", "probe1"),
+            ("fresh@example.com", "probe2"),
+            ("other@example.com", "takenhandle"),
+            ("fresh2@example.com", "probe1"),
+        )
+    ]
+    assert {(r.status_code, r.text) for r in answers} == {
+        (202, '{"detail":"Check your email to finish signing up."}')
+    }
+    with owner_engine.connect() as c:
+        made = (
+            c.execute(
+                text("SELECT handle FROM users WHERE email LIKE 'fresh%' OR email LIKE 'other%'")
+            )
+            .scalars()
+            .all()
+        )
+    assert len(made) == 3 and all(is_placeholder(h) for h in made)
 
 
-def test_taken_handle_is_409(client: TestClient, outbox: list[EmailMessage]) -> None:
+def _choose(client: TestClient, handle: str) -> Any:
+    return client.put("/api/account/handle", json={"handle": handle})
+
+
+def test_handle_is_chosen_once_after_confirming(
+    client: TestClient, outbox: list[EmailMessage]
+) -> None:
     signup(client, outbox, "njeri")
-    r = client.post(
-        "/api/auth/signup",
-        json={"email": "other@example.com", "password": PASSWORD, "handle": "njeri"},
-    )
-    assert r.status_code == 409
+    r = client.post("/api/auth/signup", json={"email": "wambui@example.com", "password": PASSWORD})
+    assert r.status_code == 202
+    login(client, "wambui@example.com")
+    assert _choose(client, "wambui").status_code == 403  # email not confirmed yet
+    client.post("/api/auth/verify-email", json={"token": token_from(outbox[-1])})
+    assert _choose(client, "Njeri").status_code == 409  # taken: case doesn't matter
+    for bad in ("admin", "no spaces", "ab", "new-0123456789", "x" * 31):
+        assert _choose(client, bad).status_code == 422, bad
+    r = _choose(client, " Wambui ")
+    assert (r.status_code, r.json()) == (200, {"handle": "wambui"})
+    me = client.get("/api/auth/me").json()
+    assert (me["handle"], me["handle_chosen"]) == ("wambui", True)
+    assert _choose(client, "wambui2").status_code == 409  # only once
+    assert client.get("/api/auth/me").json()["handle"] == "wambui"
+
+
+def test_choosing_a_handle_needs_sign_in_and_csrf(
+    client: TestClient, outbox: list[EmailMessage]
+) -> None:
+    assert _choose(client, "nobody").status_code == 401
+    email = signup(client, outbox, "careful")
+    login(client, email)
+    client.headers.pop("X-CSRF-Token")
+    assert _choose(client, "careful2").status_code == 403
 
 
 def test_wrong_password_and_unknown_email_look_the_same(
@@ -173,7 +216,7 @@ def test_cross_origin_and_form_posts_refused(client: TestClient) -> None:
 def test_verification_token_is_single_use(client: TestClient, outbox: list[EmailMessage]) -> None:
     client.post(
         "/api/auth/signup",
-        json={"email": "once@example.com", "password": PASSWORD, "handle": "once"},
+        json={"email": "once@example.com", "password": PASSWORD},
     )
     token = token_from(outbox[-1])
     assert client.post("/api/auth/verify-email", json={"token": token}).status_code == 200
@@ -249,10 +292,9 @@ def test_signup_emails_one_per_address_per_day(
 ) -> None:
     signup(client, outbox, "repeat")
     before = len(outbox)
-    for handle in ("repeat2", "repeat3"):
+    for _ in range(2):
         r = client.post(
-            "/api/auth/signup",
-            json={"email": "repeat@example.com", "password": PASSWORD, "handle": handle},
+            "/api/auth/signup", json={"email": "repeat@example.com", "password": PASSWORD}
         )
         assert r.status_code == 202
     # The address already got today's sign-up email, so no more are sent.
@@ -372,10 +414,10 @@ def test_losing_a_race_on_the_email_says_nothing_about_it(
 
     def other_first(password: str) -> str:
         monkeypatch.setattr(auth_router, "hash_password", hash_password)
-        first = client.post("/api/auth/signup", json={**body, "handle": "quicker"})
+        first = client.post("/api/auth/signup", json=body)
         assert first.status_code == 202
         return hash_password(password)
 
     monkeypatch.setattr(auth_router, "hash_password", other_first)
-    late = client.post("/api/auth/signup", json={**body, "handle": "slower"})
+    late = client.post("/api/auth/signup", json=body)
     assert (late.status_code, late.json()) == (202, auth_router.CHECK_EMAIL)

@@ -226,7 +226,7 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
         </div>
       </form>
       <p className="hint">
-        Signed in as {me?.handle}.{' '}
+        Signed in as {me?.handle_chosen ? me.handle : me?.email}.{' '}
         <button
           type="button"
           className="link inline"

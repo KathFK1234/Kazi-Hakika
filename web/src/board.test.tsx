@@ -107,6 +107,17 @@ describe('board', () => {
 })
 
 describe('sharing a role', () => {
+  it('asks for a handle first when none is chosen', async () => {
+    mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': { ...ME, handle: 'new-0123456789', handle_chosen: false },
+    })
+    renderAt('/board/new')
+    expect(await screen.findByText(/choose one first in/)).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    expect(screen.queryByLabelText('Role title')).not.toBeInTheDocument()
+  })
+
   it('posts the role and shows what the checks found', async () => {
     const calls = mockApi({
       'GET /api/meta': META,

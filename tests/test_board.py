@@ -15,7 +15,7 @@ from app.services.checking import OUTBOUND_PER_ACTOR
 from app.services.digest import today_eat
 from app.services.email import EmailMessage
 from app.services.lookups import Fetcher
-from tests.helpers import PASSWORD, login, signup
+from tests.helpers import PASSWORD, login, signup, token_from
 
 PUBLIC = "93.184.215.14"
 SENTINEL = "zq-sentinel-ad-text-7731"
@@ -110,6 +110,12 @@ def test_posting_needs_a_confirmed_account(
     r = _post(board_client)
     assert r.status_code == 403
     assert "Confirm your email" in r.json()["detail"]
+    # Confirmed but no handle chosen yet: nothing to show the post with.
+    assert "Hi,\n" in outbox[-1].text and "new-" not in outbox[-1].text
+    board_client.post("/api/auth/verify-email", json={"token": token_from(outbox[-1])})
+    r = _post(board_client)
+    assert r.status_code == 409
+    assert "Choose your public handle" in r.json()["detail"]
 
 
 def test_link_is_required_and_must_be_web(

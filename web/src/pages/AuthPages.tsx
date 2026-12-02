@@ -68,11 +68,10 @@ export function SignupPage() {
   // Came from an app's connect request: signing in goes back to it.
   const { state } = useLocation()
   const [email, setEmail] = useState('')
-  const [handle, setHandle] = useState('')
   const [password, setPassword] = useState('')
   const [done, setDone] = useState<string | null>(null)
   const { error, busy, submit } = useSubmit(
-    () => api.signup(email, password, handle),
+    () => api.signup(email, password),
     (r) => setDone(r.detail),
   )
   if (done) {
@@ -85,7 +84,8 @@ export function SignupPage() {
           <Link to="/login" state={state}>
             sign in
           </Link>{' '}
-          straight away; reminders start once your email is confirmed.
+          straight away. Once your email is confirmed, reminders start and you can choose your public handle in
+          Settings.
         </p>
       </section>
     )
@@ -100,21 +100,6 @@ export function SignupPage() {
         {/* The email is what you sign in with, so password managers save it as the username. */}
         <Field label="Email" name="email" type="email" autoComplete="username" required value={email} error={fieldError(error, 'email')} onChange={(e) => setEmail(e.target.value)} />
         <Field
-          label="Handle"
-          name="handle"
-          error={fieldError(error, 'handle')}
-          autoComplete="nickname"
-          autoCapitalize="none"
-          spellCheck={false}
-          required
-          minLength={3}
-          maxLength={30}
-          pattern="[a-zA-Z0-9_-]{3,30}"
-          value={handle}
-          onChange={(e) => setHandle(e.target.value)}
-          hint="Public name for anything you share later. 3 to 30 letters, numbers, - or _. Not your real name."
-        />
-        <Field
           label="Password"
           name="password"
           error={fieldError(error, 'password')}
@@ -127,7 +112,7 @@ export function SignupPage() {
           onChange={(e) => setPassword(e.target.value)}
           hint="At least 10 characters. A short phrase is easy to remember."
         />
-        <FormError message={formError(error, ['email', 'handle', 'password'])} />
+        <FormError message={formError(error, ['email', 'password'])} />
         <button className="primary" disabled={busy}>
           {busy ? 'Creating…' : 'Create account'}
         </button>

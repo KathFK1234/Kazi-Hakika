@@ -12,6 +12,8 @@ export const KIND_LABELS: Record<NodeKind, { one: string; many: string }> = {
 }
 
 export const LABEL_MAX = 80
+/** The server's limit. */
+export const MAX_EDGES = 200
 
 /** Without spaces around or doubled inside it, as the server keeps it. */
 export const tidy = (label: string) =>
@@ -34,7 +36,7 @@ export function addNode(map: MapContents, label: string, kind: NodeKind): { map:
     id,
     map: {
       nodes: [...map.nodes, { id, label: tidy(label), kind }],
-      edges: center && kind !== 'center' ? [...map.edges, { from: center.id, to: id }] : map.edges,
+      edges: center && kind !== 'center' && map.edges.length < MAX_EDGES ? [...map.edges, { from: center.id, to: id }] : map.edges,
     },
   }
 }

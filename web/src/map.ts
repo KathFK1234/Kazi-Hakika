@@ -14,7 +14,9 @@ export const KIND_LABELS: Record<NodeKind, { one: string; many: string }> = {
 export const LABEL_MAX = 80
 
 /** Without spaces around or doubled inside it, as the server keeps it. */
-export const tidy = (label: string) => label.trim().split(/\s+/).join(' ').slice(0, LABEL_MAX).trim()
+export const tidy = (label: string) =>
+  // By character: slicing a string can cut an emoji in half.
+  Array.from(label.trim().split(/\s+/).join(' ')).slice(0, LABEL_MAX).join('').trim()
 
 /** An id no other item has. Not a secret, so any source will do. */
 export function newId(nodes: MapNode[]): string {

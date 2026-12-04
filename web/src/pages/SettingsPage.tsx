@@ -20,12 +20,17 @@ export function SettingsPage() {
   const [confirm, setConfirm] = useState('')
   const [removePosts, setRemovePosts] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  // Saved here, even if reloading the account then hiccups.
+  const [savedHandle, setSavedHandle] = useState<string | null>(null)
 
   useEffect(() => {
     api.digestPreview().then(setPreview, (e: unknown) => setError(errorMessage(e)))
   }, [me?.reminder_opt_in, me?.email_verified])
 
   if (!me) return null
+  const handle = me.handle_chosen ? me.handle : savedHandle
+  // What the delete form asks for: the handle, or the temporary name until there is one.
+  const confirmAs = handle ?? me.handle
 
   async function toggleReminders(on: boolean) {
     setError(null)
@@ -38,10 +43,11 @@ export function SettingsPage() {
   }
 
   // The form goes away once it is saved: say so where focus can land.
-  async function chosen(handle: string) {
-    await refresh()
-    setNotice(`Your handle is ${handle}.`)
+  async function chosen(saved: string) {
+    setSavedHandle(saved)
+    setNotice(`Your handle is ${saved}.`)
     noticeRef.current?.focus()
+    await refresh()
   }
 
   async function resend() {
@@ -85,9 +91,9 @@ export function SettingsPage() {
             {me.email} {me.email_verified ? <span className="badge ok">confirmed</span> : <span className="badge warn">not confirmed</span>}
           </dd>
           <dt>Handle</dt>
-          <dd>{me.handle_chosen ? me.handle : me.email_verified ? 'Not chosen yet' : 'You can choose one once your email is confirmed'}</dd>
+          <dd>{handle ?? (me.email_verified ? 'Not chosen yet' : 'You can choose one once your email is confirmed')}</dd>
         </dl>
-        {!me.handle_chosen && me.email_verified && <ChooseHandle onChosen={chosen} />}
+        {handle === null && me.email_verified && <ChooseHandle onChosen={chosen} />}
         {!me.email_verified && (
           <button type="button" onClick={resend}>
             Send a new confirmation link
@@ -155,10 +161,10 @@ export function SettingsPage() {
         <form onSubmit={deleteAccount}>
           <Field
             label={
-              me.handle_chosen
-                ? `Type your handle (${me.handle}) to confirm`
+              handle !== null
+                ? `Type your handle (${handle}) to confirm`
                 : // No handle chosen yet: the account's temporary name stands in for it.
-                  `Type your account's temporary name (${me.handle}) to confirm`
+                  `Type your account's temporary name (${confirmAs}) to confirm`
             }
             autoComplete="off"
             value={confirm}
@@ -168,7 +174,7 @@ export function SettingsPage() {
             <input type="checkbox" checked={removePosts} onChange={(e) => setRemovePosts(e.target.checked)} />
             Also delete the roles I shared on the board
           </label>
-          <button className="danger" disabled={deleting || confirm.trim().toLowerCase() !== me.handle}>
+          <button className="danger" disabled={deleting || confirm.trim().toLowerCase() !== confirmAs}>
             {deleting ? 'Deleting…' : 'Delete my account for good'}
           </button>
         </form>

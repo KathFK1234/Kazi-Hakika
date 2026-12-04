@@ -196,6 +196,29 @@ describe('account', () => {
     expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ handle: 'taken' }, { handle: 'amina' }])
   })
 
+  it('shows the saved handle even when reloading the account hiccups', async () => {
+    let saved = false
+    mockApi({
+      'GET /api/meta': META,
+      // Once the handle is saved, the reload fails (no signal, a restart).
+      'GET /api/auth/me': () => (saved ? { status: 502 } : { body: { ...ME, handle: 'new-0123456789', handle_chosen: false } }),
+      'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
+      'PUT /api/account/handle': () => {
+        saved = true
+        return { body: { handle: 'amina' } }
+      },
+    })
+    renderAt('/settings')
+    await userEvent.type(await screen.findByLabelText('Choose your handle'), 'amina')
+    await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
+    await waitFor(() => expect(screen.getByText('Your handle is amina.')).toHaveFocus())
+    expect(screen.queryByLabelText('Choose your handle')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Saving…' })).not.toBeInTheDocument()
+    expect(screen.getByText('amina')).toBeInTheDocument()
+    // The delete form asks for the new handle, which is what the server checks.
+    expect(screen.getByLabelText('Type your handle (amina) to confirm')).toBeInTheDocument()
+  })
+
   it('offers no handle form before the email is confirmed', async () => {
     mockApi({
       'GET /api/meta': META,

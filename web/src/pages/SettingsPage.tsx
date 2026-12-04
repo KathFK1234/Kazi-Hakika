@@ -154,7 +154,12 @@ export function SettingsPage() {
         </p>
         <form onSubmit={deleteAccount}>
           <Field
-            label={`Type your handle (${me.handle}) to confirm`}
+            label={
+              me.handle_chosen
+                ? `Type your handle (${me.handle}) to confirm`
+                : // No handle chosen yet: the account's temporary name stands in for it.
+                  `Type your account's temporary name (${me.handle}) to confirm`
+            }
             autoComplete="off"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}

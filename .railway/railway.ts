@@ -28,9 +28,8 @@ const WATCH = [
   "!web/src/test/**",
 ];
 
-// GitHub checks can't gate deploys while Actions is billing-locked; every
-// push runs the full checks locally first.
-const source = github(REPO, { branch: "main", checkSuites: false });
+// Deploy only once GitHub's checks (CI) pass on the commit.
+const source = github(REPO, { branch: "main", checkSuites: true });
 const build = { builder: "DOCKERFILE" as const, dockerfilePath: "Dockerfile", watchPatterns: WATCH };
 
 export default defineRailway(() => {

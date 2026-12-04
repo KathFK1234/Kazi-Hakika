@@ -153,6 +153,9 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
             "checkin_interval_weeks": user.checkin_interval_weeks,
             "next_checkin_on": _iso(user.next_checkin_on),
             "weekly_target": user.weekly_target,
+            # When we last emailed a morning digest or a check-in reminder.
+            "last_digest_emailed_on": _iso(user.last_digest_on),
+            "last_checkin_email_on": _iso(user.last_checkin_email_on),
         },
         # When each current sign-in started and ends (no tokens).
         "sign_ins": [

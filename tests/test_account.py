@@ -50,6 +50,26 @@ def test_export_contains_everything_the_user_owns(
     ]
 
 
+def test_export_says_when_we_last_emailed_the_user(
+    client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    me = signed_in(client, outbox, "wanjiru")
+    account = me.get("/api/account/export").json()["account"]
+    assert account["last_digest_emailed_on"] is None
+    assert account["last_checkin_email_on"] is None
+    with owner_engine.begin() as c:
+        c.execute(
+            text(
+                "UPDATE users SET last_digest_on = '2026-12-01', "
+                "last_checkin_email_on = '2026-11-30' WHERE id = :u"
+            ),
+            {"u": _user_id(me)},
+        )
+    account = me.get("/api/account/export").json()["account"]
+    assert account["last_digest_emailed_on"] == "2026-12-01"
+    assert account["last_checkin_email_on"] == "2026-11-30"
+
+
 def test_export_excludes_other_users(client: TestClient, outbox: list[EmailMessage]) -> None:
     other = TestClient(client.app, base_url="http://localhost:8000")
     signed_in(other, outbox, "other")

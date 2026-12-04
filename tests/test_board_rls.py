@@ -214,6 +214,40 @@ def test_admin_emails_grant_and_revoke(
     assert rows[keep] is True and rows[old] is False
 
 
+def test_admin_emails_skipped_without_the_owner_url(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv("MIGRATIONS_DATABASE_URL", raising=False)
+    caplog.set_level("INFO", logger="kazi.admins")
+    assert admins.main() == 0
+    assert "skipped" in caplog.text
+
+
+def test_a_bad_admin_list_stops_the_start_without_logging_addresses(
+    database_urls: tuple[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    owner_url = make_url(database_urls[0]).set(drivername="postgresql")
+    monkeypatch.setenv("MIGRATIONS_DATABASE_URL", owner_url.render_as_string(hide_password=False))
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@example.com other.person")
+    assert admins.main() == 1
+    assert "comma-separated" in caplog.text
+    assert "boss@" not in caplog.text and "other.person" not in caplog.text
+
+
+def test_an_unreachable_database_stops_the_start(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv(
+        "MIGRATIONS_DATABASE_URL", "postgresql://owner@127.0.0.1:1/x?connect_timeout=2"
+    )
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@example.com")
+    assert admins.main() == 1
+    assert "database error" in caplog.text
+    assert "boss@" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "raw", ["not-an-email", "a@x.com b@y.com", ",".join(f"u{i}@x.com" for i in range(6))]
 )

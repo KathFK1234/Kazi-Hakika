@@ -33,6 +33,8 @@ const source = github(REPO, { branch: "main", checkSuites: true });
 const build = { builder: "DOCKERFILE" as const, dockerfilePath: "Dockerfile", watchPatterns: WATCH };
 
 export default defineRailway(() => {
+  // Postgres sleeps when idle too (Serverless). postgres() takes no deploy
+  // settings, so that was set once through Railway's API; see README.
   const db = postgres("Postgres", { region: REGION });
 
   const web = service("web", {

@@ -131,7 +131,7 @@ Two services and one database, all built from the same `Dockerfile`:
 | --- | --- | --- |
 | web | `scripts/start-web.sh` (the image default) | Serverless on (sleeps when idle), 0.5 vCPU / 512 MB replica limits, health check `/health` |
 | daily | `python -m app.jobs.daily` | Cron schedule `0 3 * * *` (06:00 in Nairobi). It runs, sends, exits |
-| Postgres | Railway Postgres | |
+| Postgres | Railway Postgres | Serverless on (sleeps when idle; the IaC SDK can't set this for a database, so it was set once through Railway's API) |
 
 No Railway usage limit is set, soft or hard: the owner's choice, as a limit could put the site on hold until the next payment. Usage is kept down in the code and the service settings instead (below).
 
@@ -175,7 +175,7 @@ Secrets come only from environment variables; `.env` is git-ignored. CI runs det
 
 The target is about $5 a month on Railway's Hobby plan, with hard caps so a bug can't produce a large bill:
 
-- One web service that sleeps when idle, one Postgres, one cron job that exits. No in-process schedulers or loops.
+- One web service and one Postgres, both sleeping when idle, and one cron job that exits. No in-process schedulers or loops. A request wakes whatever is asleep: the start script waits up to 90 s for the database (`python -m app.wait_db`), and every new database connection, the daily job's included, retries for `DB_WAKE_SECONDS` (30), so the first request after a quiet spell is slower instead of failing.
 - Request bodies capped at 64 KB; notes at 5,000 characters; lists paginated at 50; at most 2,000 applications per user.
 - Email budget: at most 90 emails a UTC day (under Resend's free 100). The count and the send share one transaction, so a failed send uses no budget and the 91st is refused and logged. Sign-up and reset emails stop at 60, keeping 30 for the morning reminders, and each address gets at most one sign-up email a day.
 - Board: 5 posts a day per person, 20 reports a day, 120 board reads a minute per IP; checker: 10 checks a minute per IP; outbound lookups as above; the daily job re-checks at most 200 links.

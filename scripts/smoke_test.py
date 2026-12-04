@@ -21,11 +21,13 @@ def check(condition: bool, step: str) -> None:
     print(f"ok   {step}")
 
 
-def main(base_url: str) -> None:
-    handle = f"smoke-{secrets.token_hex(4)}"
-    email = f"{handle}@example.com"
+def main(base_url: str, client: httpx.Client | None = None) -> None:
+    """`client` is for the tests; the script makes its own."""
+    email = f"smoke-{secrets.token_hex(4)}@example.com"
     password = secrets.token_urlsafe(18)
-    with httpx.Client(base_url=base_url.rstrip("/"), timeout=15, follow_redirects=False) as c:
+    if client is None:
+        client = httpx.Client(base_url=base_url.rstrip("/"), timeout=15, follow_redirects=False)
+    with client as c:
         r = c.get("/health")
         check(r.status_code == 200 and r.json() == {"status": "ok"}, "health")
 
@@ -84,15 +86,15 @@ def main(base_url: str) -> None:
             check(c.get("/mcp").status_code == 404, "connector off: no /mcp")
             check(c.get("/oauth/token").status_code == 404, "connector off: no OAuth")
 
-        r = c.post(
-            "/api/auth/signup", json={"email": email, "password": password, "handle": handle}
-        )
+        r = c.post("/api/auth/signup", json={"email": email, "password": password})
         check(r.status_code == 202, f"sign up ({r.status_code})")
 
         r = c.post("/api/auth/login", json={"email": email, "password": password})
         check(r.status_code == 200, f"sign in ({r.status_code})")
         me = c.get("/api/auth/me").json()
-        check(me["handle"] == handle, "session works")
+        check(me["email"] == email, "session works")
+        # The handle is chosen after confirming the email; till then a placeholder.
+        check(me["handle_chosen"] is False, "a new account has no public handle yet")
         c.headers["X-CSRF-Token"] = me["csrf_token"]
 
         try:
@@ -121,7 +123,7 @@ def main(base_url: str) -> None:
             other = c.get("/api/applications/00000000-0000-0000-0000-000000000000")
             check(other.status_code == 404, "unknown application is 404")
         finally:
-            r = c.request("DELETE", "/api/account", json={"confirm_handle": handle})
+            r = c.request("DELETE", "/api/account", json={"confirm_handle": me["handle"]})
             check(r.status_code == 204, f"delete the smoke account ({r.status_code})")
         check(c.get("/api/auth/me").status_code == 401, "signed out after deletion")
     print("SMOKE TEST PASSED")

@@ -237,6 +237,20 @@ button,
   color: var(--text);
   cursor: pointer;
   text-decoration: none;
+  /* Large text on a narrow phone: a long word breaks rather than spill out. */
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+p {
+  overflow-wrap: break-word;
+}
+
+/* A heading beside buttons may get narrower than its longest word. */
+.toolbar > h1 {
+  min-width: 0;
 }
 
 button:disabled,
@@ -546,8 +560,21 @@ input[type='radio'] {
 
 .settings dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* minmax(0, ...): a long email or a badge can't push the page sideways. */
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.25rem 1rem;
+}
+
+/* Narrow screens and large text: each label above its value. */
+@media (max-width: 30em) {
+  .settings dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .settings dd + dt {
+    margin-top: 0.5rem;
+  }
 }
 
 .settings dt {

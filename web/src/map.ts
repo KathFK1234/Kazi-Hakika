@@ -12,7 +12,7 @@ export const KIND_LABELS: Record<NodeKind, { one: string; many: string }> = {
 }
 
 export const LABEL_MAX = 80
-/** The server's limit. */
+/** The server's limit, until its own answer (max_edges) is in. */
 export const MAX_EDGES = 200
 
 /** Without spaces around or doubled inside it, as the server keeps it. */
@@ -29,14 +29,26 @@ export function newId(nodes: MapNode[]): string {
   }
 }
 
-export function addNode(map: MapContents, label: string, kind: NodeKind): { map: MapContents; id: string } {
+/**
+ * A new item, linked to the center while the map has links to spare.
+ * `linked` is false when it couldn't be: the person should be told.
+ */
+export function addNode(
+  map: MapContents,
+  label: string,
+  kind: NodeKind,
+  maxEdges = MAX_EDGES,
+): { map: MapContents; id: string; linked: boolean } {
   const id = newId(map.nodes)
   const center = map.nodes.find((n) => n.kind === 'center')
+  const wanted = center !== undefined && kind !== 'center'
+  const linked = wanted && map.edges.length < maxEdges
   return {
     id,
+    linked: linked || !wanted,
     map: {
       nodes: [...map.nodes, { id, label: tidy(label), kind }],
-      edges: center && kind !== 'center' && map.edges.length < MAX_EDGES ? [...map.edges, { from: center.id, to: id }] : map.edges,
+      edges: linked ? [...map.edges, { from: center.id, to: id }] : map.edges,
     },
   }
 }

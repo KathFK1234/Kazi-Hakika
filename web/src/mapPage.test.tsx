@@ -254,3 +254,25 @@ it('keeps what is changed while a save is on its way', async () => {
   expect(puts(calls)[1].version).toBe(5)
   expect(puts(calls)[1].nodes.map((n) => n.label)).toContain('Meanwhile')
 })
+
+it("says when a new item is left unlinked because the map's links are used up", async () => {
+  const { calls, user } = open({
+    'GET /api/dira/map': { ...OVERVIEW, suggestions: [], max_edges: 1 },
+    'PUT /api/dira/map': saved,
+  })
+  await user.type(await screen.findByLabelText('What to add'), 'Rust')
+  await user.click(button('Add'))
+  expect(
+    await screen.findByText("Added Rust. It isn't linked to the center: the map already has 1 links. Remove one to link it."),
+  ).toBeInTheDocument()
+  await user.click(button('Save map'))
+  await screen.findByText('Map saved.')
+  expect(puts(calls)[0].edges).toEqual(MAP.edges)
+})
+
+it('says nothing more when the new item is linked', async () => {
+  const { user } = open({ 'GET /api/dira/map': { ...OVERVIEW, suggestions: [] } })
+  await user.type(await screen.findByLabelText('What to add'), 'Rust')
+  await user.click(button('Add'))
+  expect(await screen.findByText('Added Rust.')).toBeInTheDocument()
+})

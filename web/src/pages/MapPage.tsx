@@ -88,6 +88,10 @@ export function MapPage() {
   )
 }
 
+/** Said after "Added X." when the map had no link to spare for it. */
+const unlinked = (linked: boolean, max: number) =>
+  linked ? '' : ` It isn't linked to the center: the map already has ${max} links. Remove one to link it.`
+
 const same = (a: MapContents, b: MapContents | null) =>
   b !== null && JSON.stringify([a.nodes, a.edges]) === JSON.stringify([b.nodes, b.edges])
 
@@ -216,7 +220,8 @@ function Editor({
                     disabled={full}
                     aria-label={`Accept: ${s.node.label}`}
                     onClick={() => {
-                      edit(addNode(draft, s.node.label, s.node.kind).map, `Added ${s.node.label}. Save to keep it.`)
+                      const added = addNode(draft, s.node.label, s.node.kind, data.max_edges)
+                      edit(added.map, `Added ${s.node.label}.${unlinked(added.linked, data.max_edges)} Save to keep it.`)
                       setAccepted((list) => [...list, s.id])
                       addRef.current?.focus()
                     }}
@@ -261,7 +266,10 @@ function Editor({
             full={full}
             max={data.max_nodes}
             inputRef={addRef}
-            onAdd={(label, kind) => edit(addNode(draft, label, kind).map, `Added ${label}.`)}
+            onAdd={(label, kind) => {
+              const added = addNode(draft, label, kind, data.max_edges)
+              edit(added.map, `Added ${label}.${unlinked(added.linked, data.max_edges)}`)
+            }}
           />
           {NODE_KINDS.map((kind) => {
             const nodes = draft.nodes.filter((n) => n.kind === kind)

@@ -133,7 +133,7 @@ Two services and one database, all built from the same `Dockerfile`:
 | daily | `python -m app.jobs.daily` | Cron schedule `0 3 * * *` (06:00 in Nairobi). It runs, sends, exits |
 | Postgres | Railway Postgres | |
 
-Before the first deploy, set the workspace usage limits: an email alert at $5 and a hard limit (Railway takes everything offline at the hard limit instead of billing more).
+No Railway usage limit is set, soft or hard: the owner's choice, as a limit could put the site on hold until the next payment. Usage is kept down in the code and the service settings instead (below).
 
 Variables:
 

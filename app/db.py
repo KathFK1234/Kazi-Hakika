@@ -1,9 +1,11 @@
 """Engine, sessions and the per-transaction RLS identity (app.user_id)."""
 
+import time
 import uuid
 from functools import lru_cache
 from typing import Any
 
+import psycopg
 from fastapi import Request
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.orm import Session, SessionTransaction, sessionmaker
@@ -15,8 +17,11 @@ RLS_JOB_KEY = "rls_job"
 RLS_PRESENTED_KEY = "rls_presented_hash"
 
 
+WAKE_PAUSE_SECONDS = 2.0
+
+
 def make_engine(settings: Settings) -> Engine:
-    return create_engine(
+    engine = create_engine(
         settings.database_url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_pool_size,
@@ -29,6 +34,22 @@ def make_engine(settings: Settings) -> Engine:
             "connect_timeout": 5,
         },
     )
+    wake_seconds = settings.db_wake_seconds
+
+    @event.listens_for(engine, "do_connect")
+    def _patient_connect(dialect: Any, _record: Any, cargs: Any, cparams: Any) -> Any:
+        """Postgres asleep on Railway refuses connections while it wakes:
+        try again for a while instead of failing the request."""
+        deadline = time.monotonic() + wake_seconds
+        while True:
+            try:
+                return dialect.connect(*cargs, **cparams)
+            except psycopg.OperationalError:
+                if time.monotonic() + WAKE_PAUSE_SECONDS > deadline:
+                    raise
+                time.sleep(WAKE_PAUSE_SECONDS)
+
+    return engine
 
 
 @lru_cache

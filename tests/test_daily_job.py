@@ -168,7 +168,11 @@ def test_main_exits_1_on_database_failure_without_leaking_details(
     from app.jobs import daily
 
     unreachable = "postgresql+psycopg://kazi_app:s3cret-pw@127.0.0.1:1/nowhere"
-    monkeypatch.setattr(daily, "get_settings", lambda: make_settings(database_url=unreachable))
+    monkeypatch.setattr(
+        daily,
+        "get_settings",
+        lambda: make_settings(database_url=unreachable, db_wake_seconds=0),
+    )
     with caplog.at_level(logging.INFO):
         assert daily.main() == 1
     assert "daily job failed" in caplog.text

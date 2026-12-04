@@ -2,6 +2,10 @@
 # Web service entrypoint: migrate as the owner, then serve as kazi_app.
 set -eu
 
+# A database asleep (Railway Serverless) takes a few seconds to wake: wait
+# for it rather than fail the start.
+python -m app.wait_db
+
 if [ -n "${MIGRATIONS_DATABASE_URL:-}" ]; then
     alembic upgrade head
     # kazi_app's login password comes from KAZI_APP_DB_PASSWORD.

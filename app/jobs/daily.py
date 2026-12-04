@@ -48,6 +48,7 @@ from app.services.email_templates import CHECKIN_REMINDER_KIND, Brand, checkin_r
 from app.services.lookups import Fetcher
 from app.services.oauth import purge as purge_oauth
 from app.services.verify import verdict
+from app.wait_db import wait_for
 
 log = logging.getLogger("app.jobs.daily")
 
@@ -424,6 +425,10 @@ def main() -> int:
         stream=sys.stdout,  # Railway shows stderr lines as errors
     )
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    # The database may be asleep at 03:00: wake it before anything else.
+    if not wait_for(settings.database_url, seconds=settings.db_wake_seconds):
+        log.error("daily job failed: the database didn't answer")
+        return 1
     engine = make_engine(settings)
     try:
         sessions = sessionmaker(bind=engine, expire_on_commit=False)

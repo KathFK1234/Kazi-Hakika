@@ -1,6 +1,7 @@
 """Every email goes through Mailer.send(), which enforces the daily budget.
 
-The budget row is incremented and the email handed to Resend inside one
+The budget row is incremented and the email handed to the provider (Resend
+or Brevo, whichever key is set) inside one
 transaction: if the send fails, the increment rolls back; if the day's budget
 is used up, the email is refused and logged, never sent.
 """
@@ -9,6 +10,8 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from email.utils import parseaddr
+from typing import Any
 
 import httpx
 from sqlalchemy import text
@@ -19,6 +22,7 @@ from app.config import Settings
 log = logging.getLogger(__name__)
 
 RESEND_URL = "https://api.resend.com/emails"
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 SEND_TIMEOUT_SECONDS = 5.0
 DIGEST_KIND = "digest"
 
@@ -40,29 +44,60 @@ class EmailSendError(Exception):
     pass
 
 
+def email_transport(settings: Settings) -> Transport:
+    """The provider whose key is set (config refuses both), else the log."""
+    if settings.brevo_api_key is not None:
+        return brevo_transport(settings)
+    if settings.resend_api_key is not None:
+        return resend_transport(settings)
+    return log_transport(settings)
+
+
+def _post(provider: str, url: str, headers: dict[str, str], body: dict[str, Any]) -> None:
+    """Neither the key nor the provider's reply ever goes into an error."""
+    try:
+        response = httpx.post(url, headers=headers, json=body, timeout=SEND_TIMEOUT_SECONDS)
+    except httpx.HTTPError as exc:
+        raise EmailSendError(type(exc).__name__) from None
+    if response.status_code >= 400:
+        raise EmailSendError(f"{provider} returned {response.status_code}")
+
+
 def resend_transport(settings: Settings) -> Transport:
     if settings.resend_api_key is None:
         return log_transport(settings)
     api_key = settings.resend_api_key.get_secret_value()
 
     def send(message: EmailMessage) -> None:
-        try:
-            response = httpx.post(
-                RESEND_URL,
-                headers={"Authorization": f"Bearer {api_key}"},
-                json={
-                    "from": settings.email_from,
-                    "to": [message.to],
-                    "subject": message.subject,
-                    "text": message.text,
-                    "html": message.html,
-                },
-                timeout=SEND_TIMEOUT_SECONDS,
-            )
-        except httpx.HTTPError as exc:
-            raise EmailSendError(type(exc).__name__) from None
-        if response.status_code >= 400:
-            raise EmailSendError(f"Resend returned {response.status_code}")
+        body = {
+            "from": settings.email_from,
+            "to": [message.to],
+            "subject": message.subject,
+            "text": message.text,
+            "html": message.html,
+        }
+        _post("Resend", RESEND_URL, {"Authorization": f"Bearer {api_key}"}, body)
+
+    return send
+
+
+def brevo_transport(settings: Settings) -> Transport:
+    """Brevo's transactional API; EMAIL_FROM must be a sender verified there."""
+    if settings.brevo_api_key is None:
+        return log_transport(settings)
+    api_key = settings.brevo_api_key.get_secret_value()
+    name, address = parseaddr(settings.email_from)
+    sender = {"email": address, **({"name": name} if name else {})}
+
+    def send(message: EmailMessage) -> None:
+        body = {
+            "sender": sender,
+            "to": [{"email": message.to}],
+            "subject": message.subject,
+            "htmlContent": message.html,
+            "textContent": message.text,
+        }
+        _post("Brevo", BREVO_URL, {"api-key": api_key, "accept": "application/json"}, body)
 
     return send
 
@@ -73,7 +108,10 @@ def log_transport(settings: Settings) -> Transport:
 
     def send(message: EmailMessage) -> None:
         if settings.is_production:
-            log.warning("email not sent: RESEND_API_KEY is not set (kind=%s)", message.kind)
+            log.warning(
+                "email not sent: RESEND_API_KEY or BREVO_API_KEY is not set (kind=%s)",
+                message.kind,
+            )
         else:
             log.info("DEV EMAIL (kind=%s) %s\n%s", message.kind, message.subject, message.text)
 
@@ -83,8 +121,8 @@ def log_transport(settings: Settings) -> Transport:
 class Mailer:
     def __init__(self, sessions: sessionmaker[Session], settings: Settings, transport: Transport):
         self.sessions = sessions
-        self.limit = settings.email_daily_limit
-        self.reserve = min(settings.email_digest_reserve, settings.email_daily_limit)
+        self.limit = settings.email_budget
+        self.reserve = min(settings.email_digest_reserve, self.limit)
         self.transport = transport
 
     def _cap(self, kind: str) -> int:
@@ -136,5 +174,6 @@ class Mailer:
 
 
 def _today() -> date:
-    """Budgets reset at midnight UTC, matching Resend's daily limit."""
+    """Budgets reset at midnight UTC, matching Resend's daily limit (Brevo's
+    reset time isn't published; 90% of its allowance leaves room either way)."""
     return datetime.now(UTC).date()

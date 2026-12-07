@@ -1,11 +1,16 @@
 """Settings read from environment variables only (see .env.example)."""
 
+from email.utils import parseaddr
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Each provider's free daily allowance, and the default share of it we use.
+EMAIL_FREE_LIMITS = {"resend": 100, "brevo": 300}
+EMAIL_DEFAULT_LIMITS = {"resend": 90, "brevo": 270}
 
 WEAK_SECRETS = frozenset({"", "dev-only-not-secret", "change-me", "changeme", "secret"})
 
@@ -34,10 +39,14 @@ class Settings(BaseSettings):
     # Signs nothing on its own today; kept for future token signing. Must be set in production.
     secret_key: SecretStr = SecretStr("dev-only-not-secret")
 
-    # Email (Resend). With no key, emails are logged as "skipped" and never sent.
+    # Email: Resend or Brevo, whichever key is set (both set stops the start).
+    # With neither, emails are logged as "skipped" and never sent.
     resend_api_key: SecretStr | None = None
+    brevo_api_key: SecretStr | None = None
+    # Brevo sends only from a sender (or domain) verified in its dashboard.
     email_from: str = "Kazi Hakika <onboarding@resend.dev>"
-    email_daily_limit: int = Field(default=90, ge=0, le=100)
+    # Unset: 90% of the provider's free daily allowance (Resend 100, Brevo 300).
+    email_daily_limit: int | None = Field(default=None, ge=0, le=300)
     # Held back for the daily digest: other emails stop at limit - reserve.
     email_digest_reserve: int = Field(default=30, ge=0, le=100)
 
@@ -77,10 +86,10 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg://" + value.removeprefix(prefix)
         return value
 
-    @field_validator("resend_api_key", mode="before")
+    @field_validator("resend_api_key", "brevo_api_key", "email_daily_limit", mode="before")
     @classmethod
     def _blank_key_means_none(cls, value: object) -> object:
-        """A Railway reference to an unset variable arrives as "": no key."""
+        """A Railway reference to an unset variable arrives as "": unset."""
         if isinstance(value, str) and not value.strip():
             return None
         return value
@@ -121,6 +130,35 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def email_provider(self) -> Literal["resend", "brevo"] | None:
+        if self.brevo_api_key is not None:
+            return "brevo"
+        return "resend" if self.resend_api_key is not None else None
+
+    @property
+    def email_budget(self) -> int:
+        """Emails a day: EMAIL_DAILY_LIMIT, or 90% of the provider's free tier."""
+        if self.email_daily_limit is not None:
+            return self.email_daily_limit
+        return EMAIL_DEFAULT_LIMITS[self.email_provider or "resend"]
+
+    @model_validator(mode="after")
+    def _one_email_provider(self) -> Settings:
+        if self.resend_api_key is not None and self.brevo_api_key is not None:
+            raise ValueError("Set RESEND_API_KEY or BREVO_API_KEY, not both")
+        cap = EMAIL_FREE_LIMITS[self.email_provider or "resend"]
+        if self.email_daily_limit is not None and self.email_daily_limit > cap:
+            raise ValueError(f"EMAIL_DAILY_LIMIT is at most {cap} with this email provider")
+        if self.email_provider == "brevo":
+            address = parseaddr(self.email_from)[1].lower()
+            if "@" not in address:
+                raise ValueError("EMAIL_FROM must hold an address, like Name <hello@example.com>")
+            if address.endswith("@resend.dev"):
+                # Resend's test sender can never be verified in Brevo.
+                raise ValueError("With Brevo, set EMAIL_FROM to a sender verified in Brevo")
+        return self
 
     @model_validator(mode="after")
     def _production_needs_real_secrets(self) -> Settings:

@@ -35,7 +35,7 @@ One FastAPI service serves the API, the built React frontend and the MCP endpoin
 | Database | PostgreSQL, SQLAlchemy 2, Alembic, row-level security |
 | Frontend | React + TypeScript (Vite), built into `app/static` |
 | MCP | Official MCP Python SDK, streamable HTTP (stateless, JSON answers) at `/mcp`; own OAuth 2.1 server |
-| Email | Resend (HTTPS API, 5 s timeout), behind a daily send budget |
+| Email | Resend or Brevo (HTTPS API, 5 s timeout), behind a daily send budget |
 
 ## Run it locally
 
@@ -146,13 +146,13 @@ Variables:
 | `BASE_URL` | `https://<your-app>.up.railway.app` | same |
 | `KAZI_APP_DB_PASSWORD` | random, 64 hex characters | `${{web.KAZI_APP_DB_PASSWORD}}` |
 | `TRUSTED_PROXY_HOPS` | `1` (required in production) | `1` |
-| `RESEND_API_KEY`, `EMAIL_FROM` | from Resend | same |
+| `RESEND_API_KEY` or `BREVO_API_KEY`, and `EMAIL_FROM` | one key only (both set stops the start) | same |
 | `ADMIN_EMAILS` | comma-separated, at most 5 (yours) | not set |
 | `DIRA_ENABLED` | `true` once `/support` lists real contacts | same as web |
 | `CONNECTOR_ENABLED` | `true` to let people connect AI apps (the owner's decision; unset means off) | not needed |
 | `MCP_ALLOWED_ORIGINS` | not needed (defaults to claude.ai and chatgpt.com) | not needed |
 
-Until a domain is verified in Resend, `EMAIL_FROM` can only be Resend's test sender (`onboarding@resend.dev`), and it delivers only to the Resend account owner's own address. Fine for trying it out; real users need the domain (Phase 4).
+Email goes through Resend if `RESEND_API_KEY` is set, or Brevo if `BREVO_API_KEY` is set; setting both stops the start (the old deploy keeps serving), so the provider is never a guess. With neither, emails are logged as not sent. Until a domain is verified in Resend, `EMAIL_FROM` can only be Resend's test sender (`onboarding@resend.dev`), and it delivers only to the Resend account owner's own address. Brevo sends only from a sender or domain verified in its dashboard (Senders, domains and dedicated IPs), so `EMAIL_FROM` must be that address, as `Name <address>` or the bare address (left at Resend's test sender, a Brevo key stops the start). Real users need a verified domain either way (Phase 4). `/privacy` names the provider whose key is set.
 
 `scripts/start-web.sh` runs `alembic upgrade head` as the owner, sets the `kazi_app` role's login password from `KAZI_APP_DB_PASSWORD` (`python -m app.app_role`), applies `ADMIN_EMAILS` to `users.is_admin` (`python -m app.admins`: listed accounts become admins once their email is confirmed, everyone else loses admin), then unsets `MIGRATIONS_DATABASE_URL` before starting the server, so the running app never holds the owner's password. Generate `KAZI_APP_DB_PASSWORD` once (64 hex characters, so it needs no URL escaping) and build `DATABASE_URL` from it: `postgresql://kazi_app:${{KAZI_APP_DB_PASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}`. To rotate it, change the variable and redeploy web (daily references web's value).
 
@@ -177,7 +177,7 @@ The target is about $5 a month on Railway's Hobby plan, with hard caps so a bug 
 
 - One web service and one Postgres, both sleeping when idle, and one cron job that exits. No in-process schedulers or loops. A request wakes whatever is asleep: the start script waits up to 90 s for the database (`python -m app.wait_db`), and every new database connection, the daily job's included, retries for `DB_WAKE_SECONDS` (30), so the first request after a quiet spell is slower instead of failing.
 - Request bodies capped at 64 KB; notes at 5,000 characters; lists paginated at 50; at most 2,000 applications per user.
-- Email budget: at most 90 emails a UTC day (under Resend's free 100). The count and the send share one transaction, so a failed send uses no budget and the 91st is refused and logged. Sign-up and reset emails stop at 60, keeping 30 for the morning reminders, and each address gets at most one sign-up email a day.
+- Email budget: at most 90 emails a UTC day with Resend (free: 100 a day) or 270 with Brevo (free: 300 a day), unless `EMAIL_DAILY_LIMIT` sets fewer; it can't be set above the provider's free allowance. The count and the send share one transaction, so a failed send uses no budget and the one past the limit is refused and logged. Sign-up and reset emails leave `EMAIL_DIGEST_RESERVE` (30) for the morning reminders, and each address gets at most one sign-up email a day.
 - Board: 5 posts a day per person, 20 reports a day, 120 board reads a minute per IP; checker: 10 checks a minute per IP; outbound lookups as above; the daily job re-checks at most 200 links.
 - Connections: 30 s for a request body, 15 s and 64 KB for its headers (`app/server.py`), 64 connections.
 - Connector: the caps above; `/mcp` holds no streams and runs no timers, and the daily job purges expired codes, tokens, connections and unused apps. Context packs: 60 an hour per person.

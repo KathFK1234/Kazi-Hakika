@@ -88,7 +88,7 @@ def test_meta_uses_settings() -> None:
     assert client.get("/api/meta").json() == {
         "name": "Test Kazi",
         "tagline": "a tagline",
-        "features": {"dira": False, "connector": False},
+        "features": {"dira": False, "connector": False, "email": None},
     }
 
 

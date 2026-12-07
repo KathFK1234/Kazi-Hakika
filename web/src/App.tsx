@@ -165,9 +165,10 @@ export function AppRoutes() {
   const meta = useMeta()
   const dira = meta.features?.dira ?? false
   const connector = meta.features?.connector ?? false
+  const email = meta.features?.email ?? null
   useFocusMainOnNavigate()
   return (
-    <FeaturesContext.Provider value={{ dira, connector }}>
+    <FeaturesContext.Provider value={{ dira, connector, email }}>
     <div className="shell">
       <a className="skip-link" href="#main">
         Skip to content

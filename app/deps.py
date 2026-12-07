@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import get_sessionmaker, set_session_user
 from app.models import User, UserSession
-from app.services.email import Mailer, resend_transport
+from app.services.email import Mailer, email_transport
 from app.services.lookups import Fetcher
 from app.services.ratelimit import Limit, RateLimiter
 from app.services.tokens import hash_token
@@ -98,7 +98,7 @@ def get_mailer(request: Request) -> Mailer:
     mailer: Mailer | None = getattr(request.app.state, "mailer", None)
     if mailer is None:
         settings: Settings = request.app.state.settings
-        mailer = Mailer(get_sessionmaker(request), settings, resend_transport(settings))
+        mailer = Mailer(get_sessionmaker(request), settings, email_transport(settings))
         request.app.state.mailer = mailer
     return mailer
 

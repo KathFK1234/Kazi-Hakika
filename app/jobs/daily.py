@@ -43,7 +43,7 @@ from app.models import (
     UserSession,
 )
 from app.services.digest import digest_message, today_eat, upcoming
-from app.services.email import Mailer, resend_transport
+from app.services.email import Mailer, email_transport
 from app.services.email_templates import CHECKIN_REMINDER_KIND, Brand, checkin_reminder
 from app.services.lookups import Fetcher
 from app.services.oauth import purge as purge_oauth
@@ -432,7 +432,7 @@ def main() -> int:
     engine = make_engine(settings)
     try:
         sessions = sessionmaker(bind=engine, expire_on_commit=False)
-        run(sessions, Mailer(sessions, settings, resend_transport(settings)), settings)
+        run(sessions, Mailer(sessions, settings, email_transport(settings)), settings)
     except DBAPIError as exc:
         # Never the message: Postgres puts row values in it.
         log.error("daily job failed: %s", describe_db_error(exc))

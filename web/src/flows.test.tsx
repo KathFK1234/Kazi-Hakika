@@ -279,6 +279,17 @@ describe('account', () => {
     expect(calls.find((c) => c.path === '/api/auth/logout')?.headers['X-CSRF-Token']).toBe('csrf-123')
   })
 
+  it.each([
+    [null, /Resend, a service based in the United States/],
+    ['resend', /Resend, a service based in the United States/],
+    ['brevo', /Brevo, a service based in France \(EU\)/],
+  ])('names the email provider in use on the privacy notice (%s)', async (email, said) => {
+    mockApi({ 'GET /api/meta': { ...META, features: { dira: false, connector: false, email } }, 'GET /api/auth/me': signedOut })
+    renderAt('/privacy')
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    if (email === 'brevo') expect(screen.queryByText(/Resend/)).toBeNull()
+  })
+
   it('has a privacy notice linked from the footer, open to everyone', async () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut })
     renderAt('/signup')

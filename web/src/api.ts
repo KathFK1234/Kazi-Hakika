@@ -1,4 +1,4 @@
-export type Features = { dira: boolean; connector?: boolean }
+export type Features = { dira: boolean; connector?: boolean; email?: 'resend' | 'brevo' | null }
 export type Meta = { name: string; tagline: string; features?: Features }
 
 export const STAGES = [

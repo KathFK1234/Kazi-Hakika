@@ -4,7 +4,7 @@ import { useFeatures } from '../features'
 
 export function PrivacyPage() {
   useTitle('Your data')
-  const { dira, connector } = useFeatures()
+  const { dira, connector, email } = useFeatures()
   return (
     <article className="prose">
       <h1>Your data, in plain words</h1>
@@ -52,8 +52,9 @@ export function PrivacyPage() {
       <ul>
         <li>Railway hosts the app and its database on servers in Amsterdam, the Netherlands (EU).</li>
         <li>
-          Resend, a service based in the United States, sends our emails (confirmation, password reset and the daily
-          reminder), so it sees your email address and the email&apos;s content, and keeps its own delivery logs.
+          {email === 'brevo' ? 'Brevo, a service based in France (EU),' : 'Resend, a service based in the United States,'}{' '}
+          sends our emails (confirmation, password reset and the daily reminder), so it sees your email address and the
+          email&apos;s content, and keeps its own delivery logs.
         </li>
         <li>So your data is stored and processed outside Kenya, by these two providers only (and any AI app you choose to use with it).</li>
         <li>

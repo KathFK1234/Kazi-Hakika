@@ -14,5 +14,7 @@ async def meta(request: Request) -> dict[str, Any]:
         "features": {
             "dira": settings.dira_enabled,
             "connector": settings.connector_enabled,
+            # So /privacy names the service that really sends the emails.
+            "email": settings.email_provider,
         },
     }

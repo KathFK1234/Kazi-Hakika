@@ -29,7 +29,7 @@ def test_91st_email_is_refused_and_logged(
 ) -> None:
     delivered: list[EmailMessage] = []
     mailer = Mailer(app_sessions, settings, delivered.append)
-    assert settings.email_daily_limit == 90
+    assert settings.email_budget == 90
 
     # Digests may use the whole budget (other kinds stop at the reserve).
     results = [mailer.send(_msg(i, "digest")) for i in range(90)]

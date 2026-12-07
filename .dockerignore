@@ -24,3 +24,4 @@ docker-compose.yml
 *.key
 *.p12
 .railway
+docs

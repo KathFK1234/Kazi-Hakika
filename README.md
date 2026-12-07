@@ -6,6 +6,16 @@ A free job-application tracker with a community board of verified roles, built f
 
 > Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot. Built but switched off: Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
 
+## See it
+
+![A short tour: the tracker, the board and the job checker](docs/screenshots/tour.gif)
+
+| Your tracker | The board | "Is this job real?" |
+| --- | --- | --- |
+| ![The tracker: roles in columns by stage, with what's due this week](docs/screenshots/tracker.png) | ![The board: roles other job seekers shared, each with its check result](docs/screenshots/board.png) | ![The checker: a pasted ad asking for a registration fee, marked likely a scam](docs/screenshots/checker.png) |
+
+Made-up demo data (fictional companies, example.com links). There is no shared demo login: anyone could write into it, so the pictures stand in for one. To try it yourself, sign up at the live site or run it locally (below).
+
 ## What it does
 
 - A private tracker for roles, stages, deadlines and notes, with a daily reminder digest.

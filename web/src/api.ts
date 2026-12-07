@@ -1,5 +1,7 @@
-export type Features = { dira: boolean; connector?: boolean; email?: 'resend' | 'brevo' | null }
-export type Meta = { name: string; tagline: string; features?: Features }
+export type Features = { dira: boolean; connector?: boolean; invite_only?: boolean; terms?: boolean; counts?: boolean; email?: 'resend' | 'brevo' | null }
+/** What the owner has set; nothing is shown for the rest. */
+export type Links = { feedback: string | null; tip_kenya: string | null; tip_international: string | null }
+export type Meta = { name: string; tagline: string; features?: Features; links?: Links }
 
 export const STAGES = [
   'saved',
@@ -120,6 +122,10 @@ export type AdminRole = BoardRole & {
 }
 export type ModerationQueue = { pending: AdminRole[]; hidden: AdminRole[]; flagged: AdminRole[] }
 export type NeaStatus = { total: number; synced_at: string | null }
+
+export type Invite = { id: string; max_uses: number; used_count: number; expires_at: string }
+export type Invites = { items: Invite[]; places_left: number; max_places: number }
+export type DailyCount = { day: string; name: string; count: number }
 
 export type CheckinInterval = 4 | 6 | 8
 export type DiraSettings = {
@@ -281,6 +287,7 @@ const FIELD_LABELS: Record<string, string> = {
   reason: 'Reason',
   note: 'Note',
   tags: 'Tags',
+  invite_code: 'Invite code',
   ideal_role: 'Ideal role',
   weekly_target: 'Weekly target',
 }
@@ -352,8 +359,8 @@ export const getJson = <T>(path: string) => request<T>('GET', path)
 export const api = {
   meta: () => getJson<Meta>('/api/meta'),
   me: () => getJson<Me>('/api/auth/me'),
-  signup: (email: string, password: string) =>
-    request<{ detail: string }>('POST', '/api/auth/signup', { email, password }),
+  signup: (email: string, password: string, invite_code = '') =>
+    request<{ detail: string }>('POST', '/api/auth/signup', { email, password, ...(invite_code && { invite_code }) }),
   login: (email: string, password: string) =>
     request<{ detail: string }>('POST', '/api/auth/login', { email, password }),
   logout: () => request<void>('POST', '/api/auth/logout'),
@@ -431,6 +438,11 @@ export const api = {
   moderationQueue: () => getJson<ModerationQueue>('/api/admin/queue'),
   moderate: (id: string, action: 'approve' | 'hide' | 'restore') =>
     request<AdminRole>('POST', `/api/admin/board/${encodeURIComponent(id)}/${action}`),
+  invites: () => getJson<Invites>('/api/admin/invites'),
+  createInvite: (uses: number, days: number) =>
+    request<Invite & { code: string }>('POST', '/api/admin/invites', { uses, days }),
+  revokeInvite: (id: string) => request<Invite>('POST', `/api/admin/invites/${encodeURIComponent(id)}/revoke`),
+  dailyCounts: () => getJson<DailyCount[]>('/api/admin/counts'),
   neaStatus: () => getJson<NeaStatus>('/api/admin/nea'),
   uploadNea: (csv: string, upload: string, part: number, parts: number) =>
     request<NeaStatus>('POST', '/api/admin/nea', { csv, upload, part, parts }),

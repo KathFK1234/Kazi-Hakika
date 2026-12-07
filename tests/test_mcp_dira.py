@@ -42,9 +42,13 @@ def _start(
     outbox: list[EmailMessage],
     *,
     dira_on: bool,
+    counts_on: bool = False,
 ) -> TestClient:
     on = make_settings(
-        database_url=settings.database_url, connector_enabled=True, dira_enabled=dira_on
+        database_url=settings.database_url,
+        connector_enabled=True,
+        dira_enabled=dira_on,
+        daily_counts_enabled=counts_on,
     )
     app = create_app(on)
     app.state.sessionmaker = sessions

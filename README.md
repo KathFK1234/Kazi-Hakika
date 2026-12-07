@@ -4,7 +4,7 @@
 
 A free job-application tracker with a community board of verified roles, built first for tech job seekers in Kenya. *Kazi hakika* means "verified work" in Kiswahili. The platform never promises anyone a job: it helps you keep track of your applications and spot fake ads.
 
-> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot. Built but switched off: Dira career check-ins (`DIRA_ENABLED`) and the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`).
+> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot. Built but switched off: Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
 
 ## What it does
 
@@ -151,8 +151,15 @@ Variables:
 | `DIRA_ENABLED` | `true` once `/support` lists real contacts | same as web |
 | `CONNECTOR_ENABLED` | `true` to let people connect AI apps (the owner's decision; unset means off) | not needed |
 | `MCP_ALLOWED_ORIGINS` | not needed (defaults to claude.ai and chatgpt.com) | not needed |
+| `INVITE_ONLY` | `true` to let only people with an invite code sign up (codes are made on `/admin`) | not needed |
+| `TERMS_PUBLISHED` | `true` once the owner has approved the wording at `/terms` | not needed |
+| `FEEDBACK_URL` | an `https://` form or a `mailto:` address, shown in the footer | not needed |
+| `TIP_URL_KENYA`, `TIP_URL_INTERNATIONAL` | `https://` tip pages, shown at `/tips` | not needed |
+| `DAILY_COUNTS_ENABLED` | `true` to keep one total a day per kind of use, shown on `/admin` | not needed (it only deletes old totals) |
 
 Email goes through Resend if `RESEND_API_KEY` is set, or Brevo if `BREVO_API_KEY` is set; setting both stops the start (the old deploy keeps serving), so the provider is never a guess. With neither, emails are logged as not sent. Until a domain is verified in Resend, `EMAIL_FROM` can only be Resend's test sender (`onboarding@resend.dev`), and it delivers only to the Resend account owner's own address. Brevo sends only from a sender or domain verified in its dashboard (Senders, domains and dedicated IPs), so `EMAIL_FROM` must be that address, as `Name <address>` or the bare address (left at Resend's test sender, a Brevo key stops the start). Real users need a verified domain either way (Phase 4). `/privacy` names the provider whose key is set.
+
+Every Phase 4 setting above starts off: until set, sign-up is open, `/terms` and `/tips` don't exist, no footer links show and nothing is counted. `/privacy` follows them (it says what is counted only while `DAILY_COUNTS_ENABLED` is on).
 
 `scripts/start-web.sh` runs `alembic upgrade head` as the owner, sets the `kazi_app` role's login password from `KAZI_APP_DB_PASSWORD` (`python -m app.app_role`), applies `ADMIN_EMAILS` to `users.is_admin` (`python -m app.admins`: listed accounts become admins once their email is confirmed, everyone else loses admin), then unsets `MIGRATIONS_DATABASE_URL` before starting the server, so the running app never holds the owner's password. Generate `KAZI_APP_DB_PASSWORD` once (64 hex characters, so it needs no URL escaping) and build `DATABASE_URL` from it: `postgresql://kazi_app:${{KAZI_APP_DB_PASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}`. To rotate it, change the variable and redeploy web (daily references web's value).
 

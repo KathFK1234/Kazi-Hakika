@@ -32,7 +32,7 @@ from app.deps import (
 )
 from app.errors import describe_db_error, is_unstorable
 from app.models import AuthToken, User, UserSession
-from app.services import email_templates, oauth
+from app.services import email_templates, invites, metrics, oauth
 from app.services.email import Mailer
 from app.services.handles import is_placeholder, new_placeholder
 from app.services.passwords import hash_password, needs_rehash, verify_password
@@ -77,6 +77,7 @@ class SignupIn(_Strict):
     password: str
     # Sent by pages loaded before handles were chosen after confirming; ignored.
     handle: str | None = Field(default=None, max_length=64)
+    invite_code: str = Field(default="", max_length=40)
 
     @field_validator("email")
     @classmethod
@@ -156,6 +157,14 @@ def signup(
     enforce(request, SIGNUP_PER_IP, client_ip(request))
     brand = email_templates.Brand.from_settings(settings)
 
+    # Before the email is looked at, so neither the answer nor the code
+    # depends on it.
+    if settings.invite_only and not invites.use(get_sessionmaker(request), body.invite_code):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="That invite code isn't valid, or has been used up or expired.",
+        )
+
     may_email = get_limiter(request).hit(SIGNUP_EMAIL_PER_ADDRESS, body.email)
 
     existing = db.scalar(select(User).where(User.email == body.email))
@@ -179,6 +188,9 @@ def signup(
         return CHECK_EMAIL
     token = _issue_token(db, user.id, "verify_email", VERIFY_TTL)
     db.commit()
+    metrics.count(
+        request.app.state.settings.daily_counts_enabled, get_sessionmaker(request), metrics.SIGN_UP
+    )
     if may_email:
         mailer.send(email_templates.verify_email(brand, user.email, user.handle, token))
     return CHECK_EMAIL

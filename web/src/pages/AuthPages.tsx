@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api } from '../api'
 import { useAuth } from '../auth-context'
+import { useFeatures } from '../features'
 import { comeBackTo } from '../comeBack'
 import { Field, FormError } from '../components/Field'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
@@ -68,10 +69,16 @@ export function SignupPage() {
   // Came from an app's connect request: signing in goes back to it.
   const { state } = useLocation()
   const [email, setEmail] = useState('')
+  const { invite_only, terms } = useFeatures()
+  // An invite link carries its code after the #, which never reaches our logs.
+  const [code, setCode] = useState(inviteFromHash)
+  useEffect(() => {
+    if (inviteFromHash()) window.history.replaceState(window.history.state, '', window.location.pathname)
+  }, [])
   const [password, setPassword] = useState('')
   const [done, setDone] = useState<string | null>(null)
   const { error, busy, submit } = useSubmit(
-    () => api.signup(email, password),
+    () => api.signup(email, password, invite_only ? code : ''),
     (r) => setDone(r.detail),
   )
   if (done) {
@@ -112,7 +119,27 @@ export function SignupPage() {
           onChange={(e) => setPassword(e.target.value)}
           hint="At least 10 characters. A short phrase is easy to remember."
         />
-        <FormError message={formError(error, ['email', 'password'])} />
+        {invite_only && (
+          <Field
+            label="Invite code"
+            name="invite_code"
+            error={fieldError(error, 'invite_code')}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            required
+            maxLength={40}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            hint="For now, new accounts need one from someone running the trial."
+          />
+        )}
+        {terms && (
+          <p className="hint">
+            By creating an account you agree to the <Link to="/terms">terms</Link>.
+          </p>
+        )}
+        <FormError message={formError(error, ['email', 'password', 'invite_code'])} />
         <button className="primary" disabled={busy}>
           {busy ? 'Creating…' : 'Create account'}
         </button>
@@ -125,6 +152,10 @@ export function SignupPage() {
       </p>
     </section>
   )
+}
+
+function inviteFromHash(): string {
+  return new URLSearchParams(window.location.hash.slice(1)).get('invite') ?? ''
 }
 
 /** Tokens arrive in the URL fragment (#token=...), which never reaches the server's logs. */

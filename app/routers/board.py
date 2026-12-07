@@ -12,6 +12,7 @@ from sqlalchemy import Select, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db import get_sessionmaker
 from app.deps import (
     Auth,
     AuthDep,
@@ -27,6 +28,7 @@ from app.deps import (
 )
 from app.models import VISIBLE_STATUSES, Application, BoardRole, Report, User
 from app.routers.applications import ApplicationDetail, add_application, detail, one_at_a_time
+from app.services import metrics
 from app.services.checking import run_checks
 from app.services.digest import today_eat
 from app.services.handles import is_placeholder
@@ -291,7 +293,13 @@ def post_role(
     system_db: SystemDb,
     fetcher: FetcherDep,
 ) -> PostResult:
-    return share_role(db, system_db, fetcher, get_limiter(request), auth.user_id, body)
+    posted = share_role(db, system_db, fetcher, get_limiter(request), auth.user_id, body)
+    metrics.count(
+        request.app.state.settings.daily_counts_enabled,
+        get_sessionmaker(request),
+        metrics.BOARD_POST,
+    )
+    return posted
 
 
 def share_role(
@@ -427,7 +435,7 @@ def delete_post(role_id: uuid.UUID, auth: AuthDep, db: UserDb) -> Response:
 
 @router.post("/{role_id}/save")
 def save_to_tracker(
-    role_id: uuid.UUID, response: Response, auth: AuthDep, db: UserDb
+    role_id: uuid.UUID, request: Request, response: Response, auth: AuthDep, db: UserDb
 ) -> ApplicationDetail:
     """Add a board role to your tracker; saving it again returns the same application."""
     role, _ = _visible_or_own(db, role_id)
@@ -452,6 +460,11 @@ def save_to_tracker(
         source="board",
     )
     db.commit()
+    metrics.count(
+        request.app.state.settings.daily_counts_enabled,
+        get_sessionmaker(request),
+        metrics.APPLICATION_ADDED,
+    )
     response.status_code = status.HTTP_201_CREATED
     return detail(db, auth.user_id, app.id)
 

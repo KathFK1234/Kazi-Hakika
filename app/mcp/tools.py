@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.db import set_session_user
 from app.models import NOTES_MAX, User
 from app.routers import applications, board, checker, dira, maps
+from app.services import metrics
 from app.services.digest import ACTIVE_STAGES, today_eat
 from app.services.lookups import Fetcher
 from app.services.maps import LABEL_MAX, one_line
@@ -73,6 +74,7 @@ class ToolContext:
     fetcher: Fetcher
     limiter: RateLimiter
     user_id: uuid.UUID
+    counting: bool = False  # DAILY_COUNTS_ENABLED
 
     def user_db(self) -> Session:
         session = self.sessions()
@@ -422,6 +424,8 @@ class Tool:
     idempotent: bool = False
     # There only while Dira is on.
     dira: bool = False
+    # What the same thing done on the site is counted as.
+    counts_as: str | None = None
 
 
 TOOLS: dict[str, Tool] = {
@@ -465,6 +469,7 @@ TOOLS: dict[str, Tool] = {
             add_application,
             frozenset({READ, WRITE}),
             read_only=False,
+            counts_as=metrics.APPLICATION_ADDED,
         ),
         Tool(
             "update_application",
@@ -500,6 +505,7 @@ TOOLS: dict[str, Tool] = {
             frozenset({READ}),
             read_only=True,
             open_world=True,
+            counts_as=metrics.CHECK,
         ),
         Tool(
             "share_role_to_board",
@@ -512,6 +518,7 @@ TOOLS: dict[str, Tool] = {
             frozenset({BOARD}),
             read_only=False,
             open_world=True,
+            counts_as=metrics.BOARD_POST,
         ),
         Tool(
             "get_direction",

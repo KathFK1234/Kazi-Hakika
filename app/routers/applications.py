@@ -8,13 +8,15 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Select, func, select, text
 from sqlalchemy.orm import Session, selectinload
 
+from app.db import get_sessionmaker
 from app.deps import AuthDep, UserDb
 from app.models import NOTES_MAX, TAG_PATTERN, TAGS_MAX, Application, StageEvent
+from app.services import metrics
 from app.services.digest import today_eat
 
 router = APIRouter(prefix="/api/applications", tags=["applications"])
@@ -284,9 +286,16 @@ def add_application(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_application(body: ApplicationIn, auth: AuthDep, db: UserDb) -> ApplicationDetail:
+def create_application(
+    body: ApplicationIn, request: Request, auth: AuthDep, db: UserDb
+) -> ApplicationDetail:
     app = add_application(db, auth.user_id, body.model_dump())
     db.commit()
+    metrics.count(
+        request.app.state.settings.daily_counts_enabled,
+        get_sessionmaker(request),
+        metrics.APPLICATION_ADDED,
+    )
     return detail(db, auth.user_id, app.id)
 
 

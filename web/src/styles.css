@@ -1422,6 +1422,14 @@ button.link.inline {
   overflow-wrap: anywhere;
 }
 
+.tips {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 /* Career map */
 
 .career-map section ul {

@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Each provider's free daily allowance, and the default share of it we use.
@@ -60,6 +60,18 @@ class Settings(BaseSettings):
     # Claude and ChatGPT call from their servers, which send no Origin.
     mcp_allowed_origins: str = "https://claude.ai,https://chatgpt.com"
 
+    # Phase 4, each the owner's call: all off until set.
+    # Only people with an invite code can sign up.
+    invite_only: bool = False
+    # The terms at /terms are public (and the privacy notice is final).
+    terms_published: bool = False
+    # Links in the footer and on the tips page: https, or mailto for feedback.
+    feedback_url: str | None = None
+    tip_url_kenya: str | None = None
+    tip_url_international: str | None = None
+    # One number a day per kind of use, for /admin (SPEC 4.4).
+    daily_counts_enabled: bool = False
+
     # Size caps.
     max_body_bytes: int = 64 * 1024
 
@@ -94,7 +106,34 @@ class Settings(BaseSettings):
             return None
         return value
 
-    @field_validator("dira_enabled", "connector_enabled", mode="before")
+    @field_validator("feedback_url", "tip_url_kenya", "tip_url_international", mode="before")
+    @classmethod
+    def _blank_link_means_none(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("feedback_url", "tip_url_kenya", "tip_url_international")
+    @classmethod
+    def _link_is_safe(cls, value: str | None, info: ValidationInfo) -> str | None:
+        """They are shown to everyone: nothing but a web page, or an address
+        to write to."""
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        plain = value.isascii() and value.isprintable() and " " not in value
+        web = parts.scheme == "https" and bool(parts.hostname)
+        mail = info.field_name == "feedback_url" and value.startswith("mailto:") and "@" in value
+        if not plain or not (web or mail):
+            raise ValueError("Use an https:// link (or mailto: for feedback).")
+        return value
+
+    @field_validator(
+        "dira_enabled",
+        "connector_enabled",
+        "invite_only",
+        "terms_published",
+        "daily_counts_enabled",
+        mode="before",
+    )
     @classmethod
     def _blank_flag_means_off(cls, value: object) -> object:
         """A variable cleared in the dashboard arrives as "": off, not a crash."""

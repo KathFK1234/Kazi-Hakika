@@ -153,6 +153,7 @@ class MCPEndpoint:
             fetcher=get_fetcher(request),
             limiter=limiter,
             user_id=access.user_id,
+            counting=self.settings.daily_counts_enabled,
         )
         return await self._serve(scope, body, receive, send, cors)
 

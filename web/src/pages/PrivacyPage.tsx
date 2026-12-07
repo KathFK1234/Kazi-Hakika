@@ -4,13 +4,15 @@ import { useFeatures } from '../features'
 
 export function PrivacyPage() {
   useTitle('Your data')
-  const { dira, connector, email } = useFeatures()
+  const { dira, connector, terms, invite_only, counts, email } = useFeatures()
   return (
     <article className="prose">
       <h1>Your data, in plain words</h1>
-      <p className="muted">
-        This is a short notice while the service is being built. A full privacy policy and terms come before launch.
-      </p>
+      {!terms && (
+        <p className="muted">
+          This is a short notice while the service is being built. A full privacy policy and terms come before launch.
+        </p>
+      )}
 
       <h2>Who is responsible</h2>
       <p>
@@ -36,6 +38,23 @@ export function PrivacyPage() {
           you pick one, your light or dark theme. Nothing is used for tracking.
         </li>
       </ul>
+
+      <h2>What we count</h2>
+      {counts ? (
+        <p>
+          One number a day for each of these: accounts created, roles tracked, roles shared, jobs checked
+          {connector && ', and uses of each thing a connected app can do'}. The numbers hold nothing about anyone: no
+          account, address, device or time of day. Nothing in Dira is counted. They go after 400 days.
+        </p>
+      ) : (
+        <p>We don&apos;t keep any counts of how the site is used.</p>
+      )}
+      {invite_only && (
+        <p>
+          New accounts need an invite code. We keep how many people each code has let in, scrambled (hashed), and not
+          which account used it.
+        </p>
+      )}
 
       <h2>What we don't store</h2>
       <ul>

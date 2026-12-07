@@ -15,10 +15,12 @@ import { DiraPage } from './pages/DiraPage'
 import { MapPage } from './pages/MapPage'
 import { PatternsPage } from './pages/PatternsPage'
 import { SupportPage } from './pages/SupportPage'
-import { FeaturesContext } from './features'
+import { FeaturesContext, LinksContext, NO_LINKS } from './features'
 import { LandingPage } from './pages/LandingPage'
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage, VerifyEmailPage } from './pages/AuthPages'
 import { PrivacyPage } from './pages/PrivacyPage'
+import { TermsPage } from './pages/TermsPage'
+import { TipsPage } from './pages/TipsPage'
 import { GoodbyePage, SettingsPage } from './pages/SettingsPage'
 import { TrackerPage } from './pages/TrackerPage'
 import { comeBackTo } from './comeBack'
@@ -165,10 +167,16 @@ export function AppRoutes() {
   const meta = useMeta()
   const dira = meta.features?.dira ?? false
   const connector = meta.features?.connector ?? false
+  const invite_only = meta.features?.invite_only ?? false
+  const terms = meta.features?.terms ?? false
+  const counts = meta.features?.counts ?? false
   const email = meta.features?.email ?? null
+  const links = meta.links ?? NO_LINKS
+  const tips = Boolean(links.tip_kenya || links.tip_international)
   useFocusMainOnNavigate()
   return (
-    <FeaturesContext.Provider value={{ dira, connector, email }}>
+    <FeaturesContext.Provider value={{ dira, connector, invite_only, terms, counts, email }}>
+    <LinksContext.Provider value={links}>
     <div className="shell">
       <a className="skip-link" href="#main">
         Skip to content
@@ -204,6 +212,8 @@ export function AppRoutes() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/goodbye" element={<GoodbyePage />} />
+          {terms && <Route path="/terms" element={<TermsPage />} />}
+          {tips && <Route path="/tips" element={<TipsPage />} />}
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -220,9 +230,31 @@ export function AppRoutes() {
               <Link to="/support">Support</Link>
             </>
           )}
+          {terms && (
+            <>
+              {' · '}
+              <Link to="/terms">Terms</Link>
+            </>
+          )}
+          {tips && (
+            <>
+              {' · '}
+              <Link to="/tips">Buy us a coffee</Link>
+            </>
+          )}
+          {links.feedback && (
+            <>
+              {' · '}
+              {/* rel: a form on another site shouldn't learn which page this was. */}
+              <a href={links.feedback} rel="noopener noreferrer">
+                Send feedback
+              </a>
+            </>
+          )}
         </p>
       </footer>
     </div>
+    </LinksContext.Provider>
     </FeaturesContext.Provider>
   )
 }

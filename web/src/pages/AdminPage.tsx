@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react
 import { Navigate } from 'react-router'
 import { api, type AdminRole, type ModerationQueue, type NeaStatus } from '../api'
 import { useAuth } from '../auth-context'
+import { CountsPanel, InvitesPanel } from '../components/AdminLaunch'
 import { CheckList, StatusBadge } from '../components/Checks'
 import { FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
@@ -77,6 +78,8 @@ export function AdminPage() {
           <QueueSection title="Flagged by the checks" roles={queue.flagged} actions={[]} onAct={act} />
         </>
       )}
+      <InvitesPanel />
+      <CountsPanel />
       <section className="settings-like" aria-labelledby="nea-h">
         <h2 id="nea-h">NEA licensed agencies</h2>
         <p>

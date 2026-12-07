@@ -243,6 +243,7 @@ describe('moderation', () => {
       'GET /api/auth/me': { ...ME, is_admin: true },
       'GET /api/admin/queue': { pending: [pending], hidden: [], flagged: [] },
       'GET /api/admin/nea': { total: 0, synced_at: null },
+      ...LAUNCH,
       'POST /api/admin/board/p1/approve': { ...pending, approved: true },
     })
     renderAt('/admin')
@@ -255,12 +256,19 @@ describe('moderation', () => {
   })
 })
 
+// The admin page's invite and counts panels (Phase 4) load these too.
+const LAUNCH = {
+  'GET /api/admin/invites': { items: [], places_left: 50, max_places: 50 },
+  'GET /api/admin/counts': () => ({ body: [] }),
+}
+
 describe('the NEA upload', () => {
   const admin = {
     'GET /api/meta': META,
     'GET /api/auth/me': { ...ME, is_admin: true },
     'GET /api/admin/queue': { pending: [], hidden: [], flagged: [] },
     'GET /api/admin/nea': { total: 3, synced_at: null },
+    ...LAUNCH,
   }
   const big = 'Name\n' + 'Some Agency Limited\n'.repeat(4000)
 

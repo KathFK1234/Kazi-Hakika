@@ -42,6 +42,7 @@ from app.models import (
     User,
     UserSession,
 )
+from app.services import metrics
 from app.services.digest import digest_message, today_eat, upcoming
 from app.services.email import Mailer, email_transport
 from app.services.email_templates import CHECKIN_REMINDER_KIND, Brand, checkin_reminder
@@ -87,6 +88,7 @@ class Counts:
     roles_purged: int = 0
     domain_cache_purged: int = 0
     oauth_rows_purged: int = 0
+    daily_counts_purged: int = 0
 
 
 def _checkin_due(today: date) -> ColumnElement[bool]:
@@ -255,6 +257,7 @@ def purge_expired(sessions: sessionmaker[Session], counts: Counts) -> None:
         counts.tokens_purged = db.execute(
             delete(AuthToken).where(AuthToken.expires_at <= now)
         ).rowcount  # type: ignore[attr-defined]
+        counts.daily_counts_purged = metrics.purge(db, today_eat())
 
 
 def purge_connector(sessions: sessionmaker[Session], counts: Counts) -> None:

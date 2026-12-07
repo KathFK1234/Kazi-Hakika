@@ -11,8 +11,10 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
+from app.db import get_sessionmaker
 from app.deps import FetcherDep, SystemDb, client_ip, enforce, get_limiter
 from app.routers.board import CheckOut
+from app.services import metrics
 from app.services.checking import run_checks
 from app.services.digest import today_eat
 from app.services.lookups import Fetcher
@@ -63,7 +65,11 @@ class CheckResult(BaseModel):
 def check_job(body: CheckIn, request: Request, db: SystemDb, fetcher: FetcherDep) -> CheckResult:
     ip = client_ip(request)
     enforce(request, CHECKS_PER_IP, ip)
-    return check_ad(db, fetcher, get_limiter(request), f"ip:{ip}", body)
+    result = check_ad(db, fetcher, get_limiter(request), f"ip:{ip}", body)
+    metrics.count(
+        request.app.state.settings.daily_counts_enabled, get_sessionmaker(request), metrics.CHECK
+    )
+    return result
 
 
 def check_ad(

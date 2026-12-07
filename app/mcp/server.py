@@ -29,6 +29,7 @@ from app.mcp.tools import (
     find_tool,
     permission_needed,
 )
+from app.services import metrics
 from app.services.oauth import Access
 
 log = logging.getLogger(__name__)
@@ -105,6 +106,10 @@ def run_tool(tool: Tool, ctx: ToolContext, access: Access, arguments: Any) -> ty
     except Exception as exc:
         log.error("tool %s failed: %s", tool.name, type(exc).__name__)
         return _text("Something went wrong. Please try again.", error=True)
+    if not tool.dira:  # Dira is never counted in any statistics.
+        metrics.count(ctx.counting, ctx.sessions, metrics.tool(tool.name))
+        if tool.counts_as:
+            metrics.count(ctx.counting, ctx.sessions, tool.counts_as)
     data = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
     return _text(f"{NOTICE}\n{data}")
 

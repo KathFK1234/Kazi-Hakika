@@ -12,7 +12,7 @@ import threading
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,8 +20,9 @@ from sqlalchemy import delete, func, insert, select, text
 from sqlalchemy.orm import Session
 
 from app.deps import AdminDep, UserDb
-from app.models import VISIBLE_STATUSES, BoardRole, NeaAgency, Report, User
+from app.models import VISIBLE_STATUSES, BoardRole, Invite, NeaAgency, Report, User
 from app.routers.board import BoardRoleOut, role_out
+from app.services import invites, metrics
 from app.services.checking import is_licensed
 from app.services.verify import name_key, verdict
 
@@ -280,6 +281,74 @@ def upload_nea(body: NeaUpload, auth: AdminDep, db: UserDb) -> NeaStatus:
     db.commit()
     log.info("NEA list upload: %d rows", len(upload.rows))
     return nea_status(auth, db)
+
+
+class InviteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    uses: int = Field(default=1, ge=1, le=invites.MAX_INVITED)
+    days: int = Field(default=30, ge=1, le=invites.MAX_DAYS)
+
+
+class InviteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    max_uses: int
+    used_count: int
+    expires_at: datetime
+
+
+class NewInvite(InviteOut):
+    # Shown this once: only its hash is stored.
+    code: str
+
+
+class Invites(BaseModel):
+    items: list[InviteOut]
+    places_left: int
+    max_places: int
+
+
+@router.get("/invites")
+def list_invites(auth: AdminDep, db: UserDb) -> Invites:
+    rows = db.scalars(select(Invite).order_by(Invite.created_at.desc(), Invite.id).limit(200))
+    return Invites(
+        items=[InviteOut.model_validate(i) for i in rows],
+        places_left=invites.places_left(db),
+        max_places=invites.MAX_INVITED,
+    )
+
+
+@router.post("/invites", status_code=status.HTTP_201_CREATED)
+def create_invite(body: InviteIn, auth: AdminDep, db: UserDb) -> NewInvite:
+    invite, code = invites.create(db, body.uses, body.days)
+    made = InviteOut.model_validate(invite).model_dump()
+    db.commit()
+    return NewInvite(**made, code=code)
+
+
+@router.post("/invites/{invite_id}/revoke")
+def revoke_invite(invite_id: uuid.UUID, auth: AdminDep, db: UserDb) -> InviteOut:
+    """It stops working now; the accounts it let in stay."""
+    invite = db.get(Invite, invite_id)
+    if invite is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Invite not found.")
+    invite.expires_at = min(invite.expires_at, datetime.now(UTC))
+    db.commit()
+    return InviteOut.model_validate(invite)
+
+
+class CountOut(BaseModel):
+    day: date
+    name: str
+    count: int
+
+
+@router.get("/counts")
+def daily_counts(auth: AdminDep, db: UserDb) -> list[CountOut]:
+    """The last 30 days' totals. Nothing here is about anyone."""
+    return [CountOut(day=d, name=n, count=c) for d, n, c in metrics.recent(db, 30)]
 
 
 @router.get("/nea")

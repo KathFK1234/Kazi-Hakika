@@ -42,6 +42,8 @@ TABLES = (
     "sessions",
     "auth_tokens",
     "email_budget",
+    "invites",
+    "daily_counts",
     "users",
 )
 

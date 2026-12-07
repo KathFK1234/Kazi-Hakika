@@ -340,6 +340,36 @@ class Entry(UUIDPk, Timestamps, Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Invite(UUIDPk, Timestamps, Base):
+    """An invite code (hashed, forced RLS): how many it lets in and until when,
+    and nothing about whom."""
+
+    __tablename__ = "invites"
+    __table_args__ = (
+        CheckConstraint("max_uses BETWEEN 1 AND 50", name="max_uses_range"),
+        CheckConstraint("used_count BETWEEN 0 AND max_uses", name="used_count_range"),
+    )
+
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    max_uses: Mapped[int] = mapped_column(SmallInteger)
+    used_count: Mapped[int] = mapped_column(SmallInteger, server_default="0", default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DailyCount(Timestamps, Base):
+    """How often something happened on a day. Totals only (SPEC 4.4)."""
+
+    __tablename__ = "daily_counts"
+    __table_args__ = (
+        CheckConstraint("count >= 0", name="count_nonnegative"),
+        CheckConstraint("name ~ '^[a-z_:]+$'", name="name_format"),
+    )
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, server_default="0", default=0)
+
+
 MAP_CONTENTS = (
     "CASE WHEN jsonb_typeof(nodes) = 'array' AND jsonb_typeof(edges) = 'array' "
     "THEN jsonb_array_length(nodes) <= 120 AND jsonb_array_length(edges) <= 200 "

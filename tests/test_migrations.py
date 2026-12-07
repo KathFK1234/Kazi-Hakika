@@ -59,6 +59,7 @@ def test_upgrade_downgrade_upgrade(scratch_db: str) -> None:
             "applications",
             "checkins",
             "entries",
+            "invites",
             "map_snapshots",
             "map_suggestions",
             "maps",

@@ -142,6 +142,11 @@ describe('what /privacy says is counted', () => {
     expect(await screen.findByText(/One number a day/)).toBeInTheDocument()
     expect(screen.queryByText(/don.t keep any counts/)).toBeNull()
   })
+
+  it('says invite codes are kept hashed, never with who used them', async () => {
+    open('/privacy', { 'GET /api/meta': features({ invite_only: true }) })
+    expect(await screen.findByText(/each code only scrambled \(hashed\).*never which account used it/)).toBeInTheDocument()
+  })
 })
 
 describe('the owner’s links and the terms', () => {

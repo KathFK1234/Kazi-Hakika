@@ -51,8 +51,8 @@ export function PrivacyPage() {
       )}
       {invite_only && (
         <p>
-          New accounts need an invite code. We keep how many people each code has let in, scrambled (hashed), and not
-          which account used it.
+          New accounts need an invite code. We keep each code only scrambled (hashed), with how many people it has let
+          in and until when it works, and never which account used it.
         </p>
       )}
 

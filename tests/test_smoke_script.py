@@ -54,3 +54,30 @@ def test_the_smoke_test_passes_and_deletes_its_account(
     with owner_engine.connect() as c:
         left = c.execute(text("SELECT count(*) FROM users WHERE email LIKE 'smoke-%'")).scalar()
     assert left == 0
+
+
+def test_while_invite_only_it_spends_no_invite(
+    tmp_path: Path,
+    settings: Settings,
+    app_sessions: sessionmaker[Session],
+    owner_engine: Engine,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text(INDEX)
+    (static / "assets" / "index-abc.js").write_text("console.log('app')")
+    (static / "theme.js").write_text("// theme")
+    app = create_app(
+        settings.model_copy(update={"base_url": "http://testserver", "invite_only": True}),
+        static_dir=static,
+    )
+    app.state.sessionmaker = app_sessions
+    _smoke_test().main("http://testserver", TestClient(app))
+    out = capsys.readouterr().out
+    assert "ok   invite-only: sign-up without a code refused (403)" in out
+    assert "SMOKE TEST PASSED" in out
+    assert "FAIL" not in out
+    with owner_engine.connect() as c:
+        left = c.execute(text("SELECT count(*) FROM users WHERE email LIKE 'smoke-%'")).scalar()
+    assert left == 0

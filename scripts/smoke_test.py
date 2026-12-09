@@ -3,6 +3,8 @@
 Signs up a throwaway account, signs in, adds an application due tomorrow,
 checks it appears in the digest preview, then deletes the account. Uses one
 sign-up email from the day's budget (the confirmation link goes unused).
+While INVITE_ONLY is on it only checks that a sign-up without a code is
+refused, and skips the account steps rather than spend an invite place.
 Exits non-zero at the first failed step.
 """
 
@@ -71,7 +73,8 @@ def main(base_url: str, client: httpx.Client | None = None) -> None:
             and "attachment" in r.headers.get("content-disposition", ""),
             "coaching rules download",
         )
-        connector = c.get("/api/meta").json()["features"]["connector"]
+        features = c.get("/api/meta").json()["features"]
+        connector = features["connector"]
         r = c.get("/.well-known/oauth-protected-resource/mcp")
         if connector:
             resource = f"{base_url.rstrip('/')}/mcp"
@@ -87,6 +90,12 @@ def main(base_url: str, client: httpx.Client | None = None) -> None:
             check(c.get("/oauth/token").status_code == 404, "connector off: no OAuth")
 
         r = c.post("/api/auth/signup", json={"email": email, "password": password})
+        if features.get("invite_only"):
+            refused = f"invite-only: sign-up without a code refused ({r.status_code})"
+            check(r.status_code == 403, refused)
+            print("skip account steps: invite-only is on (they would spend an invite place)")
+            print("SMOKE TEST PASSED")
+            return
         check(r.status_code == 202, f"sign up ({r.status_code})")
 
         r = c.post("/api/auth/login", json={"email": email, "password": password})

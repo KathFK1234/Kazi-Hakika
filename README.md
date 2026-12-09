@@ -187,7 +187,7 @@ Users' trackers live only in Postgres, so:
 - Restore into an empty database with `pg_restore --no-owner --dbname "$TARGET_URL" kazi-YYYY-MM-DD.dump`, then run `alembic upgrade head` and give `kazi_app` its password again.
 - Users can always download their own data from Settings.
 
-Smoke test after each deploy: `python scripts/smoke_test.py https://<your-app>.up.railway.app`. It signs up a throwaway account, adds an application due tomorrow, checks the digest preview lists it, checks the security headers, and deletes the account again (one sign-up email from the day's budget).
+Smoke test after each deploy: `python scripts/smoke_test.py https://<your-app>.up.railway.app`. It signs up a throwaway account, adds an application due tomorrow, checks the digest preview lists it, checks the security headers, and deletes the account again (one sign-up email from the day's budget). While `INVITE_ONLY` is on it checks only that a sign-up without a code is refused and skips the account steps, so it never uses an invite place.
 
 ### Secrets
 

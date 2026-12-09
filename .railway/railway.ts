@@ -3,6 +3,16 @@
 // `railway config apply`. Variables are unmanaged: this file never sets or
 // deletes them. They are set with `railway variables` (README "Deploy
 // (Railway)" lists them), so no secret ever lives here.
+//
+// WARNING: DON'T RUN `railway config apply` AS THINGS STAND. Railway's newer
+// CLI (seen with 5.71 and 5.77) plans
+//   ~ Update Postgres deploy.sleepApplication (true → null)
+// because postgres() below can't hold that setting (SDK 3.20.3 takes only
+// region/volume). Applying would switch Postgres sleep OFF and Postgres would
+// be billed around the clock. Apply has no flag to skip one change: if the
+// plan shows that line, answer no at the prompt (never pass --yes) and
+// nothing changes. If you must apply another change anyway, turn Serverless
+// back on for Postgres straight after (README "Deploy (Railway)").
 import { defineRailway, github, postgres, project, service } from "railway/iac";
 
 const REPO = "KathFK1234/Kazi-Hakika";
@@ -34,7 +44,9 @@ const build = { builder: "DOCKERFILE" as const, dockerfilePath: "Dockerfile", wa
 
 export default defineRailway(() => {
   // Postgres sleeps when idle too (Serverless). postgres() takes no deploy
-  // settings, so that was set once through Railway's API; see README.
+  // settings, so that was set once through Railway's API; see README. This is
+  // why `railway config plan` shows sleepApplication true → null (warning at
+  // the top of this file).
   const db = postgres("Postgres", { region: REGION });
 
   const web = service("web", {

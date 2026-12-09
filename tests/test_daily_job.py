@@ -94,7 +94,9 @@ def test_budget_runs_short_oldest_signups_first(
     for i in range(4):
         uid = _verified_user(owner_engine, f"user{i}", created_at=f"2026-01-0{i + 1}T00:00:00Z")
         make_application(owner_engine, uid, "r", today)
-    small = make_settings(database_url=database_urls[1], email_daily_limit=2)
+    small = make_settings(
+        database_url=database_urls[1], email_daily_limit=2, email_digest_reserve=1
+    )
     sent: list[EmailMessage] = []
     with caplog.at_level(logging.WARNING):
         counts = run(app_sessions, Mailer(app_sessions, small, sent.append), small)

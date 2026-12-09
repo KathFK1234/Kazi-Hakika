@@ -194,6 +194,19 @@ def test_the_daily_budget_follows_the_provider() -> None:
         _brevo(email_daily_limit=301)
 
 
+@pytest.mark.parametrize(("limit", "reserve"), [(30, 30), (10, 30), (" ", 90)])
+def test_a_reserve_that_takes_the_whole_budget_stops_the_start(limit: object, reserve: int) -> None:
+    """Sign-up and reset emails would never go out."""
+    with pytest.raises(ValidationError, match="EMAIL_DIGEST_RESERVE must be below"):
+        make_settings(email_daily_limit=limit, email_digest_reserve=reserve)
+
+
+def test_a_reserve_below_the_budget_or_no_email_at_all_is_fine() -> None:
+    assert make_settings(email_daily_limit=31, email_digest_reserve=30).email_budget == 31
+    assert make_settings(email_daily_limit=0).email_budget == 0  # sends nothing, on purpose
+    assert make_settings(email_digest_reserve=89).email_budget == 90
+
+
 def test_brevo_needs_an_address_to_send_from() -> None:
     with pytest.raises(ValidationError, match="EMAIL_FROM"):
         make_settings(brevo_api_key=BREVO_KEY, email_from="Kazi Hakika")

@@ -190,6 +190,13 @@ class Settings(BaseSettings):
         cap = EMAIL_FREE_LIMITS[self.email_provider or "resend"]
         if self.email_daily_limit is not None and self.email_daily_limit > cap:
             raise ValueError(f"EMAIL_DAILY_LIMIT is at most {cap} with this email provider")
+        if 0 < self.email_budget <= self.email_digest_reserve:
+            # Everything but the reminders would stop at 0: nobody could
+            # confirm an account or reset a password. 0 sends nothing at all.
+            raise ValueError(
+                "EMAIL_DIGEST_RESERVE must be below the daily email limit "
+                f"({self.email_budget}), or sign-up and reset emails never go out"
+            )
         if self.email_provider == "brevo":
             address = parseaddr(self.email_from)[1].lower()
             if "@" not in address:

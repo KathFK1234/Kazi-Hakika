@@ -98,3 +98,30 @@ def test_digest_uses_the_shared_layout_and_escapes() -> None:
     assert msg.html.startswith("<!doctype html>") and "Kazi: tag" in msg.html
     assert msg.text.endswith("-- \nKazi: tag")
     assert "https://kazi.example/settings" in msg.html
+
+
+FAKE_KEY = "not-a-real-key"  # pragma: allowlist secret
+
+
+@pytest.mark.parametrize(
+    ("keys", "said"),
+    [
+        ({}, "email not sent (no provider key) (kind=test"),
+        ({"resend_api_key": FAKE_KEY}, "email sent via Resend (kind=test"),
+        (
+            {"brevo_api_key": FAKE_KEY, "email_from": "a@b.example"},
+            "email sent via Brevo (kind=test",
+        ),
+    ],
+)
+def test_the_log_says_sent_only_when_a_provider_took_it(
+    app_sessions: sessionmaker[Session],
+    database_urls: tuple[str, str],
+    caplog: pytest.LogCaptureFixture,
+    keys: dict[str, str],
+    said: str,
+) -> None:
+    s = make_settings(database_url=database_urls[1], **keys)
+    with caplog.at_level(logging.INFO, logger="app.services.email"):
+        assert Mailer(app_sessions, s, lambda m: None).send(_msg()) is True
+    assert said in caplog.text

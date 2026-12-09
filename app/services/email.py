@@ -124,6 +124,9 @@ class Mailer:
         self.limit = settings.email_budget
         self.reserve = min(settings.email_digest_reserve, self.limit)
         self.transport = transport
+        provider = settings.email_provider
+        # Without a key the log transport "sends": the log mustn't say "sent".
+        self.outcome = f"sent via {provider.title()}" if provider else "not sent (no provider key)"
 
     def _cap(self, kind: str) -> int:
         """Digests may use the whole budget; everything else leaves the reserve.
@@ -169,7 +172,7 @@ class Mailer:
                 s.rollback()
                 log.error("email failed (kind=%s): %s", message.kind, exc)
                 return False
-        log.info("email sent (kind=%s, today=%d/%d)", message.kind, counted, self.limit)
+        log.info("email %s (kind=%s, today=%d/%d)", self.outcome, message.kind, counted, self.limit)
         return True
 
 

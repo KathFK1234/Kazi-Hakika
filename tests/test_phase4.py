@@ -200,6 +200,20 @@ def test_a_code_is_kept_only_as_a_hash_and_never_logged(
     assert code not in str(admin.get("/api/admin/invites").json())
 
 
+def test_nothing_on_a_code_says_when_it_was_used(
+    admin: TestClient, gated: TestClient, owner_engine: Engine
+) -> None:
+    """Otherwise its time would match the new account's created_at."""
+    code = _code(admin)
+    stamps = text("SELECT created_at, updated_at FROM invites")
+    with owner_engine.connect() as c:
+        before = c.execute(stamps).one()
+    assert _join(gated, "wanjiru", code).status_code == 202
+    with owner_engine.connect() as c:
+        assert c.execute(text("SELECT used_count FROM invites")).scalar() == 1
+        assert c.execute(stamps).one() == before
+
+
 def test_row_level_security_on_invites(
     owner_engine: Engine, app_sessions: sessionmaker[Session]
 ) -> None:

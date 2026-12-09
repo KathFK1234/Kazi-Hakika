@@ -48,7 +48,9 @@ def use(sessions: sessionmaker[Session], code: str) -> bool:
                     Invite.used_count < Invite.max_uses,
                     Invite.expires_at > datetime.now(UTC),
                 )
-                .values(used_count=Invite.used_count + 1)
+                # updated_at stays put: the time of use would match the new
+                # account's created_at and say which code it came in with.
+                .values(used_count=Invite.used_count + 1, updated_at=Invite.updated_at)
                 .returning(Invite.id)
             ).one_or_none()
     return used is not None

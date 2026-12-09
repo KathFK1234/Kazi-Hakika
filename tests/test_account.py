@@ -70,6 +70,16 @@ def test_export_says_when_we_last_emailed_the_user(
     assert account["last_checkin_email_on"] == "2026-11-30"
 
 
+def test_export_says_whether_the_account_is_an_admin(
+    client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    me = signed_in(client, outbox, "wanjiru")
+    assert me.get("/api/account/export").json()["account"]["is_admin"] is False
+    with owner_engine.begin() as c:
+        c.execute(text("UPDATE users SET is_admin = true WHERE id = :u"), {"u": _user_id(me)})
+    assert me.get("/api/account/export").json()["account"]["is_admin"] is True
+
+
 def test_export_excludes_other_users(client: TestClient, outbox: list[EmailMessage]) -> None:
     other = TestClient(client.app, base_url="http://localhost:8000")
     signed_in(other, outbox, "other")

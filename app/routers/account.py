@@ -156,6 +156,8 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
             # When we last emailed a morning digest or a check-in reminder.
             "last_digest_emailed_on": _iso(user.last_digest_on),
             "last_checkin_email_on": _iso(user.last_checkin_email_on),
+            # From ADMIN_EMAILS: lets this account moderate the board.
+            "is_admin": user.is_admin,
         },
         # When each current sign-in started and ends (no tokens).
         "sign_ins": [

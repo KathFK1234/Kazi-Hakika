@@ -294,6 +294,7 @@ def post_role(
     fetcher: FetcherDep,
 ) -> PostResult:
     posted = share_role(db, system_db, fetcher, get_limiter(request), auth.user_id, body)
+    db.rollback()  # ends the read the post's refresh began: counting needs no second connection
     metrics.count(
         request.app.state.settings.daily_counts_enabled,
         get_sessionmaker(request),

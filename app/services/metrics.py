@@ -31,7 +31,10 @@ def tool(name: str) -> str:
 
 
 def count(enabled: bool, sessions: sessionmaker[Session], name: str) -> None:
-    """In a short transaction of its own: call it once the work is committed.
+    """In a short transaction of its own: call it once the work is committed
+    and the caller's transaction has ended (commit or rollback). A request
+    still holding its connection here needs two, and enough of them at once
+    use up the pool and wait on each other until it times out.
 
     `enabled` is DAILY_COUNTS_ENABLED: off (the default), nothing is written.
     """

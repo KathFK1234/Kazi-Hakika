@@ -292,6 +292,45 @@ def test_what_is_counted_on_the_site(
     }
 
 
+def test_counting_needs_no_second_connection(
+    settings: Settings, app_sessions: sessionmaker[Session], owner_engine: Engine
+) -> None:
+    """A request that still holds its connection while counting needs two:
+    at pool size (5 + 5) requests at once, each waits for a second that never
+    comes. So every caller ends its transaction first; with one connection in
+    the pool, a count that wanted a second would time out and be lost."""
+    from sqlalchemy import create_engine
+
+    on = make_settings(database_url=settings.database_url, daily_counts_enabled=True)
+    engine = create_engine(on.database_url, pool_size=1, max_overflow=0, pool_timeout=2)
+    try:
+        one = sessionmaker(bind=engine, expire_on_commit=False)
+        app = create_app(on)
+        app.state.sessionmaker = one
+        outbox: list[EmailMessage] = []
+        app.state.mailer = Mailer(one, on, outbox.append)
+        app.state.fetcher = fake_fetcher()
+        client = TestClient(app, base_url="http://localhost:8000")
+        me = signed_in(client, outbox, "wanjiru")
+        _established(owner_engine, "wanjiru")
+        assert (
+            me.post("/api/applications", json={"role_title": "R", "company_name": "C"}).status_code
+            == 201
+        )
+        role = make_board_role(owner_engine, None)
+        assert me.post(f"/api/board/{role}/save").status_code == 201
+        assert me.post("/api/check", json={"text": "hello"}).status_code == 200
+        assert me.post("/api/board", json=ROLE).status_code == 201
+        assert _counts(owner_engine) == {
+            "sign_up": 1,
+            "application_added": 2,
+            "check": 1,
+            "board_post": 1,
+        }
+    finally:
+        engine.dispose()
+
+
 def bare_client(client: TestClient) -> TestClient:
     return TestClient(client.app, base_url="http://localhost:8000")
 

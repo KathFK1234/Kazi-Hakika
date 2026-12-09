@@ -95,7 +95,11 @@ def run_checks(
                 facts = _look_up(db, fetcher, link, ad.url)
             finally:
                 _lookup_slots.release()
-    checks = evaluate(ad, facts, today, nea_keys(db))
+    keys = nea_keys(db)
+    # Read-only from here: give the connection back, so the caller can count
+    # or use another session without holding two connections at once.
+    db.rollback()
+    checks = evaluate(ad, facts, today, keys)
     return CheckRun(checks, verdict_of(c.result for c in checks), paused)
 
 

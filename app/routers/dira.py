@@ -16,6 +16,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db import let_go
 from app.deps import AuthDep, SystemDb, UserDb
 from app.models import Application, Checkin, Entry, StageEvent, User
 from app.routers.applications import one_at_a_time
@@ -194,7 +195,7 @@ def _week_start(today: date) -> datetime:
 @router.get("")
 def overview(auth: AuthDep, db: UserDb, system_db: SystemDb) -> Overview:
     user = _user(system_db, auth.user_id)
-    system_db.rollback()
+    let_go(system_db, user)  # a plain rollback would expire user and read it again later
     today = today_eat()
     applied = db.scalar(
         select(func.count(func.distinct(StageEvent.application_id))).where(

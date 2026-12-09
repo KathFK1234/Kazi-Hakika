@@ -84,6 +84,19 @@ def _set_rls_user(session: Session, transaction: SessionTransaction, connection:
     )
 
 
+def let_go(session: Session, *keep: object) -> None:
+    """End `session`'s transaction, giving its connection back, while the
+    objects in `keep` stay readable (detached with what they loaded).
+
+    A request that reads through one session and then uses another would
+    otherwise hold two connections at once; enough such requests together use
+    up the pool and wait on each other until it times out.
+    """
+    for obj in keep:
+        session.expunge(obj)
+    session.rollback()
+
+
 def set_session_user(session: Session, user_id: uuid.UUID | None) -> None:
     """Bind a session to a user. Takes effect from the next transaction.
 

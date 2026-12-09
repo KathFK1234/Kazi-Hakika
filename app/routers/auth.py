@@ -355,6 +355,8 @@ def confirm_reset(
     start_session(db, response, settings, user)
     # Before and after: nothing allowed in meanwhile by the old session survives,
     # and a failure leaves the old password rather than the old connections.
+    # So this one holds two pool connections at once, on purpose (rare and
+    # rate-limited per IP).
     sessions = get_sessionmaker(request)
     oauth.disconnect_all(sessions, user.id)
     db.commit()

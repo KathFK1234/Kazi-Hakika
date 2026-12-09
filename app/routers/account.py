@@ -11,6 +11,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
+from app.db import let_go
 from app.deps import AuthDep, SettingsDep, SystemDb, UserDb, VerifiedDep, enforce
 from app.models import (
     Application,
@@ -104,6 +105,12 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
     user = system_db.get(User, auth.user_id)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Please sign in.")
+    sign_ins = system_db.execute(
+        select(UserSession.created_at, UserSession.expires_at)
+        .where(UserSession.user_id == auth.user_id)
+        .order_by(UserSession.created_at)
+    ).all()
+    let_go(system_db, user)
     apps = user_db.scalars(
         select(Application)
         .where(Application.user_id == auth.user_id)
@@ -135,11 +142,6 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
         select(MapSuggestion)
         .where(MapSuggestion.user_id == auth.user_id)
         .order_by(MapSuggestion.created_at)
-    ).all()
-    sign_ins = system_db.execute(
-        select(UserSession.created_at, UserSession.expires_at)
-        .where(UserSession.user_id == auth.user_id)
-        .order_by(UserSession.created_at)
     ).all()
     return {
         "format": "kazi-hakika-export/1",
@@ -309,6 +311,7 @@ def delete_account(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, detail="Type your handle exactly to confirm."
         )
+    let_go(db)  # one connection at a time: user_db may go first
     if body.remove_posts:
         user_db.execute(delete(BoardRole).where(BoardRole.posted_by == auth.user_id))
         user_db.commit()
@@ -328,6 +331,7 @@ def digest_preview(auth: AuthDep, db: SystemDb, user_db: UserDb) -> dict[str, An
     user = db.get(User, auth.user_id)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Please sign in.")
+    let_go(db, user)
     today = today_eat()
     items = upcoming(user_db, auth.user_id, today)
     reasons = []

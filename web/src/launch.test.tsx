@@ -143,6 +143,13 @@ describe('what /privacy says is counted', () => {
     expect(screen.queryByText(/don.t keep any counts/)).toBeNull()
   })
 
+  it('says the host logs IP addresses, while the app never saves them', async () => {
+    open('/privacy', { 'GET /api/meta': META })
+    expect(await screen.findByText(/logs\s+each request to the app: your IP address/)).toBeInTheDocument()
+    expect(screen.getByText(/never saves it/)).toBeInTheDocument()
+    expect(screen.queryByText(/it isn.t saved\./)).toBeNull()
+  })
+
   it('says board links are visited again while the role is on the board', async () => {
     open('/privacy', { 'GET /api/meta': META })
     expect(await screen.findByText(/visits its link again about once a day/)).toBeInTheDocument()

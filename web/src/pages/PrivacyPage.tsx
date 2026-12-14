@@ -59,7 +59,7 @@ export function PrivacyPage() {
       <h2>What we don't store</h2>
       <ul>
         <li>No CVs, phone numbers, dates of birth or ID numbers. Please don't paste them into notes.</li>
-        <li>No tracking or advertising scripts. Your IP address is held only in memory for a short time to stop password guessing; it isn't saved.</li>
+        <li>No tracking or advertising scripts. The app holds your IP address only in memory, for a short time, to stop password guessing, and never saves it (our host&apos;s own request logs are described below).</li>
         <li>No AI model runs on our side.</li>
         <li>
           Nothing you paste into <Link to="/check">Is this job real?</Link>. We only keep, for 7 days (a daily clean-up removes it), when each
@@ -69,7 +69,11 @@ export function PrivacyPage() {
 
       <h2>Who else handles it</h2>
       <ul>
-        <li>Railway hosts the app and its database on servers in Amsterdam, the Netherlands (EU).</li>
+        <li>
+          Railway hosts the app and its database on servers in Amsterdam, the Netherlands (EU). Like most hosts, it logs
+          each request to the app: your IP address, your browser type, the time and the address asked for (for a board
+          search, that includes the words you searched for), and keeps those logs for a limited time under its own policy.
+        </li>
         <li>
           {email === 'brevo' ? 'Brevo, a service based in France (EU),' : 'Resend, a service based in the United States,'}{' '}
           sends our emails (confirmation, password reset and the daily reminder), so it sees your email address and the

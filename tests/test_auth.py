@@ -282,6 +282,24 @@ def test_an_expired_link_is_refused(
     )
 
 
+def test_a_link_works_only_for_what_it_was_sent_for(
+    client: TestClient, outbox: list[EmailMessage]
+) -> None:
+    client.post("/api/auth/signup", json={"email": "mutua@example.com", "password": PASSWORD})
+    verify = token_from(outbox[-1])
+    # A confirmation link can't set a password.
+    takeover = {"token": verify, "password": PASSWORD + " taken over"}
+    r = client.post("/api/auth/password-reset/confirm", json=takeover)
+    assert r.status_code == 400
+    ok = {"email": "mutua@example.com", "password": PASSWORD}
+    assert client.post("/api/auth/login", json=ok).status_code == 200
+    # Nor, the other way round, confirm an address.
+    client.post("/api/auth/password-reset/request", json={"email": "mutua@example.com"})
+    reset = token_from(outbox[-1])
+    assert client.post("/api/auth/verify-email", json={"token": reset}).status_code == 400
+    assert client.get("/api/auth/me").json()["email_verified"] is False
+
+
 def test_reset_request_for_unknown_email_looks_the_same(
     client: TestClient, outbox: list[EmailMessage]
 ) -> None:

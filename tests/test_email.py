@@ -53,6 +53,37 @@ def test_failed_send_does_not_use_budget(
     assert _sent_today(owner_engine) == 0
 
 
+def test_the_provider_is_called_with_the_budget_unlocked(
+    app_sessions: sessionmaker[Session], owner_engine: Engine, settings: Settings
+) -> None:
+    seen: list[int] = []
+
+    def provider(message: EmailMessage) -> None:
+        # Another send (or request) can take the row at once: nothing waits
+        # on the provider, and this email is already counted.
+        with owner_engine.connect() as c:
+            seen.append(
+                c.execute(
+                    text("SELECT sent_count FROM email_budget FOR UPDATE NOWAIT")
+                ).scalar_one()
+            )
+
+    assert Mailer(app_sessions, settings, provider).send(_msg()) is True
+    assert seen == [1]
+    assert _sent_today(owner_engine) == 1
+
+
+def test_an_unexpected_error_gives_the_place_back(
+    app_sessions: sessionmaker[Session], owner_engine: Engine, settings: Settings
+) -> None:
+    def broken(message: EmailMessage) -> None:
+        raise RuntimeError("bug")
+
+    with pytest.raises(RuntimeError):
+        Mailer(app_sessions, settings, broken).send(_msg())
+    assert _sent_today(owner_engine) == 0
+
+
 def test_zero_limit_sends_nothing(
     app_sessions: sessionmaker[Session], database_urls: tuple[str, str]
 ) -> None:

@@ -146,8 +146,12 @@ class Mailer:
     def send(self, message: EmailMessage) -> bool:
         """True if sent. False if refused by the budget or the provider failed."""
         cap = self._cap(message.kind)
+        day = _today()
+        # Counted first, in its own short transaction: the provider call below
+        # holds no row lock and no database connection, so other sends (and
+        # requests) never wait on it.
         with self.sessions() as s, s.begin():
-            # Atomic check-and-increment: the row lock serialises concurrent sends.
+            # Atomic check-and-increment: concurrent sends can't pass the cap.
             counted = s.execute(
                 text(
                     """
@@ -158,7 +162,7 @@ class Mailer:
                     RETURNING sent_count
                     """
                 ),
-                {"d": _today(), "limit": cap},
+                {"d": day, "limit": cap},
             ).scalar_one_or_none()
             if counted is None or counted > cap:
                 s.rollback()
@@ -166,14 +170,29 @@ class Mailer:
                     "email refused: daily budget of %d used up (kind=%s)", cap, message.kind
                 )
                 return False
-            try:
-                self.transport(message)
-            except EmailSendError as exc:
-                s.rollback()
-                log.error("email failed (kind=%s): %s", message.kind, exc)
-                return False
+        try:
+            self.transport(message)
+        except EmailSendError as exc:
+            self._give_back(day)
+            log.error("email failed (kind=%s): %s", message.kind, exc)
+            return False
+        except BaseException:
+            self._give_back(day)
+            raise
         log.info("email %s (kind=%s, today=%d/%d)", self.outcome, message.kind, counted, self.limit)
         return True
+
+    def _give_back(self, day: date) -> None:
+        """Not sent after all: the place counted for it is free again. If this
+        fails, the day ends one email short, never one over."""
+        with self.sessions() as s, s.begin():
+            s.execute(
+                text(
+                    "UPDATE email_budget SET sent_count = sent_count - 1, updated_at = now() "
+                    "WHERE day = :d AND sent_count > 0"
+                ),
+                {"d": day},
+            )
 
 
 def _today() -> date:

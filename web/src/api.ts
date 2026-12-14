@@ -293,6 +293,19 @@ const FIELD_LABELS: Record<string, string> = {
 }
 
 /** A message people can read, and the field it's about. */
+// The validator's wording ("String should have at least 1 character") in
+// plain words, for the mistakes a person can make in a form. Anything else
+// (only API callers can cause it) is shown as it is.
+function plainMessage(msg: string): string {
+  if (msg === 'Field required' || /^String should have at least 1 character$/.test(msg)) return 'please fill this in.'
+  const short = /^String should have at least (\d+) characters$/.exec(msg)
+  if (short) return `please use at least ${short[1]} characters.`
+  const long = /^String should have at most (\d+) characters$/.exec(msg)
+  if (long) return `please keep it to ${long[1]} characters or fewer.`
+  if (msg.startsWith('value is not a valid email address')) return 'please enter a full email address, like name@example.com.'
+  return msg
+}
+
 export function describe(detail: unknown, fallback: string): { message: string; field?: string } {
   if (typeof detail === 'string') return { message: detail }
   // FastAPI validation errors: [{loc, msg}, ...]
@@ -304,7 +317,8 @@ export function describe(detail: unknown, fallback: string): { message: string; 
       // Our own validators write whole sentences; show them as they are.
       if (first.msg.startsWith('Value error, ')) return { message: first.msg.slice('Value error, '.length), field }
       const label = field ? (FIELD_LABELS[field] ?? field.replace(/_/g, ' ')) : ''
-      return { message: label ? `${label}: ${first.msg}` : first.msg, field }
+      const plain = plainMessage(first.msg)
+      return { message: label ? `${label}: ${plain}` : plain, field }
     }
   }
   return { message: fallback }

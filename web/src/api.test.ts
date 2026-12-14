@@ -22,10 +22,21 @@ describe('request', () => {
   it('shows the first validation message with its field', async () => {
     respond(JSON.stringify({ detail: [{ loc: ['body', 'role_title'], msg: 'String should have at least 1 character' }] }), 422, 'application/json')
     await expect(request('POST', '/api/x', {})).rejects.toMatchObject({
-      message: 'Role title: String should have at least 1 character',
+      message: 'Role title: please fill this in.',
       field: 'role_title',
       status: 422,
     })
+  })
+
+  it.each([
+    ['String should have at least 20 characters', 'Email: please use at least 20 characters.'],
+    ['String should have at most 200 characters', 'Email: please keep it to 200 characters or fewer.'],
+    ['Field required', 'Email: please fill this in.'],
+    ['value is not a valid email address: An email address must have an @-sign.', 'Email: please enter a full email address, like name@example.com.'],
+    ['Input should be a valid integer', 'Email: Input should be a valid integer'],
+  ])('puts the validator message %j in plain words', async (msg, shown) => {
+    respond(JSON.stringify({ detail: [{ loc: ['body', 'email'], msg }] }), 422, 'application/json')
+    await expect(request('POST', '/api/x', {})).rejects.toMatchObject({ message: shown, field: 'email' })
   })
 
   it('shows our own validation sentences as written, without the field key', async () => {

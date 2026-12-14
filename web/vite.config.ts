@@ -32,6 +32,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Users are in Kenya (UTC+3): run as they do, so a UTC date where a
+    // local one belongs shows up between midnight and 03:00.
+    env: { TZ: 'Africa/Nairobi' },
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],

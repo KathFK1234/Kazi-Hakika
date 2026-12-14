@@ -7,6 +7,13 @@ describe('dates', () => {
     expect(todayIso(NOW)).toBe('2026-11-20')
   })
 
+  it('uses the date in Kenya, not in UTC, just after midnight', () => {
+    // 01:30 on 21 Nov in Nairobi is still 20 Nov in UTC.
+    const early = new Date('2026-11-20T22:30:00Z')
+    expect(todayIso(early)).toBe('2026-11-21')
+    expect(dueLabel('2026-11-21', early)).toBe('Due today')
+  })
+
   it('counts calendar days', () => {
     expect(daysUntil('2026-11-20', NOW)).toBe(0)
     expect(daysUntil('2026-11-23', NOW)).toBe(3)

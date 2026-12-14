@@ -9,7 +9,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.services import lookups
-from app.services.lookups import Blocked, Fetcher, Unreachable, resolve_target
+from app.services.lookups import MAX_REDIRECTS, Blocked, Fetcher, Unreachable, resolve_target
 
 PUBLIC = "93.184.215.14"
 
@@ -146,10 +146,23 @@ def test_redirects_are_followed_and_rechecked() -> None:
 
 
 def test_too_many_redirects() -> None:
+    asked: list[str] = []
+
     def loop(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(302, headers={"location": "/again"})
+        asked.append(request.url.path)
+        return httpx.Response(302, headers={"location": f"/again{len(asked)}"})
 
     assert fetcher(loop).link_opens("https://tausi.co.ke/j") is False
+    # The first request and MAX_REDIRECTS more, then it stops.
+    assert len(asked) == MAX_REDIRECTS + 1
+
+    def three_then_ok(request: httpx.Request) -> httpx.Response:
+        hop = int(request.url.path.removeprefix("/hop") or 0)
+        if hop < MAX_REDIRECTS:
+            return httpx.Response(302, headers={"location": f"/hop{hop + 1}"})
+        return httpx.Response(200)
+
+    assert fetcher(three_then_ok).link_opens("https://tausi.co.ke/hop0") is True
 
 
 def test_unknown_name_timeouts_and_errors() -> None:

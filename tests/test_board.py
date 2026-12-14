@@ -353,6 +353,20 @@ def test_admin_pages_are_hidden_from_everyone_else(
     assert me.get("/api/auth/me").json()["is_admin"] is False
 
 
+def test_an_admin_address_counts_only_once_confirmed(
+    board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    # Someone who signs up first with the admin's address, without its
+    # inbox, gets is_admin from ADMIN_EMAILS but never an admin page.
+    admin = _join(board_client, outbox, "unconfirmed")
+    _make_admin(owner_engine, "unconfirmed")
+    with owner_engine.begin() as c:
+        c.execute(text("UPDATE users SET email_verified_at = NULL WHERE handle = 'unconfirmed'"))
+    assert admin.get("/api/auth/me").json()["is_admin"] is False
+    assert admin.get("/api/admin/queue").status_code == 404
+    assert admin.get("/api/admin/invites").status_code == 404
+
+
 def test_poster_deletes_only_their_own(
     board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
 ) -> None:

@@ -77,8 +77,9 @@ export function PrivacyPage() {
         </li>
         <li>So your data is stored and processed outside Kenya, by these two providers only (and any AI app you choose to use with it).</li>
         <li>
-          To check a job link, our server visits it once and asks rdap.org and the domain&apos;s registry when the
-          domain was registered. Those sites see a request from our server, never your details.
+          To check a job link, our server visits it and asks rdap.org and the domain&apos;s registry when the
+          domain was registered. While a role is on the board, the server visits its link again about once a day to
+          see that it still opens. Those sites see a request from our server, never your details.
         </li>
       </ul>
 

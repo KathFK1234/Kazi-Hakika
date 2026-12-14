@@ -143,6 +143,12 @@ describe('what /privacy says is counted', () => {
     expect(screen.queryByText(/don.t keep any counts/)).toBeNull()
   })
 
+  it('says board links are visited again while the role is on the board', async () => {
+    open('/privacy', { 'GET /api/meta': META })
+    expect(await screen.findByText(/visits its link again about once a day/)).toBeInTheDocument()
+    expect(screen.queryByText(/visits it once/)).toBeNull()
+  })
+
   it('says invite codes are kept hashed, never with who used them', async () => {
     open('/privacy', { 'GET /api/meta': features({ invite_only: true }) })
     expect(await screen.findByText(/each code only scrambled \(hashed\).*never which account used it/)).toBeInTheDocument()

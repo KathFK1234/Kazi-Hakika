@@ -136,7 +136,7 @@ railway config apply    # see the warning below first
 ```
 
 > [!WARNING]
-> **Don't run `railway config apply` while the plan shows a Postgres sleep change.** Railway's newer CLI (seen with 5.71 and 5.77) plans `~ Update Postgres deploy.sleepApplication (true → null)` on every run, because the IaC SDK's `postgres()` can't hold that setting (SDK 3.20.3 takes only a region and a volume). Applying would switch Postgres sleep **off**, and Postgres would then be billed around the clock.
+> **Don't run `railway config apply` while the plan shows a Postgres sleep change.** Railway's newer CLI (seen with 5.71 to 5.81) plans `~ Update Postgres deploy.sleepApplication (true → null)` on every run, because the IaC SDK's `postgres()` can't hold that setting (SDK 3.20.3 to 3.22.0 take only a region and a volume). Applying would switch Postgres sleep **off**, and Postgres would then be billed around the clock.
 >
 > Apply has no flag to leave one change out. If the plan shows that line, answer **no** when apply asks to confirm (and never pass `--yes`): nothing is changed. If another change has to go out anyway, apply it, then turn sleep back on for Postgres straight away: dashboard → Postgres → Settings → Serverless on, or Railway's GraphQL `serviceInstanceUpdate` mutation with `sleepApplication: true` for the Postgres service, followed by `railway redeploy --service Postgres`. Check with `railway config plan` afterwards that the line reads `true → null` again (meaning Railway has `true`).
 

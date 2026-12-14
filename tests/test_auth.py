@@ -261,6 +261,27 @@ def test_password_reset_flow_signs_out_everywhere(
     assert r.status_code == 400
 
 
+def test_an_expired_link_is_refused(
+    client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    email = signup(client, outbox, "nyokabi")
+    client.post("/api/auth/password-reset/request", json={"email": email})
+    reset = token_from(outbox[-1])
+    client.post("/api/auth/signup", json={"email": "late@example.com", "password": PASSWORD})
+    verify = token_from(outbox[-1])
+    with owner_engine.begin() as c:
+        c.execute(text("UPDATE auth_tokens SET expires_at = now() - interval '1 second'"))
+    late = {"token": reset, "password": PASSWORD + " but later"}
+    r = client.post("/api/auth/password-reset/confirm", json=late)
+    assert r.status_code == 400
+    assert client.post("/api/auth/verify-email", json={"token": verify}).status_code == 400
+    # Nothing changed: the old password still works.
+    assert (
+        client.post("/api/auth/login", json={"email": email, "password": PASSWORD}).status_code
+        == 200
+    )
+
+
 def test_reset_request_for_unknown_email_looks_the_same(
     client: TestClient, outbox: list[EmailMessage]
 ) -> None:

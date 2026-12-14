@@ -11,6 +11,7 @@ from sqlalchemy import Engine, text
 
 from app.config import Settings
 from app.main import create_app
+from app.routers.board import REPORTS_PER_USER
 from app.services.checking import OUTBOUND_PER_ACTOR
 from app.services.digest import today_eat
 from app.services.email import EmailMessage
@@ -319,6 +320,22 @@ def test_reports_hide_a_role_and_an_admin_restores_it(
     assert restored.status_code == 200
     assert restored.json()["status"] == "verified" and restored.json()["report_count"] == 0
     assert len(_public(_second_client(board_client))) == 1
+
+
+def test_reports_are_limited_per_person(
+    board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    poster = _join(board_client, outbox, "regular")
+    _established(owner_engine, "regular")
+    role_id = _post(poster).json()["role"]["id"]
+    busy = _join(_second_client(board_client), outbox, "busyreporter")
+    limiter = board_client.app.state.limiter  # type: ignore[attr-defined]
+    for _ in range(REPORTS_PER_USER.count):
+        limiter.hit(REPORTS_PER_USER, busy.get("/api/auth/me").json()["id"])
+    r = busy.post(f"/api/board/{role_id}/report", json={"reason": "fake"})
+    assert r.status_code == 429
+    other = _join(_second_client(board_client), outbox, "otherreporter")
+    assert other.post(f"/api/board/{role_id}/report", json={"reason": "fake"}).status_code == 201
 
 
 def test_bad_report_reason(board_client: TestClient, outbox: list[EmailMessage]) -> None:

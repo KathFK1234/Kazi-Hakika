@@ -145,6 +145,14 @@ def test_redirects_are_followed_and_rechecked() -> None:
     assert fetcher(to_public).link_opens("https://tausi.co.ke/j") is True
 
 
+def test_no_proxy_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A proxy would make the request instead of us, past the address checks.
+    monkeypatch.setenv("HTTPS_PROXY", "http://10.0.0.9:3128")
+    monkeypatch.setenv("ALL_PROXY", "http://10.0.0.9:3128")
+    with Fetcher()._client() as client:
+        assert client.trust_env is False
+
+
 def test_too_many_redirects() -> None:
     asked: list[str] = []
 

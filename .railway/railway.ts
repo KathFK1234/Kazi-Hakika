@@ -78,9 +78,8 @@ export default defineRailway(() => {
     replicas: { [REGION]: 1 },
   });
 
-  // `variables` isn't in the SDK's types yet (3.17); the CLI reads it.
   return project("kazi-hakika", {
     variables: { managed: false },
     resources: [db, web, daily],
-  } as never);
+  });
 });

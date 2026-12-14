@@ -5,7 +5,7 @@ URLs, so it guards against server-side request forgery:
 - http(s) on ports 80/443 only; every hop (redirects too) is resolved first
   and refused unless every address is public (no loopback, private,
   link-local, carrier-grade NAT or reserved ranges, judged by the IPv4
-  address an IPv6 one carries: mapped, NAT64 or IPv4-compatible);
+  address an IPv6 one carries: mapped, NAT64, translated or compatible);
 - the request then goes to the address that was checked, with the original
   name for Host and TLS (SNI and certificate checks), so DNS can't answer
   differently in between (rebinding);
@@ -70,10 +70,14 @@ def system_resolver(host: str, port: int) -> list[str]:
 
 
 # IPv6 addresses that carry an IPv4 address in their last 32 bits: NAT64's
-# well-known prefix (RFC 6052) and the old IPv4-compatible form. Python counts
-# both as global, whatever IPv4 address they carry.
-_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
-_V4_COMPATIBLE = ipaddress.IPv6Network("::/96")
+# well-known prefix (RFC 6052), the IPv4-translated form (RFC 2765) and the
+# old IPv4-compatible one. Python counts them as global, whatever IPv4
+# address they carry.
+_CARRIES_IPV4 = (
+    ipaddress.IPv6Network("64:ff9b::/96"),
+    ipaddress.IPv6Network("::ffff:0:0:0/96"),
+    ipaddress.IPv6Network("::/96"),
+)
 
 
 def _is_public(address: str) -> bool:
@@ -81,7 +85,7 @@ def _is_public(address: str) -> bool:
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped is not None:
             ip = ip.ipv4_mapped
-        elif ip in _NAT64 or ip in _V4_COMPATIBLE:
+        elif any(ip in net for net in _CARRIES_IPV4):
             # Judged by the IPv4 address it reaches (:: and ::1 included).
             ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     return ip.is_global and not ip.is_multicast

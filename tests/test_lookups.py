@@ -49,6 +49,8 @@ def fetcher(handler: Handler, hosts: dict[str, list[str]] | None = None) -> Fetc
         "64:ff9b::a9fe:a9fe",  # NAT64 of 169.254.169.254
         "64:ff9b::a00:1",  # NAT64 of 10.0.0.1
         "::127.0.0.1",  # IPv4-compatible
+        "::ffff:0:7f00:1",  # IPv4-translated 127.0.0.1
+        "::ffff:0:a9fe:a9fe",  # IPv4-translated 169.254.169.254
         "224.0.0.1",
     ],
 )

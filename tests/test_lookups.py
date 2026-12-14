@@ -45,6 +45,10 @@ def fetcher(handler: Handler, hosts: dict[str, list[str]] | None = None) -> Fetc
         "fc00::1",
         "fe80::1",
         "::ffff:127.0.0.1",
+        "64:ff9b::7f00:1",  # NAT64 of 127.0.0.1
+        "64:ff9b::a9fe:a9fe",  # NAT64 of 169.254.169.254
+        "64:ff9b::a00:1",  # NAT64 of 10.0.0.1
+        "::127.0.0.1",  # IPv4-compatible
         "224.0.0.1",
     ],
 )
@@ -54,6 +58,14 @@ def test_private_and_special_addresses_are_refused(address: str) -> None:
     literal = f"[{address}]" if ":" in address else address
     with pytest.raises(Blocked):
         resolve_target(f"http://{literal}/", resolver_for({}))
+
+
+def test_nat64_of_a_public_address_is_allowed() -> None:
+    # 8.8.8.8 through NAT64: what DNS64 hands out for an IPv4-only site.
+    target = resolve_target(
+        "https://v4only.example/", resolver_for({"v4only.example": ["64:ff9b::808:808"]})
+    )
+    assert target.url == "https://[64:ff9b::808:808]/"
 
 
 def test_one_private_address_among_public_ones_is_refused() -> None:

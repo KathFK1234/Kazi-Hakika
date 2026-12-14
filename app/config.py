@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     migrations_database_url: str | None = None
     db_pool_size: int = Field(default=5, ge=1, le=20)
     db_statement_timeout_ms: int = Field(default=5000, ge=100)
+    # A transaction left open while the code waits on something else (another
+    # site, the email provider) holds locks and a connection; Postgres ends it
+    # after this long. Nothing here needs a transaction open while it waits.
+    db_idle_in_transaction_timeout_ms: int = Field(default=15000, ge=1000)
     # A database asleep on Railway (Serverless) takes a few seconds to wake:
     # a new connection keeps trying this long before the request fails.
     db_wake_seconds: float = Field(default=30, ge=0, le=120)

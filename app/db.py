@@ -30,7 +30,11 @@ def make_engine(settings: Settings) -> Engine:
         # Error messages must not carry emails, notes or tokens into logs.
         hide_parameters=True,
         connect_args={
-            "options": f"-c statement_timeout={settings.db_statement_timeout_ms}",
+            "options": (
+                f"-c statement_timeout={settings.db_statement_timeout_ms} "
+                "-c idle_in_transaction_session_timeout="
+                f"{settings.db_idle_in_transaction_timeout_ms}"
+            ),
             "connect_timeout": 5,
         },
     )

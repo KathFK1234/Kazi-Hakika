@@ -244,7 +244,8 @@ button,
 
 h1,
 h2,
-p {
+p,
+li {
   overflow-wrap: break-word;
 }
 

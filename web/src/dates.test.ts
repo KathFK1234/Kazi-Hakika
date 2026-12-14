@@ -30,4 +30,12 @@ describe('dates', () => {
     ]
     expect(dueSoon(apps, 7, NOW).map((a) => a.id)).toEqual(['overdue', 'soon'])
   })
+
+  it('counts a role due in exactly 7 days as due soon, and not one due in 8', () => {
+    const apps = [
+      { id: 'eight', deadline: '2026-11-28', stage: 'saved' },
+      { id: 'seven', deadline: '2026-11-27', stage: 'interview' },
+    ]
+    expect(dueSoon(apps, 7, NOW).map((a) => a.id)).toEqual(['seven'])
+  })
 })

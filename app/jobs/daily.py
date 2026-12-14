@@ -89,6 +89,9 @@ class Counts:
     domain_cache_purged: int = 0
     oauth_rows_purged: int = 0
     daily_counts_purged: int = 0
+    # Sending stopped after MAX_CONSECUTIVE_FAILURES in a row: the provider
+    # is likely down. The run still tidies up, then exits 1 so it shows failed.
+    sends_stopped: bool = False
 
 
 def _checkin_due(today: date) -> ColumnElement[bool]:
@@ -198,6 +201,7 @@ def send_digests(
         failures += 1
         if failures >= MAX_CONSECUTIVE_FAILURES:
             log.error("stopping: %d sends failed in a row", failures)
+            counts.sends_stopped = True
             break
     return counts
 
@@ -245,6 +249,7 @@ def send_checkin_reminders(
         failures += 1
         if failures >= MAX_CONSECUTIVE_FAILURES:
             log.error("stopping check-in reminders: %d sends failed in a row", failures)
+            counts.sends_stopped = True
             break
 
 
@@ -435,7 +440,7 @@ def main() -> int:
     engine = make_engine(settings)
     try:
         sessions = sessionmaker(bind=engine, expire_on_commit=False)
-        run(sessions, Mailer(sessions, settings, email_transport(settings)), settings)
+        counts = run(sessions, Mailer(sessions, settings, email_transport(settings)), settings)
     except DBAPIError as exc:
         # Never the message: Postgres puts row values in it.
         log.error("daily job failed: %s", describe_db_error(exc))
@@ -445,6 +450,10 @@ def main() -> int:
         return 1
     finally:
         engine.dispose()
+    if counts.sends_stopped:
+        # Everything else ran; this makes Railway show the run as failed.
+        log.error("daily job failed: emails stopped after repeated send failures")
+        return 1
     return 0
 
 

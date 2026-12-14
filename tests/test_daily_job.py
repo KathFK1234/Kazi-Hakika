@@ -119,6 +119,36 @@ def test_failed_send_is_retried_next_run(
     assert run(app_sessions, Mailer(app_sessions, settings, sent.append), settings).sent == 1
 
 
+def test_a_provider_outage_stops_sending_and_fails_the_run(
+    owner_engine: Engine,
+    app_sessions: sessionmaker[Session],
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    database_urls: tuple[str, str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.jobs import daily
+
+    for i in range(5):
+        make_application(owner_engine, _verified_user(owner_engine, f"out{i}"), "r", today_eat())
+    tried: list[EmailMessage] = []
+
+    def down(message: EmailMessage) -> None:
+        tried.append(message)
+        raise EmailSendError("down")
+
+    counts = run(app_sessions, Mailer(app_sessions, settings, down), settings)
+    assert counts.sends_stopped is True
+    assert len(tried) == daily.MAX_CONSECUTIVE_FAILURES  # stops, doesn't try all five
+
+    # main() still exits 1 for it, so Railway shows the cron run as failed.
+    monkeypatch.setattr(daily, "get_settings", lambda: make_settings(database_url=database_urls[1]))
+    monkeypatch.setattr(daily, "email_transport", lambda s: down)
+    with caplog.at_level(logging.ERROR):
+        assert daily.main() == 1
+    assert "emails stopped after repeated send failures" in caplog.text
+
+
 def test_purges_expired_sessions_and_tokens(
     owner_engine: Engine,
     app_sessions: sessionmaker[Session],

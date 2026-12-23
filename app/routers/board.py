@@ -4,7 +4,7 @@ itself limits them to approved, visible posts."""
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -165,7 +165,7 @@ def role_out(role: BoardRole, handle: str | None, viewer: uuid.UUID | None) -> B
     )
 
 
-def _with_handles(query: Select[Any]) -> Select[Any]:
+def _with_handles(query: Select[BoardRole]) -> Select[BoardRole, str | None]:
     return query.outerjoin(User, User.id == BoardRole.posted_by).add_columns(User.handle)
 
 
@@ -217,7 +217,7 @@ def search_board(
 ) -> BoardPage:
     """Also what the connector's search_board calls. `db` has no identity."""
     today = today_eat()
-    query: Select[Any] = select(BoardRole).where(
+    query: Select[BoardRole] = select(BoardRole).where(
         BoardRole.approved_at.is_not(None),
         BoardRole.status.in_(("verified",) if verified_only else VISIBLE_STATUSES),
         or_(BoardRole.deadline.is_(None), BoardRole.deadline >= today),
@@ -254,7 +254,7 @@ def my_posts(
     db: UserDb,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> BoardPage:
-    query: Select[Any] = select(BoardRole).where(BoardRole.posted_by == auth.user_id)
+    query: Select[BoardRole] = select(BoardRole).where(BoardRole.posted_by == auth.user_id)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.execute(
         _with_handles(query)

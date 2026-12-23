@@ -26,6 +26,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Loose ranges only. CI and the README setup install the exact, hash-pinned
+# versions from requirements.txt + requirements-dev.txt instead.
 dev = [
     "pytest>=8",
     "pytest-cov>=5",

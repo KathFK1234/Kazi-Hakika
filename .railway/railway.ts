@@ -4,15 +4,17 @@
 // deletes them. They are set with `railway variables` (README "Deploy
 // (Railway)" lists them), so no secret ever lives here.
 //
-// WARNING: DON'T RUN `railway config apply` AS THINGS STAND. Railway's newer
-// CLI (seen with 5.71 to 5.81) plans
+// WARNING: READ THE PLAN BEFORE `railway config apply`. Railway CLIs 5.71 to
+// 5.81 planned
 //   ~ Update Postgres deploy.sleepApplication (true → null)
-// because postgres() below can't hold that setting (SDK 3.20.3 to 3.22.0
-// take only region/volume). Applying would switch Postgres sleep OFF and
-// Postgres would be billed around the clock. Apply has no flag to skip one
-// change: if the plan shows that line, answer no at the prompt (never pass
-// --yes) and nothing changes. If you must apply another change anyway, turn
-// Serverless back on for Postgres straight after (README "Deploy (Railway)").
+// because postgres() below can't hold that setting (SDK 3.20.3 to 3.23.1
+// take only region/volume). CLI 5.89.4 no longer plans it (checked
+// 2026-12-23, SDK 3.22.0 and 3.23.1). If a plan shows that line, applying
+// would switch Postgres sleep OFF and Postgres would be billed around the
+// clock. Apply has no flag to skip one change: answer no at the prompt
+// (never pass --yes) and nothing changes. If you must apply another change
+// anyway, turn Serverless back on for Postgres straight after (README
+// "Deploy (Railway)").
 import { defineRailway, github, postgres, project, service } from "railway/iac";
 
 const REPO = "KathFK1234/Kazi-Hakika";

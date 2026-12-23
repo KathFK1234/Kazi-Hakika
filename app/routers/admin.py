@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, func, insert, select, text
+from sqlalchemy import ColumnElement, delete, func, insert, select, text
 from sqlalchemy.orm import Session
 
 from app.deps import AdminDep, UserDb
@@ -97,11 +97,11 @@ def _admin_out(
     )
 
 
-def _roles(db: Session, admin: uuid.UUID, *where: object) -> list[AdminRoleOut]:
+def _roles(db: Session, admin: uuid.UUID, *where: ColumnElement[bool]) -> list[AdminRoleOut]:
     rows = db.execute(
         select(BoardRole, User.handle)
         .outerjoin(User, User.id == BoardRole.posted_by)
-        .where(*where)  # type: ignore[arg-type]
+        .where(*where)
         .order_by(BoardRole.created_at)
         .limit(QUEUE_LIMIT)
     ).all()

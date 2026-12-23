@@ -152,6 +152,8 @@ def test_new_accounts_wait_for_review_then_an_admin_approves(
     pending = admin.get("/api/admin/queue").json()["pending"]
     assert [p["id"] for p in pending] == [role_id]
     assert admin.post(f"/api/admin/board/{role_id}/approve").status_code == 200
+    # Approved: it leaves the queue (only unapproved posts wait there).
+    assert admin.get("/api/admin/queue").json()["pending"] == []
 
     listed = _public(anon)
     assert [x["id"] for x in listed] == [role_id]

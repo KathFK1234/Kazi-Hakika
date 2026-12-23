@@ -1,10 +1,14 @@
 # Weekly, grouped update PRs; security updates are raised as soon as advisories land.
+# cooldown: a release is only proposed once it is 7 days old (the project's rule
+# for taking releases); security updates skip the cooldown.
 # Nothing is ignored: every update Dependabot raises, majors included, gets
 # upgraded, fixed where it breaks and tested (see README "Dependencies").
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -16,6 +20,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /web
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -28,6 +34,8 @@ updates:
   # The Railway SDK that .railway/railway.ts imports (config plan/apply).
   - package-ecosystem: npm
     directory: /.railway
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -36,6 +44,8 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    cooldown:
+      default-days: 7
     schedule:
       interval: monthly
     groups:
@@ -46,6 +56,8 @@ updates:
   # patches only arrive through these PRs.
   - package-ecosystem: docker
     directory: /
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday

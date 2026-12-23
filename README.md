@@ -53,7 +53,9 @@ Needs Python 3.14+ (the image and CI run 3.15), Node 22.22.2+ (the image builds 
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
+# The exact versions CI uses, check tools included, each checked against its hash
+pip install -r requirements.txt -r requirements-dev.txt
+pip install --no-deps -e .
 cp .env.example .env
 
 docker compose up -d db

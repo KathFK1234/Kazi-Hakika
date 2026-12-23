@@ -47,8 +47,8 @@ const build = { builder: "DOCKERFILE" as const, dockerfilePath: "Dockerfile", wa
 export default defineRailway(() => {
   // Postgres sleeps when idle too (Serverless). postgres() takes no deploy
   // settings, so that was set once through Railway's API; see README. This is
-  // why `railway config plan` shows sleepApplication true → null (warning at
-  // the top of this file).
+  // why CLIs 5.71 to 5.81 planned sleepApplication true → null (warning at the
+  // top of this file); 5.89.4 plans nothing here.
   const db = postgres("Postgres", { region: REGION });
 
   const web = service("web", {

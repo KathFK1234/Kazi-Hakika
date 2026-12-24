@@ -165,10 +165,20 @@ def test_purges_expired_sessions_and_tokens(
             ),
             {"u": uid},
         )
+        c.execute(
+            text(
+                "INSERT INTO auth_tokens (user_id, purpose, token_hash, expires_at) VALUES "
+                "(:u, 'verify_email', 'old', now() - interval '1 day'), "
+                "(:u, 'reset_password', 'live', now() + interval '1 hour')"
+            ),
+            {"u": uid},
+        )
     counts = run(app_sessions, mailer[0], settings)
-    assert counts.sessions_purged == 1
+    assert (counts.sessions_purged, counts.tokens_purged) == (1, 1)
     with owner_engine.connect() as c:
-        assert c.execute(text("SELECT token_hash FROM sessions")).scalars().all() == ["live"]
+        for table in ("sessions", "auth_tokens"):
+            left = c.execute(text(f"SELECT token_hash FROM {table}")).scalars().all()  # noqa: S608
+            assert left == ["live"], table
 
 
 def test_digest_preview(client: TestClient, outbox: list[EmailMessage]) -> None:

@@ -25,10 +25,13 @@ export function BoardPage() {
   const { me } = useAuth()
   const [params, setParams] = useSearchParams()
   const [roles, setRoles] = useState<BoardRole[]>([])
-  const [total, setTotal] = useState(0)
+  // null: not known, because the search failed.
+  const [total, setTotal] = useState<number | null>(0)
   const [nextOffset, setNextOffset] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Goes up to ask for the same search again after it failed.
+  const [attempt, setAttempt] = useState(0)
 
   const queryFor = useCallback(
     (offset: number) => {
@@ -73,6 +76,10 @@ export function BoardPage() {
       },
       (e: unknown) => {
         if (!active) return
+        // The roles shown answered an earlier search, not this one.
+        setRoles([])
+        setTotal(null)
+        setNextOffset(null)
         setError(errorMessage(e))
         setLoading(false)
       },
@@ -80,7 +87,7 @@ export function BoardPage() {
     return () => {
       active = false
     }
-  }, [queryFor])
+  }, [queryFor, attempt])
 
   async function more(offset: number) {
     const mine = search.current
@@ -108,9 +115,11 @@ export function BoardPage() {
       const value = String(form.get(key) ?? '').trim()
       if (value) next.set(key, value)
     }
-    if (next.toString() === params.toString()) return
+    const sameSearch = next.toString() === params.toString()
+    if (sameSearch && !error) return
     setLoading(true)
-    setParams(next)
+    if (sameSearch) setAttempt((n) => n + 1)
+    else setParams(next)
   }
 
   return (
@@ -171,7 +180,7 @@ export function BoardPage() {
 
       <FormError message={error} />
       <p className="count-line" role="status" aria-live="polite">
-        {loading && roles.length === 0 ? 'Loading roles…' : `${total} role${total === 1 ? '' : 's'}`}
+        {loading && roles.length === 0 ? 'Loading roles…' : total !== null && `${total} role${total === 1 ? '' : 's'}`}
       </p>
 
       {!loading && roles.length === 0 && !error && (

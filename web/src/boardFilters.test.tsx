@@ -22,7 +22,7 @@ const role = (id: string) => ({
   checked_at: '2026-11-27T06:00:00Z', mine: false, pending_review: false,
 })
 
-type Answer = { items: unknown[]; total: number; next_offset: number | null }
+type Answer = { items: unknown[]; total: number; next_offset: number | null } | 'fails'
 
 function renderBoard(answer: (query: URLSearchParams) => Answer | Promise<Answer>) {
   vi.stubGlobal(
@@ -30,7 +30,9 @@ function renderBoard(answer: (query: URLSearchParams) => Answer | Promise<Answer
     vi.fn(async (input: string) => {
       const url = new URL(input, 'http://localhost')
       if (url.pathname !== '/api/board') return new Response('{}', { status: 401 })
-      return new Response(JSON.stringify(await answer(url.searchParams)))
+      const body = await answer(url.searchParams)
+      if (body === 'fails') return new Response(JSON.stringify({ detail: 'Try again.' }), { status: 500 })
+      return new Response(JSON.stringify(body))
     }),
   )
   render(
@@ -69,4 +71,25 @@ it('never adds an old search\'s roles to a new one', async () => {
   await act(async () => late({ items: [role('stray')], total: 2, next_offset: 2 }))
   expect(screen.queryByText('Role stray')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Show more roles' })).not.toBeInTheDocument()
+})
+
+it('after a failed search, shows no older roles and can search again', async () => {
+  let tries = 0
+  renderBoard((query) => {
+    if (query.get('q') === 'first') return { items: [role('old')], total: 30, next_offset: 20 }
+    return tries++ ? { items: [role('new')], total: 1, next_offset: null } : 'fails'
+  })
+  await screen.findByText('Role old')
+  const search = screen.getByLabelText('Search')
+  await userEvent.clear(search)
+  await userEvent.type(search, 'second')
+  await userEvent.click(screen.getByRole('button', { name: 'Show roles' }))
+  expect(await screen.findByText('Try again.')).toBeInTheDocument()
+  expect(screen.queryByText('Role old')).not.toBeInTheDocument()
+  expect(screen.queryByText('30 roles')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Show more roles' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Show roles' }))
+  expect(await screen.findByText('Role new')).toBeInTheDocument()
+  expect(screen.queryByText('Try again.')).not.toBeInTheDocument()
+  expect(screen.getByText('1 role')).toBeInTheDocument()
 })

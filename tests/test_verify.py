@@ -414,3 +414,15 @@ def test_no_text_keeps_the_server_busy(text: str) -> None:
     started = time.perf_counter()
     evaluate(Ad(url=None, text=text, company="Acme"), Lookups(), TODAY)
     assert time.perf_counter() - started < 2
+
+
+@pytest.mark.parametrize(
+    "text", ["R\u00e9gistrati\u00f4n fee", "Certi\ufb01cate fee", "\uff30ay to"]
+)
+def test_accents_and_joined_letters_read_as_plain_ones(text: str) -> None:
+    assert verify.fee_phrases(text)
+
+
+def test_a_character_for_a_whole_phrase_does_not_grow_the_text() -> None:
+    joined, parted = verify._readings("\ufdfa" * 100)
+    assert len(joined) == len(parted) == 100

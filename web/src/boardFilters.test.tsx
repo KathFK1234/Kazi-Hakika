@@ -93,3 +93,30 @@ it('after a failed search, shows no older roles and can search again', async () 
   expect(screen.queryByText('Try again.')).not.toBeInTheDocument()
   expect(screen.getByText('1 role')).toBeInTheDocument()
 })
+
+it('a slow, older search never replaces a newer one', async () => {
+  let late: (a: Answer) => void = () => {}
+  renderBoard((query) => {
+    if (query.get('q') === 'second') return { items: [role('new')], total: 1, next_offset: null }
+    return new Promise((resolve) => (late = resolve))
+  })
+  await screen.findByLabelText('Search')
+  act(() => nav.go('/board?q=second'))
+  expect(await screen.findByText('Role new')).toBeInTheDocument()
+  await act(async () => late({ items: [role('old')], total: 30, next_offset: 20 }))
+  expect(screen.getByText('Role new')).toBeInTheDocument()
+  expect(screen.queryByText('Role old')).not.toBeInTheDocument()
+})
+
+it('asks for nothing when the search has not changed', async () => {
+  let asked = 0
+  renderBoard(() => {
+    asked += 1
+    return { items: [role('a')], total: 1, next_offset: null }
+  })
+  await screen.findByText('Role a')
+  const before = asked
+  await userEvent.click(screen.getByRole('button', { name: 'Show roles' }))
+  expect(asked).toBe(before)
+  expect(screen.getByText('Role a')).toBeInTheDocument()
+})

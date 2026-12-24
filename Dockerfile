@@ -25,6 +25,9 @@ COPY app/ app/
 COPY migrations/ migrations/
 COPY scripts/ scripts/
 COPY --from=web /src/app/static/ app/static/
+# Compiled here: the running user can't write to /srv, so every start (and
+# every wake from sleep) would compile the code again.
+RUN python -m compileall -q --invalidation-mode unchecked-hash app migrations scripts
 RUN useradd --system --uid 10001 --no-create-home kazi \
     && chmod 0555 scripts/start-web.sh
 

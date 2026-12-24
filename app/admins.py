@@ -1,9 +1,9 @@
 """Apply ADMIN_EMAILS to users.is_admin: python -m app.admins
 
-Run by scripts/start-web.sh as the database owner, after migrations. The app
-role can't write users.is_admin at all (column privileges, migration 0005),
-so admin rights come only from this variable, which lives in the Railway
-dashboard, never in the repo. Accounts named here become admins once their
+Run by app.prepare (scripts/start-web.sh) as the database owner, after
+migrations. The app role can't write users.is_admin at all (column privileges,
+migration 0005), so admin rights come only from this variable, which lives in
+the Railway dashboard, never in the repo. Accounts named here become admins once their
 email is confirmed (the policies check that too); everyone else loses admin.
 Logs counts only, never addresses.
 """

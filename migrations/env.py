@@ -7,7 +7,8 @@ from app.config import get_settings
 from app.models import Base
 
 config = context.config
-if config.config_file_name is not None:
+# app.prepare runs this inside its own process and keeps its own logging.
+if config.config_file_name is not None and not config.attributes.get("keep_logging"):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata

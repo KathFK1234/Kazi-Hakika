@@ -2,7 +2,7 @@
 
 Postgres on Railway may be asleep (Serverless) when the web service starts:
 the first connection wakes it, and it takes a few seconds to accept logins.
-scripts/start-web.sh runs this before the migrations, so a cold database
+app.prepare (scripts/start-web.sh) runs this before the migrations, so a cold database
 delays the start instead of failing it. Reads MIGRATIONS_DATABASE_URL (or
 DATABASE_URL); never prints either.
 """

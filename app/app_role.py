@@ -1,7 +1,7 @@
 """Give the kazi_app role its login password: python -m app.app_role
 
-Run by scripts/start-web.sh as the database owner, after migrations and
-before the owner credentials are dropped. Reads MIGRATIONS_DATABASE_URL and
+Run by app.prepare (scripts/start-web.sh) as the database owner, after
+migrations and before the owner credentials are dropped. Reads MIGRATIONS_DATABASE_URL and
 KAZI_APP_DB_PASSWORD; does nothing if the password isn't set (local runs).
 Setting it on every start means rotating the password is a variable change
 and a redeploy. Never prints the password or either URL.

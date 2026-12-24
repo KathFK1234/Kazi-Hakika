@@ -124,7 +124,7 @@ export function PrivacyPage() {
             </li>
             <li>
               Through the connection it can do only what you ticked. Reading your applications, with their notes and
-              salary notes, starts ticked; adding or changing them, and sharing roles on the board, start unticked.
+              salary notes, starts ticked; adding or changing them, and sharing roles on the board, start unticked.{' '}
               {dira
                 ? 'Reading your Dira check-ins and entries, and adding entries, start unticked too. Adding entries lets it suggest items for your map too, which you accept or dismiss; it cannot read your map. Ticking the first shares your latest check-in in full, the roles you were aiming for in earlier ones, your entries, and counts and tags worked out from your applications. '
                 : "It can't read your Dira check-ins. "}

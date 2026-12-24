@@ -206,3 +206,17 @@ it.each([[true], [false]])('the notice says what is counted once counting is on 
   expect(text).toContain('Nothing in Dira is counted')
   await waitFor(() => expect(heading.nextElementSibling?.textContent?.includes('a connected app can do')).toBe(connector))
 })
+
+it.each([[true, true], [true, false], [false, true], [false, false]])(
+  'no page of text runs two sentences together (dira %s, connector %s)',
+  async (dira, connector) => {
+    for (const path of ['/privacy', '/terms', '/connect']) {
+      open(path, { 'GET /api/meta': features({ dira, connector, terms: true, counts: true, invite_only: true }) })
+      const heading = await screen.findByRole('heading', { level: 1 })
+      await screen.findByRole('link', { name: 'Terms' })
+      const blocks = [...(heading.closest('article')?.querySelectorAll('p, li') ?? [])]
+      expect(blocks.map((b) => b.textContent).filter((t) => /[a-z)][.;:,][A-Z]/.test(t ?? ''))).toEqual([])
+      cleanup()
+    }
+  },
+)

@@ -3,6 +3,7 @@
 import os
 import uuid
 from collections.abc import Iterator
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -70,6 +71,13 @@ def test_upgrade_downgrade_upgrade(scratch_db: str) -> None:
             "reports",
             "stage_events",
         ]
+        # The README's privacy model names every table RLS protects.
+        with engine.connect() as c:
+            protected = c.execute(
+                text("SELECT relname FROM pg_class WHERE relrowsecurity ORDER BY relname")
+            ).scalars()
+            readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+            assert [t for t in protected if f"`{t}`" not in readme] == []
     finally:
         engine.dispose()
 

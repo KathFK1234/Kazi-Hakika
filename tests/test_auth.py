@@ -460,3 +460,19 @@ def test_losing_a_race_on_the_email_says_nothing_about_it(
     monkeypatch.setattr(auth_router, "hash_password", other_first)
     late = client.post("/api/auth/signup", json=body)
     assert (late.status_code, late.json()) == (202, auth_router.CHECK_EMAIL)
+
+
+def test_an_address_gets_three_reset_emails_an_hour(
+    client: TestClient, outbox: list[EmailMessage]
+) -> None:
+    email = signup(client, outbox, "chebet")
+    before = len(outbox)
+
+    def ask(address: str) -> int:
+        return client.post("/api/auth/password-reset/request", json={"email": address}).status_code
+
+    # Written another way, it is still the same address.
+    assert [ask(a) for a in (email, email.upper(), f" {email}", email)] == [202, 202, 202, 429]
+    assert len(outbox) == before + 3
+    # Below the limit per IP, so the refusal was the address's own.
+    assert ask("someone-else@example.com") == 202

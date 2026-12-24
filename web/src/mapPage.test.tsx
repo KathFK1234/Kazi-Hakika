@@ -276,3 +276,20 @@ it('says nothing more when the new item is linked', async () => {
   await user.click(button('Add'))
   expect(await screen.findByText('Added Rust.')).toBeInTheDocument()
 })
+
+it('asks before the tab closes only while something is not saved', async () => {
+  const { user } = open({ 'PUT /api/dira/map': saved })
+  const closing = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  await screen.findByText('Go', { selector: 'summary' })
+  expect(closing()).toBe(false)
+  const details = await unfold(user, 'Go')
+  await user.click(within(details).getByRole('button', { name: /Remove/ }))
+  expect(closing()).toBe(true)
+  await user.click(button('Save map'))
+  await screen.findByText('Map saved.')
+  expect(closing()).toBe(false)
+})

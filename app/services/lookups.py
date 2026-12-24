@@ -4,8 +4,9 @@ URLs, so it guards against server-side request forgery:
 
 - http(s) on ports 80/443 only; every hop (redirects too) is resolved first
   and refused unless every address is public (no loopback, private,
-  link-local, carrier-grade NAT or reserved ranges, judged by the IPv4
-  address an IPv6 one carries: mapped, NAT64, translated or compatible);
+  link-local, carrier-grade NAT or reserved ranges, and for IPv6 only
+  2000::/3, judged by the IPv4 address an IPv6 one carries: mapped, NAT64,
+  translated or compatible);
 - the request then goes to the address that was checked, with the original
   name for Host and TLS (SNI and certificate checks), so DNS can't answer
   differently in between (rebinding);
@@ -80,6 +81,12 @@ _CARRIES_IPV4 = (
 )
 
 
+# All the IPv6 addresses ever handed out for the public internet (RFC 4291).
+# Python counts others as global, like the old private fec0::/10 and the
+# routing segments of 5f00::/16.
+_PUBLIC_IPV6 = ipaddress.IPv6Network("2000::/3")
+
+
 def _is_public(address: str) -> bool:
     ip = ipaddress.ip_address(address.split("%", 1)[0])
     if isinstance(ip, ipaddress.IPv6Address):
@@ -88,6 +95,8 @@ def _is_public(address: str) -> bool:
         elif any(ip in net for net in _CARRIES_IPV4):
             # Judged by the IPv4 address it reaches (:: and ::1 included).
             ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        elif ip not in _PUBLIC_IPV6:
+            return False
     return ip.is_global and not ip.is_multicast
 
 

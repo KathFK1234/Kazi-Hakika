@@ -44,6 +44,11 @@ def fetcher(handler: Handler, hosts: dict[str, list[str]] | None = None) -> Fetc
         "::1",
         "fc00::1",
         "fe80::1",
+        "fec0::1",  # site-local, the private range before fc00::/7
+        "5f00::1",  # segment routing, inside one network
+        "4000::1",  # never handed out
+        "2002:a9fe:a9fe::",  # 6to4 of 169.254.169.254
+        "2001:0:a9fe:a9fe::1",  # Teredo
         "::ffff:127.0.0.1",
         "64:ff9b::7f00:1",  # NAT64 of 127.0.0.1
         "64:ff9b::a9fe:a9fe",  # NAT64 of 169.254.169.254
@@ -68,6 +73,13 @@ def test_nat64_of_a_public_address_is_allowed() -> None:
         "https://v4only.example/", resolver_for({"v4only.example": ["64:ff9b::808:808"]})
     )
     assert target.url == "https://[64:ff9b::808:808]/"
+
+
+def test_a_public_ipv6_address_is_allowed() -> None:
+    target = resolve_target(
+        "https://v6.example/", resolver_for({"v6.example": ["2606:4700::1111"]})
+    )
+    assert target.url == "https://[2606:4700::1111]/"
 
 
 def test_one_private_address_among_public_ones_is_refused() -> None:

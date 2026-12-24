@@ -1,5 +1,5 @@
 import { useTitle } from '../useTitle'
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, STAGE_LABELS, STAGES, type ApplicationDetail, type ApplicationInput, type Entry, type Stage } from '../api'
 import { ContextPackButton } from '../components/ContextPack'
@@ -258,9 +258,10 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
   const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api.entries(new URLSearchParams({ application_id: applicationId })).then(setEntries, (e: unknown) => setError(errorMessage(e)))
   }, [applicationId])
+  useEffect(load, [load])
 
   async function add(event: FormEvent) {
     event.preventDefault()
@@ -270,7 +271,10 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
     setError(null)
     try {
       const entry = await api.addEntry(kind, text.trim(), applicationId)
-      setEntries((list) => [entry, ...(list ?? [])])
+      // With no list yet (it failed, or is on its way), the new one alone
+      // would look like all there is.
+      if (entries === null) load()
+      else setEntries((list) => [entry, ...(list ?? [])])
       setText('')
     } catch (e) {
       setError(errorMessage(e))

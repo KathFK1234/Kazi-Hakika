@@ -67,3 +67,19 @@ it('adding an entry about a role', async () => {
   await userEvent.type(await screen.findByLabelText('Note it down'), 'Learnt')
   await failsThenClears(async () => userEvent.click(screen.getByRole('button', { name: 'Add' })))
 })
+
+it('a role shows its earlier entries too when they failed to load before one was added', async () => {
+  const entry = (id: string, text: string) => ({ id, kind: 'win', text, happened_on: '2026-12-01', application_id: 'a1', done_at: null })
+  mockApi({
+    ...BASE,
+    'GET /api/applications/a1': { ...app({ id: 'a1' }), events: [] },
+    'GET /api/dira/entries': secondTime([entry('new', 'Learnt'), entry('old', 'Older win')]),
+    'POST /api/dira/entries': entry('new', 'Learnt'),
+  })
+  show('/applications/a1')
+  await screen.findByText('Try again.')
+  await userEvent.type(await screen.findByLabelText('Note it down'), 'Learnt')
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(await screen.findByText(/Older win/)).toBeInTheDocument()
+  expect(screen.getByText(/Learnt/)).toBeInTheDocument()
+})

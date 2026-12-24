@@ -225,7 +225,10 @@ function Entries() {
     try {
       const added = await api.addEntry(kind, text.trim())
       setText('')
-      setEntries((list) => [added, ...(list ?? [])])
+      // With no list yet (it failed, or is on its way), the new one alone
+      // would look like all there is.
+      if (entries === null) load()
+      else setEntries((list) => [added, ...(list ?? [])])
     } catch (e) {
       setError(errorMessage(e))
     } finally {

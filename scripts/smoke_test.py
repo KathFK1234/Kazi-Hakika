@@ -15,6 +15,11 @@ from datetime import date, timedelta
 
 import httpx
 
+# The site sleeps when idle, and the first request waits while it wakes: the
+# start script alone gives a sleeping database up to 90 s.
+WAKE_SECONDS = 120
+TIMEOUT_SECONDS = 15
+
 
 def check(condition: bool, step: str) -> None:
     if not condition:
@@ -28,9 +33,12 @@ def main(base_url: str, client: httpx.Client | None = None) -> None:
     email = f"smoke-{secrets.token_hex(4)}@example.com"
     password = secrets.token_urlsafe(18)
     if client is None:
-        client = httpx.Client(base_url=base_url.rstrip("/"), timeout=15, follow_redirects=False)
+        client = httpx.Client(
+            base_url=base_url.rstrip("/"), timeout=WAKE_SECONDS, follow_redirects=False
+        )
     with client as c:
         r = c.get("/health")
+        c.timeout = TIMEOUT_SECONDS  # awake now
         check(r.status_code == 200 and r.json() == {"status": "ok"}, "health")
 
         page = c.get("/")

@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.main import create_app
+from app.wait_db import WAIT_SECONDS
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "smoke_test.py"
 
@@ -81,3 +83,23 @@ def test_while_invite_only_it_spends_no_invite(
     with owner_engine.connect() as c:
         left = c.execute(text("SELECT count(*) FROM users WHERE email LIKE 'smoke-%'")).scalar()
     assert left == 0
+
+
+def test_it_waits_for_a_sleeping_site_to_wake(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first request may take as long as a wake; the ones after may not."""
+    waits: list[float] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        waits.append(request.extensions["timeout"]["read"])
+        if request.url.path == "/health":
+            return httpx.Response(200, json={"status": "ok"})
+        return httpx.Response(500)
+
+    smoke, real = _smoke_test(), httpx.Client
+    monkeypatch.setattr(
+        smoke.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(answer), **kw)
+    )
+    with pytest.raises(SystemExit):
+        smoke.main("http://asleep.example")
+    assert waits == [smoke.WAKE_SECONDS, smoke.TIMEOUT_SECONDS]
+    assert smoke.WAKE_SECONDS > WAIT_SECONDS

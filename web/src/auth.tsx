@@ -18,11 +18,13 @@ async function fetchMe(): Promise<Me | null | undefined> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
 
   const refresh = useCallback(async () => {
     const current = await fetchMe()
     // A hiccup (waking up, no signal) signs nobody out.
     if (current !== undefined) setMe(current)
+    setFailed(current === undefined)
     setLoading(false)
     return current ?? null
   }, [])
@@ -30,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const forget = useCallback(() => {
     setCsrfToken('')
     setMe(null)
+    setFailed(false)
   }, [])
 
   const logout = useCallback(async () => {
@@ -51,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchMe().then((current) => {
       if (!active) return
       setMe(current ?? null)
+      setFailed(current === undefined)
       setLoading(false)
     })
     return () => {
@@ -58,6 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ me, loading, refresh, logout, forget }), [me, loading, refresh, logout, forget])
+  const unsure = failed && me === null
+  const value = useMemo(
+    () => ({ me, loading, unsure, refresh, logout, forget }),
+    [me, loading, unsure, refresh, logout, forget],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

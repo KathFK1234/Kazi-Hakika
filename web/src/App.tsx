@@ -4,6 +4,7 @@ import { api, type Meta } from './api'
 import { AuthProvider } from './auth'
 import { FormError } from './components/Field'
 import { ThemeSwitch } from './components/ThemeSwitch'
+import { Unsure } from './components/Unsure'
 import { useAuth } from './auth-context'
 import { AdminPage } from './pages/AdminPage'
 import { ApplicationPage } from './pages/ApplicationPage'
@@ -52,24 +53,27 @@ function useMeta(): Meta {
 
 /** With comeBack, signing in returns here (the consent page, mid-connection). */
 function RequireAuth({ children, comeBack = false }: { children: ReactNode; comeBack?: boolean }) {
-  const { me, loading } = useAuth()
+  const { me, loading, unsure } = useAuth()
   const { pathname, search } = useLocation()
   if (loading) return <p aria-busy="true">Loading…</p>
+  if (unsure) return <Unsure />
   if (!me) return <Navigate to="/login" replace state={comeBack ? { from: pathname + search } : null} />
   return children
 }
 
 /** "/" is the tracker when signed in, and the landing page otherwise. */
 function Home() {
-  const { me, loading } = useAuth()
+  const { me, loading, unsure } = useAuth()
   if (loading) return <p aria-busy="true">Loading…</p>
+  if (unsure) return <Unsure />
   return me ? <TrackerPage /> : <LandingPage />
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
-  const { me, loading } = useAuth()
+  const { me, loading, unsure } = useAuth()
   const { state } = useLocation()
   if (loading) return <p aria-busy="true">Loading…</p>
+  if (unsure) return <Unsure />
   if (me) return <Navigate to={comeBackTo(state)} replace />
   return children
 }

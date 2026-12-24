@@ -32,6 +32,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Stylesheets load as empty in tests unless named here.
+    css: { include: [/styles\.css/] },
     // Users are in Kenya (UTC+3): run as they do, so a UTC date where a
     // local one belongs shows up between midnight and 03:00.
     env: { TZ: 'Africa/Nairobi' },

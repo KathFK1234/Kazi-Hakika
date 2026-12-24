@@ -26,28 +26,30 @@ export function ConfidenceChart({ checkins }: { checkins: Checkin[] }) {
         {asTable ? 'Show as charts' : 'Show as a table'}
       </button>
       {asTable ? (
-        <table id={tableId} className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Check-in</th>
-              {CONFIDENCE.map((k) => (
-                <th key={k} scope="col">
-                  {CONFIDENCE_LABELS[k].label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rated.map((c) => (
-              <tr key={c.id}>
-                <th scope="row">{formatDate(c.on_date)}</th>
+        <div id={tableId} className="table-scroll" tabIndex={0} role="region" aria-label="Confidence ratings, scrolls sideways">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Check-in</th>
                 {CONFIDENCE.map((k) => (
-                  <td key={k}>{c[`confidence_${k}`] ?? '–'}</td>
+                  <th key={k} scope="col">
+                    {CONFIDENCE_LABELS[k].label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rated.map((c) => (
+                <tr key={c.id}>
+                  <th scope="row">{formatDate(c.on_date)}</th>
+                  {CONFIDENCE.map((k) => (
+                    <td key={k}>{c[`confidence_${k}`] ?? '–'}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div id={tableId} className="multiples">
           {CONFIDENCE.map((k) => (

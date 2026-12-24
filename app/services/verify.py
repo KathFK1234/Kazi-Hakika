@@ -224,7 +224,9 @@ FEE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ada (a fee, in Kiswahili)", re.compile(r"\bada\s+ya\s+\w+|\blipa\s+ada\b")),
     ("send money", re.compile(r"\bsend\s+(?:the\s+)?money\b")),
 )  # fmt: skip
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
+# One character before the @ is enough: only the domain is used, and looking for
+# the whole name takes time that grows with the square of a long word.
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
 PHONE_RE = re.compile(
     r"(?<!\d)(?:\+|00)?(?:254|0)\s?[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}\b|\+\d{10,14}\b"
 )
@@ -264,37 +266,62 @@ _LOOKALIKES = str.maketrans(
 )
 
 
+_SPACES = re.compile(r"\s+")
+
+
+def _single_spaces(text: str) -> str:
+    """Each run of spaces as one, or one line break if it holds any. The rules
+    allow spaces in several places in a row, and trying every way to share a
+    long run between them would keep the whole server busy."""
+    return _SPACES.sub(lambda run: "\n" if "\n" in run[0] else " ", text)
+
+
+def _unfold(char: str) -> str:
+    """Compatibility characters as plain ones ("\uff21" as "A"). One that stands
+    for a whole phrase (U+FDFA is 18 letters) stays as it is: it holds no Latin
+    word, and a text full of them would grow 18 times."""
+    plain = unicodedata.normalize("NFKD", char)
+    return plain if len(plain) <= 4 else char
+
+
 def _invisible(char: str) -> bool:
     return unicodedata.category(char) == "Cf" or char in _BLANKS
 
 
-def _readings(text: str) -> tuple[str, str]:
+Readings = tuple[str, str]
+
+
+def _readings(text: str | Readings) -> Readings:
     """As a person sees it: full-width and accented letters folded, letters
     of other alphabets that look Latin read as Latin. Invisible characters can
     split a word the rules look for ("f-ee"), or be all that parts two words,
-    so it's read both ways: without them, and as spaces."""
-    folded = unicodedata.normalize("NFKD", text[:MAX_TEXT]).translate(_LOOKALIKE_CAPITALS)
+    so it's read both ways: without them, and as spaces. Runs of spaces are
+    read as one. Given readings, returns them: an ad is read once, not once
+    for each rule."""
+    if isinstance(text, tuple):
+        return text
+    folded = "".join(map(_unfold, text[:MAX_TEXT])).translate(_LOOKALIKE_CAPITALS)
     folded = folded.lower().translate(_LOOKALIKES)
     seen = [c for c in folded if unicodedata.category(c) not in ("Mn", "Me")]
     joined = "".join(c for c in seen if not _invisible(c))
     parted = "".join(" " if _invisible(c) else c for c in seen)
-    return joined, parted
+    return _single_spaces(joined), _single_spaces(parted)
 
 
-def fee_phrases(text: str) -> list[str]:
+def fee_phrases(text: str | Readings) -> list[str]:
     readings = _readings(text)
     return [label for label, pattern in FEE_PATTERNS if any(map(pattern.search, readings))]
 
 
-def email_domains(text: str) -> list[str]:
+def email_domains(text: str | Readings) -> list[str]:
     return sorted({domain for t in _readings(text) for domain in EMAIL_RE.findall(t)})
 
 
-def has_phone_or_whatsapp(text: str) -> bool:
+def has_phone_or_whatsapp(text: str | Readings) -> bool:
     return any(PHONE_RE.search(t) or WHATSAPP_RE.search(t) for t in _readings(text))
 
 
-def is_overseas_recruitment(text: str) -> bool:
+def is_overseas_recruitment(text: str | Readings) -> bool:
     return any(OVERSEAS_RE.search(t) and RECRUIT_RE.search(t) for t in _readings(text))
 
 
@@ -417,11 +444,17 @@ def text_checks(ad: Ad, nea_keys: frozenset[str] | None, link: Link | None) -> l
         return [
             _check(id_, "skip", "Paste the ad's text to run this check.") for id_ in TEXT_LABELS
         ]
-    return [_fees(ad), _personal_email(ad), _contact(ad, link), _overseas(ad, nea_keys)]
+    text = _readings(ad.text)
+    return [
+        _fees(text),
+        _personal_email(text),
+        _contact(text, link),
+        _overseas(text, ad, nea_keys),
+    ]
 
 
-def _fees(ad: Ad) -> Check:
-    fees = fee_phrases(ad.text)
+def _fees(text: Readings) -> Check:
+    fees = fee_phrases(text)
     if not fees:
         return _check("fee_language", "pass", "No request for fees or deposits.")
     flagged = (
@@ -430,8 +463,8 @@ def _fees(ad: Ad) -> Check:
     return _check("fee_language", "flag", flagged)
 
 
-def _personal_email(ad: Ad) -> Check:
-    domains = email_domains(ad.text)
+def _personal_email(text: Readings) -> Check:
+    domains = email_domains(text)
     personal = [d for d in domains if d in PERSONAL_EMAIL_DOMAINS]
     if personal:
         warn = (
@@ -444,9 +477,9 @@ def _personal_email(ad: Ad) -> Check:
     return _check("personal_email", "pass", "No personal email addresses in the ad.")
 
 
-def _contact(ad: Ad, link: Link | None) -> Check:
+def _contact(text: Readings, link: Link | None) -> Check:
     has_web = link is not None and link.kind in ("platform", "site")
-    if has_phone_or_whatsapp(ad.text) and not email_domains(ad.text) and not has_web:
+    if has_phone_or_whatsapp(text) and not email_domains(text) and not has_web:
         only = (
             "The only contact is a phone or WhatsApp number. Real employers also have an "
             "email address or a website."
@@ -455,8 +488,8 @@ def _contact(ad: Ad, link: Link | None) -> Check:
     return _check("whatsapp_only", "pass", "There's a way to reach them besides a phone number.")
 
 
-def _overseas(ad: Ad, nea_keys: frozenset[str] | None) -> Check:
-    if not is_overseas_recruitment(ad.text):
+def _overseas(text: Readings, ad: Ad, nea_keys: frozenset[str] | None) -> Check:
+    if not is_overseas_recruitment(text):
         return _check("overseas_recruiter", "pass", "Not an ad recruiting for work abroad.")
     agency = (ad.agency or ad.company).strip()
     if not agency:

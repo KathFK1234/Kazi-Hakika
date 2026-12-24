@@ -1,5 +1,6 @@
 """Every verification rule, with Kenyan scam phrasings, and a labelled fixture of ads."""
 
+import time
 from datetime import date, timedelta
 
 import pytest
@@ -369,3 +370,47 @@ def test_invisible_characters_between_words() -> None:
     assert "gmail.com" in verify.email_domains(f"jobs@gmail.com{gap}Apply now")
     assert verify.fee_phrases(f"registration{gap}fee")
     assert verify.is_overseas_recruitment(f"Jobs in{gap}Qatar, visa provided")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Pay  a \t small   registration \n\n fee",
+        "Send it to till" + " " * 300 + "123456",
+        "Lipa\u00a0\u00a0na   M-Pesa",
+    ],
+)
+def test_runs_of_spaces_hide_nothing(text: str) -> None:
+    assert verify.fee_phrases(text)
+
+
+def test_a_line_break_still_parts_two_sentences() -> None:
+    assert not verify.fee_phrases("Salary: KSh 80,000 net  \n  No deposit")
+
+
+def test_every_address_in_a_row_is_found() -> None:
+    text = "jobs@acme.co.ke_hr@gmail.com,x@b.example"
+    assert verify.email_domains(text) == ["acme.co.ke", "b.example", "gmail.com"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        ("till" + " " * 300) * 33,
+        "till" + " " * 9_996,
+        "paybill" + "\u200b" * 9_993,
+        "pay a" + "\n" * 9_995,
+        "a" * 10_000,
+        "1-" * 5_000,
+        "a@" * 5_000,
+        "a@" + "a." * 4_999,
+        "\ufdfa" * 10_000,
+    ],
+    ids=lambda text: ascii(text[:8]),
+)
+def test_no_text_keeps_the_server_busy(text: str) -> None:
+    """The rules hold up every other request while they run, so the time they
+    take must grow with the text, not with its square or worse."""
+    started = time.perf_counter()
+    evaluate(Ad(url=None, text=text, company="Acme"), Lookups(), TODAY)
+    assert time.perf_counter() - started < 2

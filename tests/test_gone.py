@@ -4,12 +4,10 @@ import base64
 import hashlib
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.routers import applications
 from app.services import oauth
 from app.services.email import EmailMessage
 from tests.factories import make_user
@@ -20,25 +18,26 @@ RESOURCE = f"{ISSUER}/mcp"
 CALLBACK = "https://app.example/cb"
 
 
-def test_changing_an_application_just_deleted(
+def test_changing_a_setting_of_an_account_just_deleted(
     client: TestClient,
     outbox: list[EmailMessage],
+    app_sessions: sessionmaker[Session],
     owner_engine: Engine,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Rows that aren't locked while they change (those that are: test_change_races)."""
     me = signed_in(client, outbox, "gone")
-    body = {"role_title": "R", "company_name": "C"}
-    app_id = me.post("/api/applications", json=body).json()["id"]
-    read = applications._owned
 
-    def read_then_lose(*args: Any) -> Any:
-        found = read(*args)
-        with owner_engine.begin() as conn:
-            conn.execute(text("DELETE FROM applications"))
-        return found
+    def delete_first(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        if statement.startswith("UPDATE users"):
+            with owner_engine.begin() as other:
+                other.execute(text("DELETE FROM users"))
 
-    monkeypatch.setattr(applications, "_owned", read_then_lose)
-    r = me.patch(f"/api/applications/{app_id}", json={"stage": "applied"})
+    engine = app_sessions.kw["bind"]
+    event.listen(engine, "before_cursor_execute", delete_first)
+    try:
+        r = me.patch("/api/account/settings", json={"reminder_opt_in": False})
+    finally:
+        event.remove(engine, "before_cursor_execute", delete_first)
     assert r.status_code == 404
     assert r.json() == {"detail": "That has just been deleted."}
 

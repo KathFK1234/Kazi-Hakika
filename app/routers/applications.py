@@ -185,8 +185,12 @@ def _record_stage(
 
 
 def _owned(db: Session, user_id: uuid.UUID, app_id: uuid.UUID) -> Application:
+    """To change or delete: locked until the commit, so changes that arrive
+    together each see the one before (the stage history depends on it)."""
     app = db.scalar(
-        select(Application).where(Application.id == app_id, Application.user_id == user_id)
+        select(Application)
+        .where(Application.id == app_id, Application.user_id == user_id)
+        .with_for_update()
     )
     if app is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Application not found.")

@@ -487,7 +487,10 @@ def save_entry(db: Session, user_id: uuid.UUID, body: EntryIn) -> EntryOut:
 
 
 def _entry(db: Session, user_id: uuid.UUID, entry_id: uuid.UUID) -> Entry:
-    entry = db.scalar(select(Entry).where(Entry.id == entry_id, Entry.user_id == user_id))
+    """To change or delete: locked until the commit."""
+    entry = db.scalar(
+        select(Entry).where(Entry.id == entry_id, Entry.user_id == user_id).with_for_update()
+    )
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Entry not found.")
     return entry

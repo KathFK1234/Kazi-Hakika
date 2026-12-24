@@ -124,7 +124,9 @@ def queue(auth: AdminDep, db: UserDb) -> Queue:
 
 
 def _role(db: Session, role_id: uuid.UUID) -> BoardRole:
-    role = db.get(BoardRole, role_id)
+    """To moderate: locked until the commit, so the daily job can't replace
+    the checks between reading and labelling."""
+    role = db.get(BoardRole, role_id, with_for_update=True)
     if role is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Role not found.")
     return role

@@ -1,3 +1,4 @@
+import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -258,9 +259,10 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
   const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
+  const newest = useNewest()
   const load = useCallback(() => {
-    api.entries(new URLSearchParams({ application_id: applicationId })).then(setEntries, (e: unknown) => setError(errorMessage(e)))
-  }, [applicationId])
+    void newest(api.entries(new URLSearchParams({ application_id: applicationId })), setEntries, (e) => setError(errorMessage(e)))
+  }, [applicationId, newest])
   useEffect(load, [load])
 
   async function add(event: FormEvent) {

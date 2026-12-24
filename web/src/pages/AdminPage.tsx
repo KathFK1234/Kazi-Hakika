@@ -7,6 +7,7 @@ import { CheckList, StatusBadge } from '../components/Checks'
 import { FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
 import { errorMessage } from '../errors'
+import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
 import { RoleMeta } from './BoardPage'
 import { chunkCsv } from '../csv'
@@ -22,10 +23,12 @@ export function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const fileId = useId()
 
+  const newestQueue = useNewest()
+  const newestNea = useNewest()
   const refresh = useCallback(() => {
-    api.moderationQueue().then(setQueue, (e: unknown) => setError(errorMessage(e)))
-    api.neaStatus().then(setNea, (e: unknown) => setError(errorMessage(e)))
-  }, [])
+    void newestQueue(api.moderationQueue(), setQueue, (e) => setError(errorMessage(e)))
+    void newestNea(api.neaStatus(), setNea, (e) => setError(errorMessage(e)))
+  }, [newestQueue, newestNea])
 
   useEffect(() => {
     if (me?.is_admin) refresh()
@@ -56,7 +59,8 @@ export function AdminPage() {
       for (const [index, chunk] of chunks.entries()) {
         status = await api.uploadNea(chunk, upload, index, chunks.length)
       }
-      setNea(status)
+      // As the newest answer, so one asked for before the upload can't replace it.
+      void newestNea(Promise.resolve(status), setNea, (e) => setError(errorMessage(e)))
       setNotice(`Loaded the NEA list: ${status?.total ?? 0} agencies.`)
     } catch (e) {
       setError(errorMessage(e))

@@ -161,7 +161,9 @@ describe('Dira', () => {
       'PATCH /api/dira/settings': { checkin_interval_weeks: 4, next_checkin_on: '2026-11-27', weekly_target: 2 },
     })
     renderAt('/settings')
-    await userEvent.selectOptions(await screen.findByLabelText('Check-ins'), '4')
+    // Off until the saved settings are in.
+    await waitFor(() => expect(screen.getByLabelText('Check-ins')).toBeEnabled())
+    await userEvent.selectOptions(screen.getByLabelText('Check-ins'), '4')
     await userEvent.type(screen.getByLabelText(/Weekly target/), '2')
     await userEvent.click(screen.getByRole('button', { name: 'Save check-in settings' }))
     expect(await screen.findByText(/Next check-in from/)).toBeInTheDocument()

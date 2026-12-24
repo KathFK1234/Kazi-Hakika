@@ -5,6 +5,7 @@ import { ConfidenceChart } from '../components/ConfidenceChart'
 import { FormError } from '../components/Field'
 import { formatDate } from '../dates'
 import { errorMessage } from '../errors'
+import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
 
 const FIELDS: { key: keyof Checkin; label: string }[] = [
@@ -22,9 +23,10 @@ export function DiraPage() {
   const [data, setData] = useState<DiraOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const newest = useNewest()
   const load = useCallback(() => {
-    api.dira().then(setData, (e: unknown) => setError(errorMessage(e)))
-  }, [])
+    void newest(api.dira(), setData, (e) => setError(errorMessage(e)))
+  }, [newest])
   useEffect(load, [load])
 
   async function remove(c: Checkin) {
@@ -194,26 +196,29 @@ function Entries() {
   // The API sends 100 at a time; a full page means there may be older ones.
   const [more, setMore] = useState(false)
 
+  const newest = useNewest()
   const load = useCallback(() => {
-    api.entries(new URLSearchParams()).then(
+    void newest(
+      api.entries(new URLSearchParams()),
       (list) => {
         setEntries(list)
         setMore(list.length === ENTRY_PAGE)
       },
-      (e: unknown) => setError(errorMessage(e)),
+      (e) => setError(errorMessage(e)),
     )
-  }, [])
+  }, [newest])
   useEffect(load, [load])
 
-  async function older() {
+  function older() {
     setError(null)
-    try {
-      const next = await api.entries(new URLSearchParams({ offset: String(entries?.length ?? 0) }))
-      setEntries((list) => [...(list ?? []), ...next])
-      setMore(next.length === ENTRY_PAGE)
-    } catch (e) {
-      setError(errorMessage(e))
-    }
+    void newest(
+      api.entries(new URLSearchParams({ offset: String(entries?.length ?? 0) })),
+      (next) => {
+        setEntries((list) => [...(list ?? []), ...next])
+        setMore(next.length === ENTRY_PAGE)
+      },
+      (e) => setError(errorMessage(e)),
+    )
   }
 
   async function add(event: FormEvent) {
@@ -300,7 +305,7 @@ function Entries() {
         ))}
       </ul>
       {more && (
-        <button type="button" onClick={() => void older()}>
+        <button type="button" onClick={older}>
           Show older entries
         </button>
       )}

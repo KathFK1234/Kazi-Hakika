@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { api, type DailyCount, type Invite, type Invites } from '../api'
 import { formatDate, todayIso } from '../dates'
 import { errorMessage } from '../errors'
 import { useFeatures } from '../features'
+import { useNewest } from '../useNewest'
 import { FormError } from './Field'
 
 const day = (iso: string) => formatDate(todayIso(new Date(iso)))
@@ -17,9 +18,9 @@ export function InvitesPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    api.invites().then(setData, (e: unknown) => setError(errorMessage(e)))
-  }, [])
+  const newest = useNewest()
+  const load = useCallback(() => newest(api.invites(), setData, (e) => setError(errorMessage(e))), [newest])
+  useEffect(() => void load(), [load])
 
   async function create(event: FormEvent) {
     event.preventDefault()
@@ -29,7 +30,7 @@ export function InvitesPanel() {
     try {
       const { code } = await api.createInvite(Number(uses), Number(days))
       setMade(code)
-      setData(await api.invites())
+      await load()
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -42,7 +43,7 @@ export function InvitesPanel() {
     setError(null)
     try {
       await api.revokeInvite(invite.id)
-      setData(await api.invites())
+      await load()
     } catch (e) {
       setError(errorMessage(e))
     }

@@ -10,6 +10,8 @@ it.each([
   ['/dira', 'What happened, or what you want next'],
   ['/applications/a1', 'Note it down'],
 ])('a double tap adds one entry (%s)', async (path, field) => {
+  // Kept as the server would: the page may load the list again after adding.
+  const saved: object[] = []
   const calls = mockApi({
     'GET /api/meta': { ...META, features: { dira: true, connector: false } },
     'GET /api/auth/me': ME,
@@ -20,8 +22,12 @@ it.each([
       checkins: [],
     },
     'GET /api/applications/a1': { ...app({ id: 'a1' }), events: [] },
-    'GET /api/dira/entries': () => ({ body: [] }),
-    'POST /api/dira/entries': () => ({ status: 201, body: ENTRY }),
+    'GET /api/dira/entries': () => ({ body: [...saved] }),
+    'POST /api/dira/entries': () => {
+      const entry = { ...ENTRY, id: `e${saved.length + 1}` }
+      saved.unshift(entry)
+      return { status: 201, body: entry }
+    },
   })
   render(
     <MemoryRouter initialEntries={[path]}>

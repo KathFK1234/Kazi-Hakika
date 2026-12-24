@@ -241,7 +241,7 @@ function CheckinSettings() {
       <form onSubmit={save}>
         <div className="field">
           <label htmlFor="checkin-interval">Check-ins</label>
-          <select id="checkin-interval" value={weeks} onChange={(e) => setWeeks(e.target.value)}>
+          <select id="checkin-interval" disabled={current === null} value={weeks} onChange={(e) => setWeeks(e.target.value)}>
             <option value="">Off</option>
             <option value="4">Every 4 weeks</option>
             <option value="6">Every 6 weeks</option>

@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 
-type Handler = (init: RequestInit | undefined, url: URL) => { status?: number; body?: unknown }
+type Answer = { status?: number; body?: unknown }
+type Handler = (init: RequestInit | undefined, url: URL) => Answer | Promise<Answer>
 export type Call = { method: string; path: string; headers: Record<string, string>; body: unknown }
 
 /** Route fetch() calls to handlers keyed by "METHOD /path". Records every call. */
@@ -22,7 +23,7 @@ export function mockApi(routes: Record<string, Handler | object>): Call[] {
       if (route === undefined) {
         return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 })
       }
-      const result = typeof route === 'function' ? (route as Handler)(init, url) : { body: route }
+      const result = typeof route === 'function' ? await (route as Handler)(init, url) : { body: route }
       const status = result.status ?? 200
       return new Response(status === 204 ? null : JSON.stringify(result.body ?? {}), { status })
     }),

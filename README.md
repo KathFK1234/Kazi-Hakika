@@ -90,7 +90,7 @@ What keeps it safe, as the AI can be wrong or misled by a planted ad:
 - `check_job` opens only an address the visitor typed or the board returned, so an ad can't make the AI send the conversation somewhere inside a link. AI Connect's `mcp-check.mjs` still reports one finding, "check_job.url takes an address": it reads the tool's fields and can't see this guard in the page. That is known and accepted; every other check passes (`tests/assistant_calls.json` holds the calls).
 - The page policy (CSP) allows AI Connect's addresses only while the chat is on.
 
-The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answers a day and TensorPass's sign-in. It is empty for now; the visitor's own account works without it.
+The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answers a day, before the visitor connects an account, and TensorPass's sign-in. The models behind the free answers may learn from the questions, and the page says so.
 
 A second chat, on the person's own tracker, is built but in no production build yet: it waits for AI Connect 0.1.28, which clears the conversation when someone signs out. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role. Those two show a card with the old and the new value and wait for the person's approval; the server refuses such a call without its key, and a repeated copy of one changes nothing. Free answers are off in it, always, because their models may learn from what they are sent.
 

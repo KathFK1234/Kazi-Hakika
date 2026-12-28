@@ -77,8 +77,12 @@ describe.concurrent('the chat on /ask', () => {
     })
   })
 
-  it('offers a sign-in when there is no AI, and contacts nobody before one', async () => {
-    await visit({ ...PHONE, ai: false }, async ({ page, outside, called }) => {
+  it('offers a sign-in when there is no AI, and only counts the visit before one', async () => {
+    await visit({ ...PHONE, ai: false }, async ({ page, outside, called, told }) => {
+      await expect.poll(() => told).toHaveLength(1)
+      const { key, ...rest } = JSON.parse(told[0]) as Record<string, string>
+      expect(key).toMatch(/^tpk_/)
+      expect(rest).toEqual({ event: 'load' })
       await page.getByRole('button', { name: /OpenRouter/ }).waitFor()
       expect(outside).toEqual([])
       expect(called).toEqual([])

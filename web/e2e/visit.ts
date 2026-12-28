@@ -2,6 +2,7 @@ import { chromium, type Browser, type BrowserContextOptions, type Page } from 'p
 import { scriptedAi } from './scriptedAi.ts'
 
 export const SITE = process.env.SITE_URL ?? 'http://localhost:8123'
+const TENSORPASS_COUNT = 'https://plan.tensorpass.app/_plan/explore/seen'
 export const PHONE = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }
 
 let browser: Browser
@@ -14,8 +15,10 @@ export type Visit = {
   page: Page
   /** What the browser complained about: blocked by the page policy, or thrown. */
   complaints: string[]
-  /** Requests to anywhere but this site. */
+  /** Requests to anywhere but this site and `told`. */
   outside: string[]
+  /** What TensorPass was told: the site's key and what happened, no more. */
+  told: string[]
   /** The tool calls our server received. */
   called: { name: string; arguments: Record<string, unknown> }[]
 }
@@ -28,16 +31,18 @@ export async function visit(options: Options, test: (v: Visit) => Promise<void>)
   // No test reaches a real site: anything not answered in the test fails.
   await tab.route((url) => url.origin !== SITE, (route) => route.abort())
   if (as) await signIn(tab.request, as)
+  if (as) await emptyTracker(tab.request)
   const page = await tab.newPage()
   page.setDefaultTimeout(10_000)
-  const v: Visit = { page, complaints: [], outside: [], called: [] }
+  const v: Visit = { page, complaints: [], outside: [], told: [], called: [] }
   if (ai) await page.addInitScript(scriptedAi)
   page.on('console', (m) => {
     if (/Content Security Policy|violates/i.test(m.text())) v.complaints.push(m.text())
   })
   page.on('pageerror', (e) => v.complaints.push(String(e)))
   tab.on('request', (r) => {
-    if (!r.url().startsWith(SITE)) v.outside.push(r.url())
+    if (r.url() === TENSORPASS_COUNT) v.told.push(r.postData() ?? '')
+    else if (!r.url().startsWith(SITE)) v.outside.push(r.url())
     if (new URL(r.url()).pathname.startsWith('/api/assistant/') && r.method() === 'POST') {
       const body = r.postDataJSON() as { method: string; params: Visit['called'][number] }
       if (body.method === 'tools/call') v.called.push(body.params)
@@ -60,6 +65,14 @@ export async function signIn(request: Page['request'], handle: string) {
     headers: { origin: SITE },
   })
   expect(answer.status()).toBe(200)
+}
+
+/** So the tests can run again on the same site. */
+async function emptyTracker(request: Page['request']) {
+  const { csrf_token } = (await (await request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
+  const { items } = (await (await request.get(`${SITE}/api/applications`)).json()) as { items: { id: string }[] }
+  const headers = { origin: SITE, 'x-csrf-token': csrf_token }
+  for (const { id } of items) await request.delete(`${SITE}/api/applications/${id}`, { headers })
 }
 
 export async function send(page: Page, question: string) {

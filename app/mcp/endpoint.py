@@ -8,12 +8,13 @@ body shape, the tool's scopes; only then the SDK."""
 import json
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import urlsplit
 
 import anyio
+from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
@@ -47,7 +48,7 @@ MAX_SECONDS = 30
 _BEARER = re.compile(r"[Bb][Ee][Aa][Rr][Ee][Rr] +([A-Za-z0-9._~+/=-]{1,200}) *")
 
 
-def _rpc_error(status: int, code: int, message: str, headers: dict[str, str]) -> Response:
+def rpc_error(status: int, code: int, message: str, headers: dict[str, str]) -> Response:
     return JSONResponse(
         {"jsonrpc": "2.0", "id": None, "error": {"code": code, "message": message}},
         status_code=status,
@@ -55,21 +56,28 @@ def _rpc_error(status: int, code: int, message: str, headers: dict[str, str]) ->
     )
 
 
-class MCPEndpoint:
+class Transport:
+    """What every endpoint here shares: one JSON-RPC message in, one JSON
+    answer out, through the SDK."""
+
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.host = urlsplit(settings.issuer).netloc
-        self.metadata = f"{settings.issuer}/.well-known/oauth-protected-resource/mcp"
-        self.scopes = offered_scopes(settings.dira_enabled)
         self.manager: StreamableHTTPSessionManager | None = None
         # The SDK's log lines can quote what clients send; ours never do.
         logging.getLogger("mcp").setLevel(logging.CRITICAL + 1)
 
+    def server(self, limiter: anyio.CapacityLimiter) -> Server[Any]:
+        raise NotImplementedError
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        raise NotImplementedError
+
     @asynccontextmanager
-    async def run(self) -> AsyncIterator[None]:
-        """One manager per start of the app (it can't be restarted)."""
+    async def run(self, limiter: anyio.CapacityLimiter) -> AsyncIterator[None]:
+        """One manager per start of the app (it can't be restarted). `limiter`
+        holds how many tools run at once, over every endpoint."""
         manager = StreamableHTTPSessionManager(
-            build_server(self.settings),
+            self.server(limiter),
             json_response=True,
             stateless=True,
             max_request_body_size=self.settings.max_body_bytes,
@@ -81,87 +89,31 @@ class MCPEndpoint:
             finally:
                 self.manager = None
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        headers = Headers(scope=scope)
-        origin = headers.get("origin")
-        if headers.get("host") != self.host:
-            await Response(status_code=421)(scope, receive, send)
-            return
-        if origin is not None and origin not in self.settings.mcp_origins:
-            await _rpc_error(403, -32600, "Origin not allowed", {})(scope, receive, send)
-            return
-        cors = self._cors(origin)
-        if scope["method"] == "OPTIONS" and origin is not None:
-            await Response(status_code=204, headers=cors)(scope, receive, send)
-            return
-        if scope["method"] != "POST":
-            # No GET stream to listen on, and no session to DELETE.
-            await Response(status_code=405, headers={"Allow": "POST", **cors})(scope, receive, send)
-            return
-        try:
-            answer = await self._refuse_or_serve(scope, headers, receive, send, cors)
-        except ClientDisconnect:
-            return
-        except (DBAPIError, PoolTimeout) as exc:
-            # Outside FastAPI's handlers: without this the server would log
-            # the whole traceback, message included.
-            log.error("database error on /mcp: %s", describe_db_error(exc))
-            answer = _rpc_error(503, -32000, "Please try again.", {"Retry-After": "5", **cors})
-        if answer is not None:
-            await answer(scope, receive, send)
-
-    async def _refuse_or_serve(
-        self, scope: Scope, headers: Headers, receive: Receive, send: Send, cors: dict[str, str]
-    ) -> Response | None:
-        request = Request(scope, receive)
-        limiter = get_limiter(request)
-        ip = client_ip(request)
-        token = _bearer(headers)
-        access = None
-        if token is not None:
-            access = await run_in_threadpool(
-                check_access, get_sessionmaker(request), self.settings.mcp_resource, token
-            )
-            if access is None and not limiter.hit(BAD_TOKEN_PER_IP, ip):
-                return _rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
-        if access is None:
-            return self._unauthorized("authorization" in headers, cors)
-        if not limiter.hit(REQUESTS_PER_USER, str(access.user_id)):
-            return _rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
-
+    async def _message(
+        self, request: Request, cors: dict[str, str]
+    ) -> tuple[bytes, dict[str, Any]] | Response:
+        """The body and the one message in it, or why it was refused."""
         try:
             body = await request.body()
         except HTTPException as exc:
-            return _rpc_error(
+            return rpc_error(
                 exc.status_code, -32600, str(exc.detail), {**cors, **(exc.headers or {})}
             )
         try:
             message = json.loads(body)
         except ValueError, RecursionError:
-            return _rpc_error(400, -32700, "Parse error", cors)
+            return rpc_error(400, -32700, "Parse error", cors)
         if not isinstance(message, dict):
-            return _rpc_error(400, -32600, "Send one JSON-RPC message", cors)
+            return rpc_error(400, -32600, "Send one JSON-RPC message", cors)
         if message.get("method") == "subscriptions/listen":
-            return _rpc_error(404, -32601, "Method not found", cors)
-        tool = _called(message, dira=self.settings.dira_enabled)
-        if tool is not None and (missing := tool.scopes - access.scopes):
-            return self._forbidden(missing, access, cors)
-
-        scope[ACCESS_KEY] = access
-        scope[CONTEXT_KEY] = ToolContext(
-            sessions=get_sessionmaker(request),
-            fetcher=get_fetcher(request),
-            limiter=limiter,
-            user_id=access.user_id,
-            counting=self.settings.daily_counts_enabled,
-        )
-        return await self._serve(scope, body, receive, send, cors)
+            return rpc_error(404, -32601, "Method not found", cors)
+        return body, message
 
     async def _serve(
         self, scope: Scope, body: bytes, receive: Receive, send: Send, cors: dict[str, str]
     ) -> Response | None:
         if self.manager is None:
-            return _rpc_error(503, -32000, "Starting up", {"Retry-After": "5", **cors})
+            return rpc_error(503, -32000, "Starting up", {"Retry-After": "5", **cors})
         sent = False
         delivered = False
 
@@ -187,8 +139,85 @@ class MCPEndpoint:
             await self.manager.handle_request(scope, replay, send_with_cors)
         if not sent:
             log.warning("mcp: a request ran past %d s and was dropped", MAX_SECONDS)
-            return _rpc_error(504, -32000, "That took too long. Please try again.", cors)
+            return rpc_error(504, -32000, "That took too long. Please try again.", cors)
         return None
+
+
+class MCPEndpoint(Transport):
+    def __init__(self, settings: Settings) -> None:
+        super().__init__(settings)
+        self.host = urlsplit(settings.issuer).netloc
+        self.metadata = f"{settings.issuer}/.well-known/oauth-protected-resource/mcp"
+        self.scopes = offered_scopes(settings.dira_enabled)
+
+    def server(self, limiter: anyio.CapacityLimiter) -> Server[Any]:
+        return build_server(self.settings, limiter)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        headers = Headers(scope=scope)
+        origin = headers.get("origin")
+        if headers.get("host") != self.host:
+            await Response(status_code=421)(scope, receive, send)
+            return
+        if origin is not None and origin not in self.settings.mcp_origins:
+            await rpc_error(403, -32600, "Origin not allowed", {})(scope, receive, send)
+            return
+        cors = self._cors(origin)
+        if scope["method"] == "OPTIONS" and origin is not None:
+            await Response(status_code=204, headers=cors)(scope, receive, send)
+            return
+        if scope["method"] != "POST":
+            # No GET stream to listen on, and no session to DELETE.
+            await Response(status_code=405, headers={"Allow": "POST", **cors})(scope, receive, send)
+            return
+        try:
+            answer = await self._refuse_or_serve(scope, headers, receive, send, cors)
+        except ClientDisconnect:
+            return
+        except (DBAPIError, PoolTimeout) as exc:
+            # Outside FastAPI's handlers: without this the server would log
+            # the whole traceback, message included.
+            log.error("database error on /mcp: %s", describe_db_error(exc))
+            answer = rpc_error(503, -32000, "Please try again.", {"Retry-After": "5", **cors})
+        if answer is not None:
+            await answer(scope, receive, send)
+
+    async def _refuse_or_serve(
+        self, scope: Scope, headers: Headers, receive: Receive, send: Send, cors: dict[str, str]
+    ) -> Response | None:
+        request = Request(scope, receive)
+        limiter = get_limiter(request)
+        ip = client_ip(request)
+        token = _bearer(headers)
+        access = None
+        if token is not None:
+            access = await run_in_threadpool(
+                check_access, get_sessionmaker(request), self.settings.mcp_resource, token
+            )
+            if access is None and not limiter.hit(BAD_TOKEN_PER_IP, ip):
+                return rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
+        if access is None:
+            return self._unauthorized("authorization" in headers, cors)
+        if not limiter.hit(REQUESTS_PER_USER, str(access.user_id)):
+            return rpc_error(429, -32000, "Too many requests", {"Retry-After": "60", **cors})
+
+        read = await self._message(request, cors)
+        if isinstance(read, Response):
+            return read
+        body, message = read
+        tool = _called(message, dira=self.settings.dira_enabled)
+        if tool is not None and (missing := tool.scopes - access.scopes):
+            return self._forbidden(missing, access, cors)
+
+        scope[ACCESS_KEY] = access
+        scope[CONTEXT_KEY] = ToolContext(
+            sessions=get_sessionmaker(request),
+            fetcher=get_fetcher(request),
+            limiter=limiter,
+            user_id=access.user_id,
+            counting=self.settings.daily_counts_enabled,
+        )
+        return await self._serve(scope, body, receive, send, cors)
 
     def _cors(self, origin: str | None) -> dict[str, str]:
         """For the few allowed web pages. No cookies are ever read here, so
@@ -211,7 +240,7 @@ class MCPEndpoint:
         if sent_one:
             parts.insert(0, 'error="invalid_token"')
         challenge = {"WWW-Authenticate": "Bearer " + ", ".join(parts), **cors}
-        return _rpc_error(401, -32000, "Sign in to connect.", challenge)
+        return rpc_error(401, -32000, "Sign in to connect.", challenge)
 
     def _forbidden(self, missing: frozenset[str], access: Access, cors: dict[str, str]) -> Response:
         """Asks for what's missing and for what it has: a new connection replaces
@@ -224,7 +253,7 @@ class MCPEndpoint:
             f'resource_metadata="{self.metadata}", '
             f'error_description="{told}"'
         )
-        return _rpc_error(403, -32000, told, {"WWW-Authenticate": challenge, **cors})
+        return rpc_error(403, -32000, told, {"WWW-Authenticate": challenge, **cors})
 
 
 def _bearer(headers: Headers) -> str | None:
@@ -243,14 +272,12 @@ def _called(message: dict[str, Any], *, dira: bool) -> Tool | None:
 
 
 class MCPRoute:
-    """Sends /mcp to the endpoint and everything else on to the app."""
+    """Sends each endpoint its own path and everything else on to the app."""
 
-    def __init__(self, app: ASGIApp, *, endpoint: MCPEndpoint) -> None:
+    def __init__(self, app: ASGIApp, *, endpoints: Mapping[str, Transport]) -> None:
         self.app = app
-        self.endpoint = endpoint
+        self.endpoints = endpoints
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope["path"] == "/mcp":
-            await self.endpoint(scope, receive, send)
-            return
-        await self.app(scope, receive, send)
+        endpoint = self.endpoints.get(scope["path"]) if scope["type"] == "http" else None
+        await (endpoint or self.app)(scope, receive, send)

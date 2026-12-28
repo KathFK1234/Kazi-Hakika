@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     # The connector (OAuth server and /mcp, SPEC Phase 3). Off: none of its
     # endpoints exist. Opening accounts to outside AI apps is the owner's call.
     connector_enabled: bool = False
+    # The chat at /ask (SPEC Phase 5), answered by each visitor's own AI account.
+    # Off: no page, no endpoint, and browsers may reach no other service.
+    assistant_enabled: bool = False
     # Browser pages that may call /mcp, besides our own (comma-separated).
     # Claude and ChatGPT call from their servers, which send no Origin.
     mcp_allowed_origins: str = "https://claude.ai,https://chatgpt.com"
@@ -133,6 +136,7 @@ class Settings(BaseSettings):
     @field_validator(
         "dira_enabled",
         "connector_enabled",
+        "assistant_enabled",
         "invite_only",
         "terms_published",
         "daily_counts_enabled",

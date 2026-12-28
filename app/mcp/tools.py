@@ -7,8 +7,9 @@ functions do the work, so limits, checks and SSRF protection are the same.
 """
 
 import uuid
+from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Any, Literal
 
@@ -69,28 +70,83 @@ NOTICE = (
 
 
 @dataclass(frozen=True)
-class ToolContext:
+class CallContext(ABC):
+    """What every tool may use. Who is calling decides how they're counted."""
+
     sessions: sessionmaker[Session]
     fetcher: Fetcher
     limiter: RateLimiter
-    user_id: uuid.UUID
-    counting: bool = False  # DAILY_COUNTS_ENABLED
+    counting: bool = field(default=False, kw_only=True)  # DAILY_COUNTS_ENABLED
 
-    def user_db(self) -> Session:
-        session = self.sessions()
-        set_session_user(session, self.user_id)
-        return session
+    @property
+    @abstractmethod
+    def counted_as(self) -> str:
+        """The key of this caller's rate limits."""
+
+    @property
+    @abstractmethod
+    def actor(self) -> str:
+        """Whose hourly allowance of outbound lookups a check uses."""
+
+    @property
+    @abstractmethod
+    def checks(self) -> Limit:
+        """How many jobs this caller may have checked."""
 
     def system_db(self) -> Session:
         """No identity: public board rows and account tables only."""
         return self.sessions()
 
     def limit(self, limit: Limit) -> None:
-        if not self.limiter.hit(limit, str(self.user_id)):
+        if not self.limiter.hit(limit, self.counted_as):
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Too many requests. Please wait and try again.",
             )
+
+
+@dataclass(frozen=True)
+class ToolContext(CallContext):
+    """A person with an account."""
+
+    user_id: uuid.UUID
+
+    @property
+    def counted_as(self) -> str:
+        return str(self.user_id)
+
+    @property
+    def actor(self) -> str:
+        return f"user:{self.user_id}"
+
+    @property
+    def checks(self) -> Limit:
+        return CHECKS_PER_USER
+
+    def user_db(self) -> Session:
+        session = self.sessions()
+        set_session_user(session, self.user_id)
+        return session
+
+
+@dataclass(frozen=True)
+class VisitorContext(CallContext):
+    """Anyone, known only by address: counted together with what the same
+    address does on the public pages, so this is no way around their limits."""
+
+    address: str
+
+    @property
+    def counted_as(self) -> str:
+        return self.address
+
+    @property
+    def actor(self) -> str:
+        return f"ip:{self.address}"
+
+    @property
+    def checks(self) -> Limit:
+        return checker.CHECKS_PER_IP
 
 
 class _Args(BaseModel):
@@ -309,7 +365,7 @@ def update_application(ctx: ToolContext, args: UpdateArgs) -> dict[str, Any]:
     return {"application": _full(app)}
 
 
-def search_board(ctx: ToolContext, args: SearchArgs) -> dict[str, Any]:
+def search_board(ctx: CallContext, args: SearchArgs) -> dict[str, Any]:
     with ctx.system_db() as db:
         page = board.search_board(
             db,
@@ -329,11 +385,11 @@ def search_board(ctx: ToolContext, args: SearchArgs) -> dict[str, Any]:
     }
 
 
-def check_job(ctx: ToolContext, args: CheckArgs) -> dict[str, Any]:
-    ctx.limit(CHECKS_PER_USER)
+def check_job(ctx: CallContext, args: CheckArgs) -> dict[str, Any]:
+    ctx.limit(ctx.checks)
     body = checker.CheckIn(**args.model_dump())
     with ctx.system_db() as db:
-        result = checker.check_ad(db, ctx.fetcher, ctx.limiter, f"user:{ctx.user_id}", body)
+        result = checker.check_ad(db, ctx.fetcher, ctx.limiter, ctx.actor, body)
     return result.model_dump(mode="json")
 
 
@@ -414,7 +470,7 @@ class Tool:
     title: str
     description: str
     args: type[BaseModel]
-    run: Callable[[ToolContext, Any], dict[str, Any]]
+    run: Callable[[Any, Any], dict[str, Any]]
     scopes: frozenset[str]
     read_only: bool
     # Reaches beyond this person's tracker (the web, the public board).

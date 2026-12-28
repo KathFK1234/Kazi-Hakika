@@ -24,6 +24,7 @@ from app.mcp.tools import (
     CALLS_PER_USER_DAY,
     NOTICE,
     TOOLS,
+    CallContext,
     Tool,
     ToolContext,
     find_tool,
@@ -31,6 +32,7 @@ from app.mcp.tools import (
 )
 from app.services import metrics
 from app.services.oauth import Access
+from app.services.ratelimit import Limit
 
 log = logging.getLogger(__name__)
 
@@ -44,18 +46,18 @@ VERSION = "1.0.0"
 MAX_CONCURRENT_TOOLS = 4
 
 
-def _schema(tool: Tool) -> dict[str, Any]:
+def input_schema(tool: Tool) -> dict[str, Any]:
     schema = tool.args.model_json_schema()
     schema.pop("description", None)
     return schema
 
 
-def _listed(tool: Tool) -> types.Tool:
+def listed(tool: Tool, schema: dict[str, Any] | None = None) -> types.Tool:
     return types.Tool(
         name=tool.name,
         title=tool.title,
         description=tool.description,
-        input_schema=_schema(tool),
+        input_schema=schema or input_schema(tool),
         annotations=types.ToolAnnotations(
             title=tool.title,
             read_only_hint=tool.read_only,
@@ -66,7 +68,7 @@ def _listed(tool: Tool) -> types.Tool:
     )
 
 
-def _text(payload: str, *, error: bool = False) -> types.CallToolResult:
+def text_result(payload: str, *, error: bool = False) -> types.CallToolResult:
     return types.CallToolResult(
         content=[types.TextContent(type="text", text=payload)], is_error=error
     )
@@ -86,41 +88,52 @@ def run_tool(tool: Tool, ctx: ToolContext, access: Access, arguments: Any) -> ty
     logs arguments, results or who it was."""
     if missing := tool.scopes - access.scopes:
         # app.mcp.endpoint already answered this with a 403 challenge.
-        return _text(permission_needed(missing), error=True)
+        return text_result(permission_needed(missing), error=True)
     if access.user_id != ctx.user_id:
-        return _text("This connection doesn't have permission for that.", error=True)
-    try:
-        ctx.limit(CALLS_PER_USER)
-        ctx.limit(CALLS_PER_USER_DAY)
-        args = tool.args.model_validate(arguments or {})
-        result = tool.run(ctx, args)
-    except ValidationError as exc:
-        return _text(_problem(exc), error=True)
-    except HTTPException as exc:
-        return _text(str(exc.detail), error=True)
-    except DBAPIError as exc:
-        if is_unstorable(exc):
-            return _text(UNSTORABLE, error=True)
-        log.error("database error in tool %s: %s", tool.name, describe_db_error(exc))
-        return _text("Something went wrong. Please try again.", error=True)
-    except Exception as exc:
-        log.error("tool %s failed: %s", tool.name, type(exc).__name__)
-        return _text("Something went wrong. Please try again.", error=True)
+        return text_result("This connection doesn't have permission for that.", error=True)
+    result = attempt(tool, ctx, arguments, (CALLS_PER_USER, CALLS_PER_USER_DAY))
+    if isinstance(result, types.CallToolResult):
+        return result
     if not tool.dira:  # Dira is never counted in any statistics.
         metrics.count(ctx.counting, ctx.sessions, metrics.tool(tool.name))
         if tool.counts_as:
             metrics.count(ctx.counting, ctx.sessions, tool.counts_as)
-    data = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
-    return _text(f"{NOTICE}\n{data}")
+    return text_result(f"{NOTICE}\n{compact(result)}")
 
 
-def build_server(settings: Settings) -> Server[Any]:
-    limiter = anyio.CapacityLimiter(MAX_CONCURRENT_TOOLS)
+def attempt(
+    tool: Tool, ctx: CallContext, arguments: Any, limits: tuple[Limit, ...]
+) -> dict[str, Any] | types.CallToolResult:
+    """What the tool returned, or its refusal in words for the person."""
+    try:
+        for limit in limits:
+            ctx.limit(limit)
+        args = tool.args.model_validate(arguments or {})
+        return tool.run(ctx, args)
+    except ValidationError as exc:
+        return text_result(_problem(exc), error=True)
+    except HTTPException as exc:
+        return text_result(str(exc.detail), error=True)
+    except DBAPIError as exc:
+        if is_unstorable(exc):
+            return text_result(UNSTORABLE, error=True)
+        log.error("database error in tool %s: %s", tool.name, describe_db_error(exc))
+        return text_result("Something went wrong. Please try again.", error=True)
+    except Exception as exc:
+        log.error("tool %s failed: %s", tool.name, type(exc).__name__)
+        return text_result("Something went wrong. Please try again.", error=True)
+
+
+def compact(data: dict[str, Any]) -> str:
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
+def build_server(settings: Settings, limiter: anyio.CapacityLimiter) -> Server[Any]:
     dira = settings.dira_enabled
     rules = coaching_rules(dira)
     # The same for everyone: built once, not from every model per request.
     listing = types.ListToolsResult(
-        tools=[_listed(t) for name, t in TOOLS.items() if find_tool(name, dira=dira)]
+        tools=[listed(t) for name, t in TOOLS.items() if find_tool(name, dira=dira)]
     )
     schemas = {t.name: t.input_schema for t in listing.tools}
 

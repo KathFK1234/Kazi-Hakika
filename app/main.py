@@ -4,10 +4,12 @@ import html
 import logging
 import sys
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from anyio import CapacityLimiter
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -47,6 +49,9 @@ from app.routers import (
 )
 from app.services.ratelimit import RateLimiter
 
+if TYPE_CHECKING:
+    from app.mcp.endpoint import Transport
+
 STATIC_DIR = Path(__file__).parent / "static"
 
 
@@ -67,19 +72,30 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
     settings = settings or get_settings()
     configure_logging(settings)
 
-    endpoint = None
+    # Imported only when on: the MCP SDK costs start-up time and memory.
+    endpoints: dict[str, Transport] = {}
     if settings.connector_enabled:
-        # Imported only when on: the MCP SDK costs start-up time and memory.
-        from app.mcp.endpoint import MCPEndpoint, MCPRoute
+        from app.mcp.endpoint import MCPEndpoint
 
-        endpoint = MCPEndpoint(settings)
+        endpoints["/mcp"] = MCPEndpoint(settings)
+    if settings.assistant_enabled:
+        from app.mcp.assistant import PUBLIC_PATH, PublicAssistant
+
+        endpoints[PUBLIC_PATH] = PublicAssistant(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        if endpoint is None:
+        if not endpoints:
             yield
             return
-        async with endpoint.run():
+        from app.mcp.server import MAX_CONCURRENT_TOOLS
+
+        # One for all of them: with everything on, still only so many tools at
+        # once, and the pages keep the rest of the threads and connections.
+        tools = CapacityLimiter(MAX_CONCURRENT_TOOLS)
+        async with AsyncExitStack() as running:
+            for endpoint in endpoints.values():
+                await running.enter_async_context(endpoint.run(tools))
             yield
 
     app = FastAPI(
@@ -116,8 +132,10 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
 
     _mount_frontend(app, settings, static_dir)
 
-    if endpoint is not None:
-        app.add_middleware(MCPRoute, endpoint=endpoint)
+    if endpoints:
+        from app.mcp.endpoint import MCPRoute
+
+        app.add_middleware(MCPRoute, endpoints=endpoints)
     # Outermost last: the size cap runs before anything reads the body.
     app.add_middleware(SameOriginMiddleware, allowed_origins=_allowed_origins(settings))
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)

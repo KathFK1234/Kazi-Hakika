@@ -116,6 +116,20 @@
   text-align: center;
 }
 
+/* On the narrowest phones: one line for the hint while Stop stands beside it,
+   and room for the word that says a change was approved. */
+.ask-page .aic-composer textarea::placeholder {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+@media (max-width: 22em) {
+  .ask-page .aic-tool {
+    flex-wrap: wrap;
+  }
+}
+
 /* Results are the site's own cards, inside the chat. */
 .ask-page .aic-results .verdict {
   margin-top: 0.75rem;

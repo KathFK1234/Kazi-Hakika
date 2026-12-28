@@ -4,7 +4,7 @@
 
 A free job-application tracker with a community board of verified roles, built first for tech job seekers in Kenya. *Kazi hakika* means "verified work" in Kiswahili. The platform never promises anyone a job: it helps you keep track of your applications and spot fake ads.
 
-> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot. Built but switched off: Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
+> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot. Built but switched off: Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), the chat about the board (`ASSISTANT_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
 
 ## See it
 
@@ -25,6 +25,7 @@ Made-up demo data (fictional companies, example.com links). There is no shared d
 - Export everything as JSON, and delete your account for good.
 - Context pack: a button that copies Markdown (coaching rules, pipeline summary, the role you picked) to paste into any chatbot. Nothing is sent anywhere. The same rules download as a file, and `/connect` explains both.
 - Connector (off until `CONNECTOR_ENABLED` is set): an OAuth 2.1 server and an MCP endpoint at `/mcp`, so a person's own Claude or ChatGPT can read and, with permission, update their tracker. `/connected-apps` lists and disconnects apps.
+- Ask Kazi Hakika (`/ask`, off until `ASSISTANT_ENABLED` is set): a chat that searches the board and checks job ads, answered by the visitor's own AI account ([how it works](#ask-kazi-hakika)).
 
 ## Principles
 
@@ -69,6 +70,34 @@ uvicorn app.main:app --reload
 ```
 
 Open http://localhost:8000. For frontend work, run `npm run dev` in `web/` (it proxies `/api` to port 8000).
+
+### Ask Kazi Hakika
+
+![The chat: open roles from the board as links, then a pasted ad our checks mark as likely a scam](docs/screenshots/ask.png)
+
+A chat on `/ask`, built with [AI Connect](https://github.com/TensorPass/aiconnect) and off until `ASSISTANT_ENABLED=true`. We run no AI model and pay for none: the visitor connects their own AI account.
+
+How a question travels:
+
+1. The browser sends the question, our instructions and the list of tools to the visitor's own AI, not to our server.
+2. The AI may ask for one of two tools: `search_board` or `check_job`. The browser calls our public endpoint, `POST /api/assistant/public/mcp`, which needs no account and can't read one.
+3. The server answers with the same board and the same checks as `/board` and `/check`, on the same counters for each address. It keeps nothing.
+4. The browser hands the result to the AI, which writes the answer. The page also shows our own check result beside it.
+
+What keeps it safe, as the AI can be wrong or misled by a planted ad:
+
+- Answers may link only to this site and to addresses the board returned. An answer with any other link is stopped, and a link a check flagged won't open.
+- `check_job` opens only an address the visitor typed or the board returned, so an ad can't make the AI send the conversation somewhere inside a link. AI Connect's `mcp-check.mjs` still reports one finding, "check_job.url takes an address": it reads the tool's fields and can't see this guard in the page. That is known and accepted; every other check passes (`tests/assistant_calls.json` holds the calls).
+- The page policy (CSP) allows AI Connect's addresses only while the chat is on.
+
+The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answers a day and TensorPass's sign-in. It is empty for now; the visitor's own account works without it.
+
+To try it with a scripted AI, made-up roles and no cost, build the frontend, then run the browser tests against a scratch site (they need Google Chrome):
+
+```bash
+TEST_ADMIN_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres python -m tests.ask_site 8123 &
+(cd web && npm run test:e2e)
+```
 
 ### Privacy model
 

@@ -80,7 +80,8 @@ def verify_email(brand: Brand, to: str, handle: str, token: str) -> EmailMessage
         [
             hello(handle),
             "Confirm this email address to turn on deadline reminders. "
-            "The link works for 24 hours.",
+            "The link works for 20 minutes. If it has run out, sign in and send a new one "
+            "from Settings.",
             "If you didn't sign up, ignore this email.",
         ],
         ("Confirm my email", url),

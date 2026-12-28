@@ -71,6 +71,33 @@ describe('signed out', () => {
     })
     expect(window.location.hash).toBe('')
   })
+
+  it.each([
+    ['signed out', null],
+    ['signed in', { ...ME, email_verified: false }],
+    ['signed in and confirmed', { ...ME, email_verified: true }],
+  ])('says how to get a new link when this one has expired (%s)', async (who, me) => {
+    window.history.replaceState(null, '', '/verify-email#token=abcdefghijklmnopqrstuvwxyz')
+    mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': me ?? (() => ({ status: 401 })),
+      'POST /api/auth/verify-email': () => ({ status: 400, body: { detail: 'This link has expired or was already used.' } }),
+      'POST /api/auth/login': { csrf_token: 'c' },
+      'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
+    })
+    renderAt('/verify-email')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This link has expired')
+    const page = within(screen.getByRole('main'))
+    if (who === 'signed out') {
+      await userEvent.click(await page.findByRole('link', { name: 'sign in' }))
+      expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    } else if (who === 'signed in') {
+      expect(await page.findByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    } else {
+      expect(await page.findByText(/already confirmed/)).toBeInTheDocument()
+      expect(page.queryByText(/new link/)).toBeNull()
+    }
+  })
 })
 
 describe('tracker', () => {

@@ -67,7 +67,10 @@ def test_when_the_days_emails_are_used_up_it_does(
 def test_when_it_goes_out(client: TestClient, outbox: list[EmailMessage]) -> None:
     me = _signed_up(client)
     r = me.post(PATH)
-    assert (r.status_code, r.json()["detail"]) == (202, "Check your email.")
+    assert (r.status_code, r.json()["detail"]) == (
+        202,
+        "Check your email. The link works for 20 minutes.",
+    )
     assert len(outbox) == 2
 
 

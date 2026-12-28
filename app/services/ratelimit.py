@@ -78,5 +78,8 @@ SIGNUP_PER_IP = Limit("signup-ip", 5, 3600)
 SIGNUP_EMAIL_PER_ADDRESS = Limit("signup-email", 1, 86400)
 RESET_PER_IP = Limit("reset-ip", 5, 3600)
 RESET_PER_EMAIL = Limit("reset-email", 3, 3600)
-VERIFY_RESEND_PER_USER = Limit("verify-resend", 3, 86400)
+# A link works for 20 minutes: someone whose mail is slow can ask again as each
+# one runs out, and isn't shut out until tomorrow after three.
+VERIFY_RESEND_PER_USER = Limit("verify-resend", 3, 3600)
+VERIFY_RESEND_PER_USER_DAY = Limit("verify-resend-day", 6, 86400)
 TOKEN_USE_PER_IP = Limit("token-use-ip", 20, 3600)

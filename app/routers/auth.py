@@ -46,6 +46,7 @@ from app.services.ratelimit import (
     SIGNUP_PER_IP,
     TOKEN_USE_PER_IP,
     VERIFY_RESEND_PER_USER,
+    VERIFY_RESEND_PER_USER_DAY,
 )
 from app.services.sessions import clear_session_cookie, start_session
 from app.services.tokens import hash_token, new_token
@@ -53,7 +54,8 @@ from app.services.tokens import hash_token, new_token
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-VERIFY_TTL = timedelta(hours=24)
+# The email, the sign-up page and /privacy state both times.
+VERIFY_TTL = timedelta(minutes=20)
 RESET_TTL = timedelta(hours=1)
 PASSWORD_MIN, PASSWORD_MAX = 10, 128
 CHECK_EMAIL = {"detail": "Check your email to finish signing up."}
@@ -125,7 +127,9 @@ class MeOut(BaseModel):
 
 
 def _issue_token(db: Session, user_id: object, purpose: str, ttl: timedelta) -> str:
-    # One live token per purpose: issuing a new one retires the old.
+    # One live token per purpose: issuing a new one retires the old. The person's
+    # row is locked first, so two asked for together can't both stay live.
+    db.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
     db.execute(delete(AuthToken).where(AuthToken.user_id == user_id, AuthToken.purpose == purpose))
     token = new_token()
     db.add(
@@ -282,7 +286,9 @@ def verify_email(body: TokenIn, request: Request, db: SystemDb) -> dict[str, str
     if user is None:
         db.rollback()
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, detail="This link has expired or was already used."
+            status.HTTP_400_BAD_REQUEST,
+            detail="This link has expired or was already used. "
+            "Links work for 20 minutes, and only the newest one works.",
         )
     user.email_verified_at = user.email_verified_at or datetime.now(UTC)
     db.commit()
@@ -294,6 +300,7 @@ def resend_verification(
     auth: AuthDep, request: Request, db: SystemDb, mailer: MailerDep, settings: SettingsDep
 ) -> dict[str, str]:
     enforce(request, VERIFY_RESEND_PER_USER, str(auth.user_id))
+    enforce(request, VERIFY_RESEND_PER_USER_DAY, str(auth.user_id))
     user = db.get(User, auth.user_id)
     if user is None or user.email_verified_at is not None:
         return {"detail": "Your email is already confirmed."}
@@ -303,7 +310,7 @@ def resend_verification(
     sent = mailer.send(email_templates.verify_email(brand, user.email, user.handle, token))
     if sent is not Sent.YES:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=NOT_SENT[sent])
-    return {"detail": "Check your email."}
+    return {"detail": "Check your email. The link works for 20 minutes."}
 
 
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)

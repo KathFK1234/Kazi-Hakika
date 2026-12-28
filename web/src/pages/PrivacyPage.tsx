@@ -158,7 +158,7 @@ export function PrivacyPage() {
             without use. The app&apos;s own registration, which holds nothing about you, goes about a week after the last person disconnects (Claude&apos;s and ChatGPT&apos;s stay).
           </li>
         )}
-        <li>Sign-ins expire after 14 days; confirmation and reset links after 24 hours and 1 hour.</li>
+        <li>Sign-ins expire after 14 days; confirmation and reset links after 20 minutes and 1 hour.</li>
       </ul>
 
       <h2>Your choices</h2>

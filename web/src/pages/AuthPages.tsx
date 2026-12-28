@@ -1,7 +1,7 @@
 import { useTitle } from '../useTitle'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { api } from '../api'
+import { api, type Me } from '../api'
 import { useAuth } from '../auth-context'
 import { useFeatures } from '../features'
 import { comeBackTo } from '../comeBack'
@@ -85,13 +85,13 @@ export function SignupPage() {
     return (
       <section className="auth-card">
         <h1>Check your email</h1>
-        <p>{done} The link works for 24 hours.</p>
+        <p>{done} The link works for 20 minutes.</p>
         <p>
           You can{' '}
           <Link to="/login" state={state}>
             sign in
           </Link>{' '}
-          straight away. Once your email is confirmed, reminders start and you can choose your public handle in
+          straight away, and send a new link from Settings if this one runs out. Once your email is confirmed, reminders start and you can choose your public handle in
           Settings.
         </p>
       </section>
@@ -167,9 +167,36 @@ function clearHash() {
   window.history.replaceState(null, '', window.location.pathname)
 }
 
+/** What to do about a link that doesn't work. */
+function NewLink({ me }: { me: Me | null }) {
+  if (me?.email_verified) {
+    return (
+      <p>
+        Your email is already confirmed. <Link to="/">Go to your tracker</Link>
+      </p>
+    )
+  }
+  if (me) {
+    return (
+      <p>
+        To get a new link, go to <Link to="/settings">Settings</Link> and press “Send a new confirmation link”.
+      </p>
+    )
+  }
+  return (
+    <p>
+      To get a new link,{' '}
+      <Link to="/login" state={{ from: '/settings' }}>
+        sign in
+      </Link>{' '}
+      first. Then press “Send a new confirmation link” in Settings.
+    </p>
+  )
+}
+
 export function VerifyEmailPage() {
   useTitle('Confirm your email')
-  const { refresh } = useAuth()
+  const { me, loading, refresh } = useAuth()
   const [token] = useState(tokenFromHash)
   const [state, setState] = useState<'working' | 'done' | 'failed'>(token ? 'working' : 'failed')
   const [message, setMessage] = useState(
@@ -205,9 +232,7 @@ export function VerifyEmailPage() {
       {state === 'failed' && (
         <>
           <FormError message={message} />
-          <p>
-            Signed in? You can send a new link from <Link to="/settings">Settings</Link>.
-          </p>
+          {!loading && <NewLink me={me} />}
         </>
       )}
     </section>

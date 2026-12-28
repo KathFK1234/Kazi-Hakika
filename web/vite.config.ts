@@ -33,6 +33,30 @@ function devCallback(): Plugin {
   }
 }
 
+// Without this the browser learns of the font only after the styles, and the
+// text is drawn twice. The one file every page needs; the rest load on demand.
+function preloadFont(): Plugin {
+  return {
+    name: 'kazi-preload-font',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, { bundle, path }) {
+        if (path !== '/index.html') return
+        const font = Object.keys(bundle ?? {}).find((file) => /-latin-wght-normal-.*\.woff2$/.test(file))
+        if (!font) throw new Error('The Latin font file is missing from the build')
+        return [
+          {
+            tag: 'link',
+            attrs: { rel: 'preload', href: `/${font}`, as: 'font', type: 'font/woff2', crossorigin: true },
+            injectTo: 'head',
+          },
+        ]
+      },
+    },
+  }
+}
+
 // Scripts and styles are packed once, here, as hard as it goes: the server only
 // picks the file a browser can read (PackedAssets in app/main.py).
 function packAssets(): Plugin {
@@ -56,7 +80,7 @@ function packAssets(): Plugin {
 
 // The build goes straight into the FastAPI package, which serves it.
 export default defineConfig({
-  plugins: [react(), devPlaceholders(), devCallback(), packAssets()],
+  plugins: [react(), devPlaceholders(), devCallback(), preloadFont(), packAssets()],
   build: {
     outDir: '../app/static',
     emptyOutDir: true,

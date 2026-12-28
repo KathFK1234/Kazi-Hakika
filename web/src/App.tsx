@@ -1,10 +1,8 @@
-import { lazy, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { api, type Meta } from './api'
 import { AuthProvider } from './auth'
-import { FormError } from './components/Field'
-import { Icon, type IconName } from './components/Icon'
-import { ThemeSwitch } from './components/ThemeSwitch'
+import { Pane, VisitorBar } from './components/Frame'
 import { Unsure } from './components/Unsure'
 import { useAuth } from './auth-context'
 import { AdminPage } from './pages/AdminPage'
@@ -90,114 +88,6 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return children
 }
 
-function Item({ to, icon, end, children }: { to: string; icon: IconName; end?: boolean; children: ReactNode }) {
-  return (
-    <NavLink to={to} end={end}>
-      <Icon name={icon} />
-      <span>{children}</span>
-    </NavLink>
-  )
-}
-
-/** The left pane. On a phone the same three parts sit elsewhere: the name on
- *  top, the main places in a bar at the bottom, the rest behind Menu. */
-function Pane({ meta, dira }: { meta: Meta; dira: boolean }) {
-  const { me, logout } = useAuth()
-  const navigate = useNavigate()
-  const { key } = useLocation()
-  const [stuck, setStuck] = useState(false)
-  // The page Menu was opened on, so going anywhere closes it.
-  const [openOn, setOpenOn] = useState<string | null>(null)
-  const open = openOn === key
-  const menu = useRef<HTMLButtonElement>(null)
-
-  function signOut() {
-    setStuck(false)
-    logout().then(
-      () => navigate('/login'),
-      () => setStuck(true),
-    )
-  }
-
-  function close(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !open) return
-    setOpenOn(null)
-    menu.current?.focus()
-  }
-
-  return (
-    <header className="pane" onKeyDown={close}>
-      <div className="pane-top">
-        <div>
-          <Link to="/" className="brand">
-            {meta.name}
-          </Link>
-          <p className="tagline">{meta.tagline}</p>
-        </div>
-        <button
-          ref={menu}
-          type="button"
-          className="pane-menu"
-          aria-expanded={open}
-          aria-controls="pane-more"
-          onClick={() => setOpenOn(open ? null : key)}
-        >
-          <Icon name="menu" />
-          Menu
-        </button>
-      </div>
-      <nav aria-label="Main" className="pane-main">
-        {me && (
-          <Item to="/" end icon="applications">
-            Applications
-          </Item>
-        )}
-        <Item to="/board" icon="board">
-          Board
-        </Item>
-        <Item to="/check" icon="check">
-          Check a job
-        </Item>
-        {me && dira && (
-          <Item to="/dira" icon="dira">
-            Dira
-          </Item>
-        )}
-        {me?.is_admin && (
-          <Item to="/admin" icon="moderation">
-            Moderation
-          </Item>
-        )}
-        {!me && (
-          <>
-            <Item to="/login" icon="signin">
-              Sign in
-            </Item>
-            <Item to="/signup" icon="signup">
-              Create account
-            </Item>
-          </>
-        )}
-      </nav>
-      <div id="pane-more" className="pane-more" data-open={open}>
-        {me && (
-          <nav aria-label="Account">
-            <Item to="/settings" icon="settings">
-              Settings
-            </Item>
-            <button type="button" className="link" onClick={signOut}>
-              <Icon name="signout" />
-              <span>Sign out</span>
-            </button>
-          </nav>
-        )}
-        <ThemeSwitch />
-        <FormError message={me && stuck ? "We couldn't sign you out, so you're still signed in. Please try again." : null} />
-      </div>
-    </header>
-  )
-}
-
 function UnverifiedBanner() {
   const { me } = useAuth()
   if (!me || me.email_verified) return null
@@ -231,7 +121,9 @@ function useFocusMainOnNavigate() {
       first.current = false
       return
     }
-    document.getElementById('main')?.focus()
+    // From its very top: by itself, the focus would scroll the heading under the bar.
+    document.getElementById('main')?.focus({ preventScroll: true })
+    document.documentElement.scrollTop = 0
   }, [pathname])
 }
 
@@ -246,15 +138,28 @@ export function AppRoutes() {
   const email = meta.features?.email ?? null
   const links = meta.links ?? NO_LINKS
   const tips = Boolean(links.tip_kenya || links.tip_international)
+  const { me, loading } = useAuth()
+  const front = useLocation().pathname === '/' && !me
   useFocusMainOnNavigate()
+  // Until it is known who is here, neither frame is right: showing one and
+  // then the other would move the whole page. The page loads meanwhile.
+  const frame = loading ? 'wait' : me ? 'pane' : 'bar'
   return (
     <FeaturesContext.Provider value={{ dira, connector, assistant, invite_only, terms, counts, email }}>
     <LinksContext.Provider value={links}>
-    <div className="shell">
+    <div className={`shell${front ? ' front' : ''}`} data-frame={frame}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <Pane meta={meta} dira={dira} />
+      {loading ? (
+        <p className="splash" aria-hidden="true">
+          {meta.name}
+        </p>
+      ) : me ? (
+        <Pane meta={meta} dira={dira} admin={me.is_admin} />
+      ) : (
+        <VisitorBar meta={meta} />
+      )}
       <div className="page">
         <UnverifiedBanner />
         <main id="main" tabIndex={-1}>

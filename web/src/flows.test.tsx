@@ -348,7 +348,7 @@ describe('account', () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut })
     renderAt('/')
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Keep every job application in one place' }),
+      await screen.findByRole('heading', { level: 1, name: 'Track every role. Spot the fakes.' }),
     ).toBeInTheDocument()
     // Set by an effect, which may run just after the heading appears.
     await waitFor(() => expect(document.title).toBe('Job application tracker · Kazi Hakika'))
@@ -360,7 +360,13 @@ describe('account', () => {
     expect(within(account).getByRole('link', { name: 'Check a job' })).toHaveAttribute('href', '/check')
     expect(within(account).getByRole('link', { name: 'Board' })).toHaveAttribute('href', '/board')
     expect(within(account).queryByRole('link', { name: 'Applications' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Coming next' })).toBeInTheDocument()
+    // What a visitor needs before trusting us with anything, on the first screen.
+    const opening = within(screen.getByRole('region', { name: /Track every role/ }))
+    expect(opening.getByText(/No CV. No phone number. We never apply for you./)).toBeInTheDocument()
+    expect(opening.getByText(/A free job tracker/)).toBeInTheDocument()
+    expect(opening.getByRole('link', { name: 'How we handle your data' })).toHaveAttribute('href', '/privacy')
+    expect(opening.getByRole('link', { name: 'Check a job ad' })).toHaveAttribute('href', '/check')
+    expect(screen.getByText('What is coming next?')).toBeInTheDocument()
     expect(screen.getByText('Being built now; not available yet.')).toBeInTheDocument()
 
     await userEvent.click(within(account).getByRole('link', { name: 'Create account' }))

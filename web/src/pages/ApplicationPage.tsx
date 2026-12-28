@@ -6,6 +6,7 @@ import { api, STAGE_LABELS, STAGES, type ApplicationDetail, type ApplicationInpu
 import { ContextPackButton } from '../components/ContextPack'
 import { Field, FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
+import { StageMark } from '../components/StageMark'
 import { LearningPrompt } from '../components/LearningPrompt'
 import { formatDate } from '../dates'
 import { useFeatures } from '../features'
@@ -73,6 +74,8 @@ export function ApplicationPage() {
   const [moreOpen, setMoreOpen] = useState(false)
   // A mistake in one of the folded fields is never out of sight either.
   const moreWrong = ['applied_on', 'salary_note', 'tags'].some((name) => fieldError(problem, name))
+  const [basicsOpen, setBasicsOpen] = useState(false)
+  const basicsWrong = ['role_title', 'company_name', 'job_url'].some((name) => fieldError(problem, name))
   const stageId = useId()
   const notesId = useId()
 
@@ -148,28 +151,49 @@ export function ApplicationPage() {
     )
   }
 
+  // First when adding; folded after that, when the stage and the notes are
+  // what changes and the page's top already says which role this is.
+  const basics = (
+    <>
+      <Field label="Role title" name="role_title" error={fieldError(problem, 'role_title')} required maxLength={200} value={form.role_title} onChange={(e) => set('role_title', e.target.value)} />
+      <Field label="Company" name="company_name" error={fieldError(problem, 'company_name')} required maxLength={200} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} />
+      <Field
+        label="Job link"
+        name="job_url"
+        error={fieldError(problem, 'job_url')}
+        type="url"
+        inputMode="url"
+        placeholder="https://"
+        maxLength={2048}
+        value={form.job_url ?? ''}
+        onChange={(e) => set('job_url', orNull(e.target.value))}
+      />
+    </>
+  )
+
   return (
     <section className={detail ? 'with-side' : undefined}>
       <div className="form-page">
         <p>
           <Link to="/">← My applications</Link>
         </p>
-        <h1>{isNew ? 'Add a role' : 'Edit role'}</h1>
-        {detail && <JobLink url={detail.job_url} />}
+        {detail ? (
+          <div className="role-top">
+            <h1>{detail.role_title}</h1>
+            <div className="role-line">
+              <span>{detail.company_name}</span>
+              <span className="stage">
+                <StageMark stage={detail.stage} />
+                {STAGE_LABELS[detail.stage]}
+              </span>
+              <JobLink url={detail.job_url} />
+            </div>
+          </div>
+        ) : (
+          <h1>Add a role</h1>
+        )}
         <form onSubmit={save} noValidate>
-          <Field label="Role title" name="role_title" error={fieldError(problem, 'role_title')} required maxLength={200} value={form.role_title} onChange={(e) => set('role_title', e.target.value)} />
-          <Field label="Company" name="company_name" error={fieldError(problem, 'company_name')} required maxLength={200} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} />
-          <Field
-            label="Job link"
-            name="job_url"
-            error={fieldError(problem, 'job_url')}
-            type="url"
-            inputMode="url"
-            placeholder="https://"
-            maxLength={2048}
-            value={form.job_url ?? ''}
-            onChange={(e) => set('job_url', orNull(e.target.value))}
-          />
+          {isNew && basics}
           <div className="field-row">
             <div className="field">
               <label htmlFor={stageId}>Stage</label>
@@ -197,6 +221,12 @@ export function ApplicationPage() {
               {form.notes.length.toLocaleString()} / {NOTES_MAX.toLocaleString()} characters. Don't paste your CV here; keep it to notes about this role.
             </p>
           </div>
+          {!isNew && (
+            <details className="more-fields" open={basicsOpen || basicsWrong} onToggle={(e) => setBasicsOpen(e.currentTarget.open)}>
+              <summary>Title, company and link</summary>
+              {basics}
+            </details>
+          )}
           <details className="more-fields" open={moreOpen || moreWrong} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
             <summary>Applied date, salary and tags</summary>
             <Field label="Applied on" name="applied_on" error={fieldError(problem, 'applied_on')} type="date" value={form.applied_on ?? ''} onChange={(e) => set('applied_on', orNull(e.target.value))} />
@@ -241,8 +271,11 @@ export function ApplicationPage() {
               <ol className="stage-history">
                 {detail.events.map((e) => (
                   <li key={`${e.at}-${e.to_stage}`}>
+                    <StageMark stage={e.to_stage} />
+                    <span>
                     {new Date(e.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}: {e.from_stage ? `${STAGE_LABELS[e.from_stage]} → ` : 'Added as '}
                     {STAGE_LABELS[e.to_stage]}
+                    </span>
                   </li>
                 ))}
               </ol>

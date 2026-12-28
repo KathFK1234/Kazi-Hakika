@@ -1,62 +1,136 @@
+/* Colours live here and nowhere else, as two themes of one place: morning
+   (light) and dusk (dark). tokens.test.ts holds every pair to WCAG AA and the
+   two dark blocks to each other. */
 :root {
-  --bg: #f6f8fb;
-  --surface: #ffffff;
-  --surface-2: #eaeff6;
-  --text: #1b2430;
-  --muted: #5a6472;
-  --accent: #2457c5;
+  --bg: #fbf5ec;
+  --surface: #fffdf9;
+  --surface-2: #f5e8d7;
+  --text: #2b1a10;
+  --muted: #6d5443;
+  --accent: #ad3f10;
   --accent-text: #ffffff;
-  --border: #d5dce6;
-  --control-border: #7a8594;
-  --danger: #b3261e;
-  --warn: #8a5300;
-  --ok: #1e7b4f;
-  --focus: #1a4fb0;
-  --radius: 10px;
+  --accent-soft: #fbe0cd;
+  --border: #e8d8c3;
+  --control-border: #8f755f;
+  --danger: #a5123f;
+  --danger-soft: #fbe1e6;
+  --warn: #7d4e00;
+  --warn-soft: #fcebc4;
+  --ok: #0f6a4b;
+  --ok-soft: #d8f0e2;
+  --focus: #7a2c0b;
+  --saved: #55607a;
+  --applied: #6a45a8;
+  --screening: #0b6a79;
+  --interview: #9a5600;
+  --offer: #0f6a4b;
+  --rejected: #a5123f;
+  --withdrawn: #6d5443;
+  --bar: rgb(251 245 236 / 0.88);
+  --shadow: 0 1px 2px rgb(74 40 16 / 0.05), 0 10px 30px rgb(74 40 16 / 0.07);
+  /* The opening's sky, sun and hills, far to near. */
+  --sky-1: #fbf5ec;
+  --sky-2: #ffe3c2;
+  --sun: #ffb45e;
+  --hill-1: #f4bd8b;
+  --hill-2: #dd8a56;
+  --hill-3: #a8532c;
+  --hill-4: #5a2a17;
+  --radius: 14px;
   color-scheme: light dark;
-  font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
+  font-family: 'Plus Jakarta Sans Variable', 'Jakarta Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.55;
 }
 
 /* Dark tokens apply when the device prefers dark and no theme is chosen,
    or when the user picks Dark (data-theme, set by public/theme.js). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0f1419;
-    --surface: #171d24;
-    --surface-2: #212934;
-    --text: #e6eaf0;
-    --muted: #a3adba;
-    --accent: #8ab4f8;
-    --accent-text: #0b1a33;
-    --border: #2e3744;
-    --control-border: #7d8899;
-    --danger: #f2a49c;
-    --warn: #e8b85a;
-    --ok: #6fd3a0;
-    --focus: #aecbfa;
+    --bg: #18100b;
+    --surface: #221812;
+    --surface-2: #33241a;
+    --text: #f9ede1;
+    --muted: #ccb39e;
+    --accent: #ffb066;
+    --accent-text: #2b1400;
+    --accent-soft: #4a2c17;
+    --border: #443122;
+    --control-border: #a1836c;
+    --danger: #ff9eb2;
+    --danger-soft: #4b1a27;
+    --warn: #f3cd66;
+    --warn-soft: #43320f;
+    --ok: #84e0b4;
+    --ok-soft: #153c2c;
+    --focus: #ffd9a8;
+    --saved: #b4c0dc;
+    --applied: #d0b4ff;
+    --screening: #86d6e3;
+    --interview: #ffc46b;
+    --offer: #84e0b4;
+    --rejected: #ff9eb2;
+    --withdrawn: #ccb39e;
+    --bar: rgb(24 16 11 / 0.88);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.28);
+    --sky-1: #18100b;
+    --sky-2: #4a2010;
+    --sun: #b04810;
+    --hill-1: #6b2f17;
+    --hill-2: #4a2012;
+    --hill-3: #2f160d;
+    --hill-4: #150c08;
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #0f1419;
-  --surface: #171d24;
-  --surface-2: #212934;
-  --text: #e6eaf0;
-  --muted: #a3adba;
-  --accent: #8ab4f8;
-  --accent-text: #0b1a33;
-  --border: #2e3744;
-  --control-border: #7d8899;
-  --danger: #f2a49c;
-  --warn: #e8b85a;
-  --ok: #6fd3a0;
-  --focus: #aecbfa;
+  --bg: #18100b;
+  --surface: #221812;
+  --surface-2: #33241a;
+  --text: #f9ede1;
+  --muted: #ccb39e;
+  --accent: #ffb066;
+  --accent-text: #2b1400;
+  --accent-soft: #4a2c17;
+  --border: #443122;
+  --control-border: #a1836c;
+  --danger: #ff9eb2;
+  --danger-soft: #4b1a27;
+  --warn: #f3cd66;
+  --warn-soft: #43320f;
+  --ok: #84e0b4;
+  --ok-soft: #153c2c;
+  --focus: #ffd9a8;
+  --saved: #b4c0dc;
+  --applied: #d0b4ff;
+  --screening: #86d6e3;
+  --interview: #ffc46b;
+  --offer: #84e0b4;
+  --rejected: #ff9eb2;
+  --withdrawn: #ccb39e;
+  --bar: rgb(24 16 11 / 0.88);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.28);
+  --sky-1: #18100b;
+  --sky-2: #4a2010;
+  --sun: #b04810;
+  --hill-1: #6b2f17;
+  --hill-2: #4a2012;
+  --hill-3: #2f160d;
+  --hill-4: #150c08;
   color-scheme: dark;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
+}
+
+/* Arial made as wide as our own letters, so nothing moves when they arrive. */
+@font-face {
+  font-family: 'Jakarta Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 104%;
+  ascent-override: 100%;
+  descent-override: 21%;
+  line-gap-override: 0%;
 }
 
 * {
@@ -71,6 +145,14 @@ body {
 
 a {
   color: var(--accent);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+/* While a page loads its own data, the footer waits below the window, so it
+   doesn't jump when the page fills. */
+main:has(p[aria-busy='true']) {
+  min-height: 100svh;
 }
 
 :focus-visible {
@@ -78,14 +160,25 @@ a {
   outline-offset: 2px;
 }
 
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
 h1 {
-  font-size: 1.5rem;
-  margin: 0.5rem 0 1rem;
+  font-size: min(clamp(1.85rem, 1.4rem + 1.6vw, 2.6rem), 11.5vw);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  word-spacing: 0.04em;
+  margin: 0.25rem 0 1.25rem;
 }
 
 h2 {
-  font-size: 1.1rem;
-  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+  margin: 0 0 0.6rem;
 }
 
 .muted,
@@ -111,7 +204,7 @@ h2 {
   position: absolute;
   left: 1rem;
   top: -4rem;
-  z-index: 10;
+  z-index: 20;
   padding: 0.5rem 1rem;
   background: var(--surface);
   border: 2px solid var(--focus);
@@ -126,20 +219,43 @@ main:focus {
   outline: none;
 }
 
-/* The frame: a pane on the left, the page beside it. On a phone the pane's
-   parts move to where a thumb finds them (below). */
+/* The frame: for someone signed in a pane on the left, for a visitor a slim
+   bar on top. On a phone the main places move to where a thumb finds them. */
 .shell {
-  --bar: 0rem;
+  --under: 0rem;
   min-height: 100vh;
 }
 
 .page {
   display: flex;
   flex-direction: column;
+  width: 100%;
   min-width: 0;
-  max-width: 84rem;
+  max-width: 88rem;
   min-height: 100vh;
-  padding: 1.75rem 2.25rem 1.5rem;
+  padding: 2.25rem clamp(1.5rem, 3.4vw, 3rem) 1.5rem;
+}
+
+.shell[data-frame='bar'] .page {
+  margin: 0 auto;
+  min-height: calc(100vh - 4.5rem);
+}
+
+/* Who is here isn't known yet: the name, and the page once it is. */
+.shell[data-frame='wait'] .page {
+  visibility: hidden;
+}
+
+.splash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 main {
@@ -148,35 +264,28 @@ main {
   container-type: inline-size;
 }
 
-.pane {
-  background: var(--surface);
-}
-
-.pane-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .brand {
   display: inline-flex;
   align-items: center;
+  gap: 0.6rem;
   min-height: 44px;
+  color: var(--text);
   font-weight: 700;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
   text-decoration: none;
+  white-space: nowrap;
 }
 
-.tagline {
-  text-wrap: balance;
-  margin: -0.4rem 0 0.25rem;
-  color: var(--muted);
-  font-size: 0.8rem;
+.brand .icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--accent);
 }
 
 .icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.3rem;
+  height: 1.3rem;
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -185,64 +294,158 @@ main {
   stroke-linejoin: round;
 }
 
-.pane nav {
+.icon-theme path {
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+:is(.pane, .visitor-bar) nav {
   display: flex;
 }
 
-.pane nav :is(a, button.link) {
+:is(.pane, .visitor-bar) nav :is(a, button.link) {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.7rem;
-  min-height: 44px;
-  padding: 0.5rem 0.7rem;
-  border-radius: var(--radius);
+  gap: 0.75rem;
+  min-height: 46px;
+  padding: 0.5rem 0.8rem;
+  border-radius: 999px;
   color: var(--muted);
+  font-weight: 500;
   text-decoration: none;
 }
 
-.pane nav :is(a:not(.active), button.link):hover {
+:is(.pane, .visitor-bar) nav :is(a:not(.active), button.link):hover {
   color: var(--text);
-  background: var(--bg);
+  background: var(--surface-2);
 }
 
-.pane nav a.active {
-  background: var(--surface-2);
+:is(.pane, .visitor-bar) nav a.active {
+  background: var(--accent-soft);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 650;
+}
+
+/* An icon with the browser's own list lying over it. */
+.theme-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.theme-switch:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.theme-switch .icon {
+  position: absolute;
+  left: 0.8rem;
+  pointer-events: none;
 }
 
 .theme-switch select {
-  min-height: 44px;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.875rem;
+  min-height: 46px;
+  padding: 0.5rem 0.8rem 0.5rem 2.85rem;
+  border-color: transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  cursor: pointer;
 }
 
-.pane-more {
-  display: grid;
+.theme-switch select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* The visitor's bar */
+.visitor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
+  height: 4.5rem;
+  padding: 0 clamp(1rem, 3vw, 3rem);
+  background: var(--bar);
+  backdrop-filter: blur(14px);
+}
+
+.visitor-bar .places {
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.visitor-bar .theme-switch select {
+  width: 46px;
+  padding: 0;
+  color: transparent;
 }
 
 @media (min-width: 60rem) {
-  .shell {
+  /* What gets the focus isn't left under the bar. */
+  html:has(.visitor-bar) {
+    scroll-padding-top: 5.5rem;
+  }
+
+  .visitor-bar .places .icon {
+    display: none;
+  }
+
+  .visitor-bar .places a {
+    padding-inline: 1.05rem;
+  }
+
+  .visitor-bar .places a[href='/signup'] {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .visitor-bar .places a[href='/signup']:hover {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+}
+
+/* The pane */
+.pane-more {
+  display: grid;
+  gap: 0.25rem;
+}
+
+@media (min-width: 60rem) {
+  .shell[data-frame='pane'] {
     display: grid;
-    grid-template-columns: 14.5rem minmax(0, 1fr);
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    transition: grid-template-columns 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .pane {
     position: sticky;
     top: 0;
+    /* Its labels lie over the page. */
+    z-index: 10;
     height: 100vh;
-    overflow-y: auto;
+    overflow: hidden auto;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    padding: 1.25rem 0.85rem;
+    gap: 1.5rem;
+    padding: 1.25rem 0.9rem;
+    background: var(--surface);
     border-right: 1px solid var(--border);
   }
 
   .pane-top {
-    padding: 0 0.7rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 0.65rem;
   }
 
   .pane-menu {
@@ -251,23 +454,131 @@ main {
 
   .pane nav {
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 0.2rem;
+  }
+
+  .pane nav .label {
+    white-space: nowrap;
   }
 
   .pane-more {
     margin-top: auto;
   }
+
+  .pane-fold {
+    width: 46px;
+    min-height: 46px;
+    padding: 0;
+    border-color: transparent;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+  }
+
+  .pane-fold:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  :root[data-pane='slim'] .shell[data-frame='pane'] {
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+  }
+
+  :root[data-pane='slim'] .pane {
+    align-items: center;
+    padding-inline: 0;
+  }
+
+  :root[data-pane='slim'] .pane-top {
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0;
+  }
+
+  :root[data-pane='slim'] .pane-fold .icon {
+    transform: scaleX(-1);
+  }
+
+  :root[data-pane='slim'] .pane :is(nav a, nav button.link, .brand) {
+    width: 46px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  :root[data-pane='slim'] .theme-switch select {
+    width: 46px;
+    padding: 0;
+    color: transparent;
+  }
+
+  /* Folded, each word is a label beside its icon while it is pointed at or
+     has the focus. Fixed, so the pane doesn't cut it off. */
+  .pane-fold .label,
+  :root[data-pane='slim'] .pane .label {
+    position: fixed;
+    z-index: 12;
+    left: 4.4rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 10px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.4;
+    white-space: nowrap;
+    /* Not visibility: that would take the name from screen readers too. */
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :root:not([data-pane='slim']) .pane-fold .label {
+    left: 16rem;
+  }
+
+  /* The theme's name is for screen readers until its icon stands alone. */
+  :root[data-pane='slim'] .pane[data-hushed='false'] .theme-switch:is(:hover, :focus-within) > .visually-hidden {
+    position: fixed;
+    z-index: 12;
+    left: 4.4rem;
+    width: auto;
+    height: auto;
+    padding: 0.4rem 0.75rem;
+    border-radius: 10px;
+    background: var(--text);
+    color: var(--bg);
+    clip-path: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .pane[data-hushed='false'] :is(.pane-fold, a, button.link):is(:hover, :focus-visible) > .label {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 @media (max-width: 59.99rem) {
-  .page {
-    min-height: 0;
-    padding: 1rem 1rem calc(2rem + var(--bar));
+  .page,
+  .shell[data-frame='bar'] .page {
+    /* Less the bar on top. */
+    min-height: calc(100svh - 4.5rem);
+    padding: 1.25rem 1.1rem calc(2rem + var(--under));
   }
 
   .pane {
-    padding: 0.5rem 1rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.4rem 1.1rem;
+  }
+
+  .pane-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pane-fold {
+    display: none;
   }
 
   .pane-menu {
@@ -288,9 +599,31 @@ main {
     flex-direction: column;
   }
 
-  .pane-main {
+  .pane .places {
     flex-wrap: wrap;
     justify-content: space-around;
+  }
+
+  /* Without a filter of its own: one would hold the bar at the bottom in. */
+  .visitor-bar {
+    position: relative;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 4.5rem;
+    padding: 0.4rem 1.1rem;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .visitor-bar .theme-switch {
+    margin-left: auto;
+  }
+
+  .visitor-bar .places {
+    order: 1;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    margin: 0;
   }
 }
 
@@ -298,30 +631,34 @@ main {
    (held sideways, or large text) keeps them on top, out of the way. */
 @media (max-width: 59.99rem) and (min-height: 30rem) {
   html {
-    scroll-padding-bottom: 5rem;
+    scroll-padding-bottom: 5.5rem;
   }
 
   .shell {
-    --bar: calc(3.5rem + env(safe-area-inset-bottom));
+    --under: calc(4rem + env(safe-area-inset-bottom));
   }
 
-  .pane-main {
+  .places {
     position: fixed;
     inset: auto 0 0;
     z-index: 8;
-    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    padding: 0.35rem 0.4rem calc(0.35rem + env(safe-area-inset-bottom));
     background: var(--surface);
     border-top: 1px solid var(--border);
+  }
+
+  :is(.pane, .visitor-bar) .places {
     flex-wrap: nowrap;
   }
 
-  .pane nav.pane-main a {
+  :is(.pane, .visitor-bar) nav.places a {
     flex: 1 1 0;
     min-width: 0;
     flex-direction: column;
     justify-content: center;
-    gap: 0.1rem;
-    padding: 0.35rem 0.1rem;
+    gap: 0.15rem;
+    padding: 0.4rem 0.1rem;
+    border-radius: var(--radius);
     font-size: 0.75rem;
     line-height: 1.2;
     text-align: center;
@@ -330,7 +667,7 @@ main {
 }
 
 .site-footer {
-  margin-top: 3rem;
+  margin-top: 4rem;
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -343,7 +680,7 @@ main {
    is for. With little room it goes below (or above, where it comes first). */
 .with-side {
   display: grid;
-  gap: 2rem;
+  gap: 2.5rem;
   align-items: start;
 }
 
@@ -353,12 +690,16 @@ main {
 
 .side {
   display: grid;
-  gap: 1.75rem;
+  gap: 2rem;
   font-size: 0.95rem;
 }
 
 .side h2 {
-  font-size: 0.95rem;
+  font-size: 1rem;
+}
+
+.side p {
+  margin: 0 0 0.6rem;
 }
 
 .plain-list {
@@ -375,52 +716,50 @@ main {
   margin-top: 0;
 }
 
-@container (min-width: 56rem) {
+@container (min-width: 50rem) {
+  .with-side {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: clamp(2.5rem, 7cqi - 1rem, 4rem);
+  }
+
   .with-side.even {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   }
 }
 
-.side p {
-  margin: 0 0 0.6rem;
-}
-
-@container (min-width: 56rem) {
-  .with-side {
-    grid-template-columns: minmax(0, 1fr) 18rem;
-    gap: 2.5rem;
-  }
-
-  .side {
-    padding-left: 1.75rem;
-    border-left: 1px solid var(--border);
-  }
-}
-
 .banner {
-  background: var(--surface-2);
-  border-left: 4px solid var(--warn);
-  padding: 0.6rem 0.8rem;
+  background: var(--warn-soft);
+  color: var(--text);
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1.1rem;
   border-radius: var(--radius);
 }
 
 button,
 .button {
   font: inherit;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius);
+  min-height: 46px;
+  padding: 0.55rem 1.3rem;
+  border-radius: 999px;
   border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
   text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
   /* Large text on a narrow phone: a long word breaks rather than spill out. */
   max-width: 100%;
   overflow-wrap: break-word;
+}
+
+:is(button, .button):not(:disabled, .primary, .link):hover {
+  background: var(--surface-2);
 }
 
 h1,
@@ -445,7 +784,12 @@ button[aria-disabled='true'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
-  font-weight: 600;
+}
+
+.primary:not(:disabled):hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
 }
 
 .danger {
@@ -462,14 +806,14 @@ button.link {
 }
 
 .field {
-  margin-bottom: 1rem;
+  margin-bottom: 1.15rem;
   min-width: 0;
 }
 
 .field label {
   display: block;
   font-weight: 600;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
 }
 
 input,
@@ -477,12 +821,17 @@ select,
 textarea {
   font: inherit;
   width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.65rem;
+  min-height: 48px;
+  padding: 0.6rem 0.85rem;
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 textarea {
@@ -496,6 +845,7 @@ input[type='radio'] {
   flex: none;
   padding: 0;
   margin: 0;
+  accent-color: var(--accent);
 }
 
 .check {
@@ -538,15 +888,15 @@ input[type='radio'] {
 
 .auth-card,
 .form-page {
-  max-width: 34rem;
+  max-width: 36rem;
 }
 
 .auth-card {
-  margin: 1rem auto;
+  margin: clamp(0rem, 5vh, 4rem) auto;
+  padding: clamp(1.4rem, 4vw, 2.75rem);
+  border-radius: 28px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.25rem;
+  box-shadow: var(--shadow);
 }
 
 .auth-card button.primary {
@@ -555,6 +905,7 @@ input[type='radio'] {
 
 /* Tracker */
 .toolbar {
+  margin-bottom: 1rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
@@ -574,6 +925,10 @@ input[type='radio'] {
 
 .segmented {
   display: inline-flex;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
 }
 
 .career-map .segmented {
@@ -581,30 +936,24 @@ input[type='radio'] {
 }
 
 .segmented button {
-  border-radius: 0;
-}
-
-.segmented button:first-child {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-
-.segmented button:last-child {
-  border-radius: 0 var(--radius) var(--radius) 0;
-  border-left: none;
+  min-height: 44px;
+  padding: 0.4rem 1.1rem;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
 }
 
 .segmented button[aria-pressed='true'] {
-  background: var(--surface-2);
-  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .due-panel {
-  margin: 1rem 0 0.5rem;
+  margin: 1.5rem 0;
 }
 
 .due-panel h2 {
-  font-size: 0.95rem;
-  margin-bottom: 0.25rem;
+  font-size: 1rem;
 }
 
 .due-panel p {
@@ -615,13 +964,34 @@ input[type='radio'] {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  gap: 0.6rem;
 }
 
 .due-panel li {
-  margin: 0.25rem 0;
+  scroll-snap-align: start;
+  display: grid;
+  align-content: space-between;
+  gap: 0.15rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.due-panel li > a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.due-panel li > a:hover {
+  text-decoration: underline;
+}
+
+.due-panel li .due {
+  color: var(--text);
 }
 
 .due {
@@ -629,17 +999,22 @@ input[type='radio'] {
   font-size: 0.875rem;
 }
 
-.overdue .due {
+.due-panel .overdue .due {
   color: var(--danger);
   font-weight: 600;
 }
 
 .empty {
-  padding: 1.5rem;
+  padding: clamp(2.5rem, 9vh, 5rem) 1.5rem;
   text-align: center;
-  background: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  background: linear-gradient(var(--surface), var(--surface-2));
+  border-radius: 28px;
+}
+
+.empty p {
+  max-width: 30rem;
+  margin: 0 auto 1.25rem;
+  font-size: 1.1rem;
 }
 
 .board {
@@ -658,15 +1033,74 @@ input[type='radio'] {
 .column {
   scroll-snap-align: start;
   background: var(--surface-2);
-  border-radius: calc(var(--radius) * 1.3);
-  padding: 0.75rem 0.6rem;
+  border-radius: 20px;
+  padding: 0.9rem 0.6rem 0.6rem;
   border: 2px solid transparent;
-  min-height: 14rem;
+  min-height: 18rem;
 }
 
 .column h2 {
-  font-size: 0.9rem;
-  padding: 0 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+  padding: 0 0.4rem;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+}
+
+/* A ring that fills as an application moves on. */
+.stage-mark {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+}
+
+.stage-mark :is(.ring, .sign) {
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.stage-mark .fill {
+  stroke-width: 8;
+}
+
+.stage-mark .tick {
+  stroke: var(--surface);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stage-saved {
+  color: var(--saved);
+}
+
+.stage-applied {
+  color: var(--applied);
+}
+
+.stage-screening {
+  color: var(--screening);
+}
+
+.stage-interview {
+  color: var(--interview);
+}
+
+.stage-offer {
+  color: var(--offer);
+}
+
+.stage-rejected {
+  color: var(--rejected);
+}
+
+.stage-withdrawn {
+  color: var(--withdrawn);
 }
 
 .closed-toggle {
@@ -690,18 +1124,36 @@ input[type='radio'] {
 }
 
 .count {
+  margin-left: auto;
   color: var(--muted);
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .card,
 .row {
   background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.6rem 0.7rem;
+  padding: 0.85rem 0.9rem;
   display: grid;
-  gap: 0.15rem;
+  gap: 0.2rem;
+  box-shadow: var(--shadow);
+}
+
+/* The menu's own space is enough below it. */
+.card {
+  padding-bottom: 0.25rem;
+}
+
+/* The stage's name stays whole: where both don't fit, the ad goes below. */
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+}
+
+.card-foot .move {
+  flex: 1 1 7rem;
 }
 
 .card[draggable='true'] {
@@ -737,7 +1189,6 @@ input[type='radio'] {
 }
 
 .move select {
-  margin-top: 0.25rem;
   min-height: 44px;
   padding: 0.25rem 0;
   font-size: 0.875rem;
@@ -762,22 +1213,47 @@ input[type='radio'] {
 
 .stage {
   justify-self: start;
-  font-size: 0.8rem;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--surface-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .stage-history {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 0.9rem;
-  border-left: 2px solid var(--border);
+  padding: 0;
   color: var(--muted);
 }
 
 .stage-history li {
-  margin: 0.4rem 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.6rem 0;
+}
+
+.stage-history .stage-mark {
+  margin-top: 0.2rem;
+}
+
+/* The top of one role: whose it is, where it stands, its ad. */
+.role-top h1 {
+  margin-bottom: 0.4rem;
+}
+
+.role-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+  min-height: 44px;
+  margin-bottom: 1.5rem;
+}
+
+.role-line > span {
+  font-size: 1.1rem;
 }
 
 .more-fields {
@@ -796,7 +1272,7 @@ input[type='radio'] {
 /* Settings */
 .settings section {
   max-width: 40rem;
-  padding: 1.25rem 0;
+  padding: 2rem 0;
 }
 
 .settings section + section {
@@ -855,17 +1331,20 @@ input[type='radio'] {
 }
 
 .badge {
-  font-size: 0.8rem;
-  padding: 0.05rem 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.2rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid currentColor;
+  background: var(--surface-2);
 }
 
 .badge.ok {
+  background: var(--ok-soft);
   color: var(--ok);
 }
 
 .badge.warn {
+  background: var(--warn-soft);
   color: var(--warn);
 }
 
@@ -915,24 +1394,37 @@ input[type='radio'] {
     min-width: 0;
   }
 
+  /* No deadlines, no second pane. */
+  .tracker-panes > :only-child {
+    grid-column: 1 / -1;
+  }
+
   .tracker-panes > .due-panel {
     grid-area: 1 / 2;
     margin-top: 0.75rem;
   }
 
   .due-panel ul {
-    display: grid;
-    gap: 0.75rem;
+    grid-template-columns: 1fr;
   }
+}
 
-  .due-panel .due {
-    display: block;
+/* With little room: one row to swipe, so the board isn't pushed down. */
+@container (max-width: 39.99rem) {
+  .due-panel ul {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(15rem, 78%);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 0.5rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
+    transition: none !important;
   }
 }
 
@@ -953,138 +1445,363 @@ input[type='radio'] {
   margin: 1.25rem 0 0.5rem;
 }
 
-/* Landing page (signed-out visitors at /) */
-.landing section {
-  margin: 2.5rem 0;
+/* The front page: one idea per screen */
+.shell.front[data-frame] .page {
+  max-width: none;
+  padding: 0 0 calc(1.5rem + var(--under));
 }
 
-.landing h2 {
-  font-size: 1.35rem;
-  margin-bottom: 0.75rem;
+.front .site-footer {
+  margin: 0;
+  padding: 0 clamp(1.1rem, 5vw, 5rem);
 }
 
 .hero {
-  display: grid;
-  gap: 2rem;
+  --ground: 3.75rem;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  margin-top: 1rem;
-}
-
-@container (min-width: 50rem) {
-  .hero {
-    grid-template-columns: 1.1fr 1fr;
-  }
+  /* Behind the bar too, down to the edge of the window. */
+  min-height: max(100svh, 40rem);
+  margin-top: -4.5rem;
+  padding: 7rem clamp(1.1rem, 5vw, 5rem) calc(9rem + var(--under));
+  text-align: center;
+  overflow: hidden;
 }
 
 .hero h1 {
-  font-size: clamp(1.9rem, 5vw, 2.75rem);
-  line-height: 1.15;
-  margin: 0.25rem 0 0.75rem;
-  letter-spacing: -0.01em;
+  /* Never so big that a word breaks, however large the visitor's text. */
+  font-size: min(clamp(2.3rem, 0.6rem + 8.4vw, 7rem), 17vw);
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  word-spacing: 0.06em;
+  margin: 0 0 1.75rem;
+  text-wrap: wrap;
 }
 
-.eyebrow {
+.hero-second {
+  display: block;
   color: var(--accent);
-  font-weight: 600;
-  font-size: 0.9rem;
-  margin: 0;
 }
 
 .lead {
-  font-size: 1.1rem;
-  max-width: 36rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem);
+  text-wrap: balance;
 }
 
 .cta {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
-  margin: 1.25rem 0 0.5rem;
+  margin-top: 2.25rem;
 }
 
-.landing-preview {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
-  padding: 0.9rem;
-  border-radius: calc(var(--radius) * 1.5);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+.landing .button {
+  min-height: 54px;
+  padding-inline: 1.75rem;
 }
 
-.landing-preview-column {
-  display: grid;
-  align-content: start;
-  gap: 0.5rem;
+.quiet {
+  border-color: transparent;
+  background: var(--bar);
 }
 
-.landing-preview-stage {
+/* The ground in front of the nearest hill, dark in both themes. */
+.hero-promise {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: calc(var(--ground) + var(--under));
   margin: 0;
-  font-weight: 700;
-  font-size: 0.85rem;
+  padding: 0.4rem 1.1rem calc(0.8rem + var(--under));
+  background: var(--hill-4);
+  color: #fff3e6;
+  font-size: 0.95rem;
 }
 
-.landing-preview-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.55rem 0.6rem;
+.hero-promise a {
+  display: inline-block;
+  padding: 0.4rem 0;
+  color: inherit;
 }
 
-.landing-preview-card p {
-  margin: 0;
-  overflow-wrap: anywhere;
+.hills {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(var(--sky-1) 25%, var(--sky-2) 80%);
 }
 
-.landing-preview-role {
-  color: var(--accent);
+.hills svg {
+  position: absolute;
+  /* A pixel into the ground, so no line shows between them. */
+  bottom: calc(var(--ground) + var(--under) - 1px);
+  left: 50%;
+  /* Wide windows stretch the hills; narrow ones show their middle. */
+  width: max(100%, 60rem);
+  translate: -50% 0;
+  height: clamp(12rem, 33svh, 23rem);
+}
+
+.hills-sun {
+  position: absolute;
+  left: 50%;
+  bottom: -6rem;
+  width: min(74rem, 190vw);
+  aspect-ratio: 1.5;
+  translate: -50% 0;
+  background: radial-gradient(closest-side, var(--sun), transparent);
+  opacity: 0.9;
+}
+
+.ridge-1 {
+  stop-color: var(--hill-1);
+}
+
+.ridge-2 {
+  stop-color: var(--hill-2);
+}
+
+.ridge-3 {
+  stop-color: var(--hill-3);
+}
+
+.ridge-4 {
+  stop-color: var(--hill-4);
+}
+
+.haze {
+  stop-opacity: 0.35;
+}
+
+.ridge-4.haze {
+  stop-opacity: 1;
+}
+
+.idea {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: center;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 7vh, 4.5rem) clamp(1.1rem, 5vw, 5rem);
+}
+
+.landing h2 {
+  font-size: clamp(2.1rem, 1.3rem + 3.2vw, 4rem);
   font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  word-spacing: 0.05em;
+  margin: 0 0 1.1rem;
+}
+
+.idea > *,
+.picture > * {
+  min-width: 0;
+}
+
+.idea-text p,
+.yours p {
+  max-width: 30rem;
+  margin: 0 0 1.75rem;
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+
+@container (min-width: 56rem) {
+  .idea {
+    grid-template-columns: 1fr 1.15fr;
+    gap: 6rem;
+  }
+
+  .turned .idea-text {
+    order: 1;
+  }
+
+  .idea.turned {
+    grid-template-columns: 1.15fr 1fr;
+  }
+}
+
+.picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 90% at 85% 110%, var(--sun), transparent 70%),
+    linear-gradient(var(--sky-2), var(--hill-1));
+}
+
+.picture p {
+  margin: 0;
+}
+
+:is(.picture-card, .picture-ad, .picture-verdict) {
+  padding: 1rem 1.25rem;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.picture-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 1rem;
+}
+
+/* Each a step further, as the roles themselves are. */
+.picture-card:nth-child(2) {
+  margin-inline: 6% -2%;
+}
+
+.picture-card:nth-child(3) {
+  margin-inline: 12% -4%;
+}
+
+.picture-stage {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
   font-size: 0.85rem;
+  font-weight: 600;
 }
 
-.landing-preview-meta {
-  color: var(--muted);
-  font-size: 0.75rem;
+.picture-role {
+  font-weight: 650;
 }
 
-.feature-grid {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.picture-card .muted:nth-child(3) {
+  text-align: right;
+}
+
+@container (max-width: 29.99rem) {
+  .picture-card {
+    grid-template-columns: 1fr;
+  }
+
+  .picture-card .muted:nth-child(3) {
+    text-align: left;
+  }
+}
+
+.picture-verdict {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-inline: 10% -2%;
+}
+
+.picture-sign {
   display: grid;
-  gap: 1.5rem 2.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 700;
 }
 
-.landing-pair {
-  display: grid;
-  gap: 0 3rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+.yours {
+  padding: clamp(3.5rem, 9vh, 5.5rem) 1.1rem clamp(4.5rem, 12vh, 7rem);
+  text-align: center;
 }
 
-.landing .landing-pair section {
-  margin-top: 0;
+.yours p {
+  margin-inline: auto;
 }
 
-.feature-grid h3 {
-  margin: 0 0 0.4rem;
-  font-size: 1.05rem;
+/* The first after the hills keeps its distance from them. */
+.hero + .idea {
+  padding-top: clamp(4.5rem, 11vh, 7rem);
 }
 
-.feature-grid p {
-  margin: 0;
-  color: var(--muted);
+.more-to-know {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 0 1.1rem clamp(4rem, 12vh, 7rem);
 }
 
-.next-list,
-.promise-list {
-  max-width: 44rem;
-  padding-left: 1.2rem;
+.answer {
+  border-top: 1px solid var(--border);
 }
 
-.next-list li,
-.promise-list li {
-  margin: 0.5rem 0;
+.answer:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.answer summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 4rem;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.answer :is(p, ul) {
+  max-width: 42rem;
+  margin: 0 0 1.25rem;
+}
+
+@container (max-width: 39.99rem) {
+  .hero {
+    --ground: 5.5rem;
+  }
+}
+
+/* A phone held sideways: the buttons before the view. */
+@media (max-height: 30rem) {
+  .hero {
+    min-height: 0;
+    padding-top: 6rem;
+  }
+
+  .hero h1 {
+    margin-bottom: 0.75rem;
+    font-size: clamp(2.4rem, 13vh, 3.5rem);
+  }
+
+  .cta {
+    margin-top: 1rem;
+  }
+
+  .hills-sun {
+    bottom: -12rem;
+    width: 50rem;
+  }
+}
+
+/* A slow, small rise as each idea comes into view. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.idea, .yours) > * {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(3rem);
+  }
 }
 
 /* Board, checker and moderation */
@@ -1129,13 +1846,13 @@ input[type='radio'] {
 }
 
 /* Above the list where there's no pane for them; in one, each on its own line. */
-@container (min-width: 40rem) and (max-width: 55.99rem) {
+@container (min-width: 40rem) and (max-width: 49.99rem) {
   .more-filters-body {
     grid-template-columns: 1.5fr 1.5fr auto auto;
   }
 }
 
-@container (min-width: 56rem) {
+@container (min-width: 50rem) {
   .side-first > .side {
     grid-area: 1 / 2;
   }
@@ -1146,7 +1863,7 @@ input[type='radio'] {
   }
 }
 
-@container (max-width: 55.99rem) {
+@container (max-width: 49.99rem) {
   .board-page .with-side {
     gap: 0.5rem;
   }
@@ -1156,7 +1873,7 @@ input[type='radio'] {
   }
 }
 
-:is(.more-fields, .more-filters, .check-details) > summary::after {
+:is(.more-fields, .more-filters, .check-details, .answer) > summary::after {
   content: '';
   width: 0.4rem;
   height: 0.4rem;
@@ -1166,7 +1883,7 @@ input[type='radio'] {
   transform: rotate(45deg);
 }
 
-:is(.more-fields, .more-filters, .check-details)[open] > summary::after {
+:is(.more-fields, .more-filters, .check-details, .answer)[open] > summary::after {
   margin-top: 0.2rem;
   transform: rotate(-135deg);
 }
@@ -1177,6 +1894,12 @@ input[type='radio'] {
 
 .board-page .toolbar {
   margin-bottom: 1.25rem;
+}
+
+/* Seldom wanted, so said quietly. */
+.role-actions .link {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .board-notes {
@@ -1190,19 +1913,19 @@ input[type='radio'] {
 
 .role-list {
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0 0 1.5rem;
   padding: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: 1.1rem;
 }
 
 .role-card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.8rem 1rem;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 1.35rem 1.5rem 1rem;
   display: grid;
-  gap: 0.25rem;
+  gap: 0.3rem;
   min-width: 0;
 }
 
@@ -1215,7 +1938,7 @@ input[type='radio'] {
 }
 
 .role-title {
-  font-size: 1.1rem;
+  font-size: 1.3rem;
   font-weight: 650;
   margin: 0;
   overflow-wrap: anywhere;
@@ -1258,10 +1981,9 @@ input[type='radio'] {
 .check-item {
   display: grid;
   gap: 0.1rem 0.75rem;
-  padding: 0.45rem 0.6rem;
-  border-left: 4px solid var(--border);
+  padding: 0.7rem 0.95rem;
   background: var(--surface-2);
-  border-radius: 0 var(--radius) var(--radius) 0;
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
 
@@ -1281,20 +2003,22 @@ input[type='radio'] {
   font-size: 0.9rem;
 }
 
-.check-pass {
-  border-left-color: var(--ok);
+/* Colour behind the ones to act on; the rest are there to look up. */
+.check-item:is(.check-pass, .check-unknown, .check-skip) {
+  padding-block: 0.25rem;
+  background: none;
 }
 .check-pass .check-result {
   color: var(--ok);
 }
 .check-warn {
-  border-left-color: var(--warn);
+  background: var(--warn-soft);
 }
 .check-warn .check-result {
   color: var(--warn);
 }
 .check-flag {
-  border-left-color: var(--danger);
+  background: var(--danger-soft);
 }
 .check-flag .check-result {
   color: var(--danger);
@@ -1305,6 +2029,7 @@ input[type='radio'] {
 }
 
 .badge.danger {
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -1324,11 +2049,15 @@ input[type='radio'] {
 
 .verdict {
   margin-top: 1.5rem;
-  padding: 1rem;
+  padding: clamp(1.1rem, 3vw, 1.75rem);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-left-width: 6px;
-  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  border-radius: 24px;
+}
+
+.verdict h2 {
+  font-size: 1.75rem;
+  line-height: 1.15;
 }
 
 .verdict h2:focus {
@@ -1336,15 +2065,15 @@ input[type='radio'] {
 }
 
 .verdict-verified {
-  border-left-color: var(--ok);
+  border-color: var(--ok);
 }
 
 .verdict-unverified {
-  border-left-color: var(--warn);
+  border-color: var(--warn);
 }
 
 .verdict-flagged {
-  border-left-color: var(--danger);
+  border-color: var(--danger);
 }
 
 .queue,
@@ -1936,4 +2665,27 @@ button.link.inline {
 .chosen-handle {
   font-family: ui-monospace, monospace;
   overflow-wrap: anywhere;
+}
+
+/* A system theme of the visitor's own takes backgrounds away: draw the edges
+   they stood for. */
+@media (forced-colors: active) {
+  :is(.card, .row, .role-card, .auth-card, .badge, .empty, .check-item, .due-panel li, .picture, .picture > *) {
+    border: 1px solid;
+  }
+
+  :is(.pane, .visitor-bar) nav a.active,
+  .segmented button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* The word stays away where only the icon shows. */
+  .theme-switch select {
+    forced-color-adjust: none;
+  }
+
+  .theme-switch select option {
+    forced-color-adjust: auto;
+  }
 }

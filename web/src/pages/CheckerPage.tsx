@@ -20,6 +20,9 @@ export function CheckerPage() {
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<CheckerResult | null>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
+  // A mistake in a folded field is never out of sight.
+  const moreWrong = Boolean(fieldError(problem, 'company') || fieldError(problem, 'agency'))
   const textId = useId()
   const resultRef = useRef<HTMLHeadingElement>(null)
 
@@ -76,10 +79,13 @@ export function CheckerPage() {
               Include the contact details and anything about payment. Used for this check only, then discarded.
             </p>
           </div>
-          <div className="field-row">
-            <Field label="Company named in the ad (optional)" name="company" maxLength={200} error={fieldError(problem, 'company')} value={form.company} onChange={(e) => set('company', e.target.value)} />
-            <Field label="Recruiting agency, for jobs abroad (optional)" name="agency" maxLength={200} error={fieldError(problem, 'agency')} value={form.agency ?? ''} onChange={(e) => set('agency', orNull(e.target.value))} />
-          </div>
+          <details className="more-fields" open={moreOpen || moreWrong} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+            <summary>Add the company or agency</summary>
+            <div className="field-row">
+              <Field label="Company named in the ad (optional)" name="company" maxLength={200} error={fieldError(problem, 'company')} value={form.company} onChange={(e) => set('company', e.target.value)} />
+              <Field label="Recruiting agency, for jobs abroad (optional)" name="agency" maxLength={200} error={fieldError(problem, 'agency')} value={form.agency ?? ''} onChange={(e) => set('agency', orNull(e.target.value))} />
+            </div>
+          </details>
           <FormError message={formError(problem, FIELDS)} />
           <button className="primary" disabled={busy}>
             {busy ? 'Checking… (up to 10 seconds)' : 'Check this job'}

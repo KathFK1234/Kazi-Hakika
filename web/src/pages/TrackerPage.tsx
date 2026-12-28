@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { api, listAll, STAGE_LABELS, STAGES, type Application, type Stage } from '../api'
 import { FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
+import { StageMark } from '../components/StageMark'
 import { errorMessage } from '../errors'
 import { daysUntil, dueLabel, dueSoon, formatDate } from '../dates'
 
@@ -175,7 +176,7 @@ function DuePanel({ apps }: { apps: Application[] }) {
             <li key={a.id} className={daysUntil(a.deadline ?? '') < 0 ? 'overdue' : undefined}>
               <Link to={`/applications/${a.id}`}>
                 {a.role_title} · {a.company_name}
-              </Link>{' '}
+              </Link>
               <span className="due">{dueLabel(a.deadline ?? '')}</span>
             </li>
           ))}
@@ -227,6 +228,7 @@ function Board({
             onDrop={(e) => drop(stage, e)}
           >
             <h2 id={`col-${stage}`}>
+              <StageMark stage={stage} />
               {STAGE_LABELS[stage]} <span className="count">{byStage[stage].length}</span>
             </h2>
             <ul>
@@ -245,21 +247,23 @@ function Board({
                   </Link>
                   <span className="card-company">{a.company_name}</span>
                   {a.deadline && <span className="due">{dueLabel(a.deadline)}</span>}
-                  <JobLink url={a.job_url} />
-                  <label className="move">
-                    <span className="visually-hidden">Move {a.role_title} to</span>
-                    <select
-                      id={`move-${a.id}`}
-                      value={a.stage}
-                      onChange={(e) => onMove(a.id, e.target.value as Stage, a.stage, true)}
-                    >
-                      {STAGES.map((s) => (
-                        <option key={s} value={s}>
-                          {STAGE_LABELS[s]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className="card-foot">
+                    <label className="move">
+                      <span className="visually-hidden">Move {a.role_title} to</span>
+                      <select
+                        id={`move-${a.id}`}
+                        value={a.stage}
+                        onChange={(e) => onMove(a.id, e.target.value as Stage, a.stage, true)}
+                      >
+                        {STAGES.map((s) => (
+                          <option key={s} value={s}>
+                            {STAGE_LABELS[s]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <JobLink url={a.job_url} short />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -282,7 +286,10 @@ function ListView({ apps }: { apps: Application[] }) {
             {a.role_title}
           </Link>
           <span className="card-company">{a.company_name}</span>
-          <span className={`stage stage-${a.stage}`}>{STAGE_LABELS[a.stage]}</span>
+          <span className="stage">
+            <StageMark stage={a.stage} />
+            {STAGE_LABELS[a.stage]}
+          </span>
           <span className="due">{a.deadline ? `${formatDate(a.deadline)} · ${dueLabel(a.deadline)}` : 'No deadline'}</span>
           <JobLink url={a.job_url} />
         </li>

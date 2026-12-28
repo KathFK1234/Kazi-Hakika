@@ -40,7 +40,8 @@ export function PrivacyPage() {
         <li>Reports you file about board roles: the reason and your note, seen only by you and the moderators.</li>
         <li>
           In your browser: one cookie that keeps you signed in (removed when you sign out or after 14 days) and, only if
-          you pick them, your light or dark theme and whether your tracker shows as a board or a list. {assistant
+          you pick them, your light or dark theme, whether your tracker shows as a board or a list and whether the side
+          menu is folded. {assistant
             ? 'We use nothing to track you. The chat keeps more there, if you use it (see below).'
             : 'Nothing is used for tracking.'}
         </li>

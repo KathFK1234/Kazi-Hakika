@@ -30,16 +30,20 @@ export function CheckList({ checks }: { checks: Check[] }) {
   )
 }
 
-const STATUS: Record<BoardStatus, { label: string; tone: string }> = {
-  verified: { label: 'Verified', tone: 'ok' },
-  unverified: { label: 'Unverified', tone: 'warn' },
-  flagged: { label: 'Flagged: likely scam', tone: 'danger' },
-  hidden: { label: 'Hidden', tone: 'warn' },
-  archived: { label: 'Archived', tone: 'muted' },
+const STATUS: Record<BoardStatus, { label: string; tone: string; symbol: string }> = {
+  verified: { label: 'Verified', tone: 'ok', symbol: '✓' },
+  unverified: { label: 'Unverified', tone: 'warn', symbol: '!' },
+  flagged: { label: 'Flagged: likely scam', tone: 'danger', symbol: '✕' },
+  hidden: { label: 'Hidden', tone: 'warn', symbol: '–' },
+  archived: { label: 'Archived', tone: 'muted', symbol: '–' },
 }
 
 export function StatusBadge({ status, pending = false }: { status: BoardStatus; pending?: boolean }) {
   if (pending) return <span className="badge warn">Waiting for review</span>
   const s = STATUS[status]
-  return <span className={`badge ${s.tone}`}>{s.label}</span>
+  return (
+    <span className={`badge ${s.tone}`}>
+      <span aria-hidden="true">{s.symbol}</span> {s.label}
+    </span>
+  )
 }

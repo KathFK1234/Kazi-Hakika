@@ -149,7 +149,7 @@ export function BoardPage() {
               </div>
               <button>Show roles</button>
             </div>
-            <details className="more-filters" open={moreActive || roomForFilters()}>
+            <details className="more-filters" open={moreActive}>
               <summary>More filters{moreActive ? ' (in use)' : ''}</summary>
               <div className="more-filters-body">
                 <div className="field">
@@ -189,7 +189,7 @@ export function BoardPage() {
         </div>
         <div>
           <FormError message={error} />
-          <p className="count-line" role="status" aria-live="polite">
+          <p aria-busy={loading && roles.length === 0 ? true : undefined} className="count-line" role="status" aria-live="polite">
             {loading && roles.length === 0 ? 'Loading roles…' : total !== null && `${total} role${total === 1 ? '' : 's'}`}
           </p>
 
@@ -217,11 +217,6 @@ export function BoardPage() {
       </div>
     </div>
   )
-}
-
-/** With a pane of their own the filters are all in view from the start. */
-function roomForFilters(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(min-width: 75rem)').matches
 }
 
 export function RoleMeta({ role }: { role: BoardRole }) {

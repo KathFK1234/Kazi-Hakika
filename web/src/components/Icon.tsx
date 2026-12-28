@@ -11,13 +11,17 @@ const PATHS = {
   signup: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM3 20c.6-3.4 3.4-5 7-5M17 13v7M13.5 16.5h7',
   signout: 'M10 4H5v16h5M20 12H9M16 8l4 4-4 4',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  fold: 'M4 5h16v14H4zM9.5 5v14M16 9.5L13.5 12l2.5 2.5',
+  theme: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 4a8 8 0 0 1 0 16z',
+  // The brand's: a briefcase with a check mark, as in the site icon.
+  mark: 'M9 7V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6V7M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8.5 13.4l2.5 2.5 4.7-4.9',
 }
 
 export type IconName = keyof typeof PATHS
 
 export function Icon({ name }: { name: IconName }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <svg className={`icon icon-${name}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d={PATHS[name]} />
     </svg>
   )

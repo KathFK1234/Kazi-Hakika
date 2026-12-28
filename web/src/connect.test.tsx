@@ -379,14 +379,14 @@ describe('landing page', () => {
   it('offers the context pack, and lists the connector as coming only while it is off', async () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': visitor })
     renderAt('/')
-    expect(await screen.findByRole('heading', { name: 'Use your own AI' })).toBeInTheDocument()
+    expect(await screen.findByText('Can I use my own AI?')).toBeInTheDocument()
     expect(screen.getByText(/Your own AI assistant, connected/)).toBeInTheDocument()
   })
 
-  it('drops what is switched on from Coming next', async () => {
+  it('drops what is switched on from what is coming next', async () => {
     mockApi({ 'GET /api/meta': { ...META, features: { dira: true, connector: true } }, 'GET /api/auth/me': visitor })
     renderAt('/')
     expect(await screen.findByText(/Connect Claude or ChatGPT, or copy/)).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Coming next' })).toBeNull()
+    expect(screen.queryByText('What is coming next?')).toBeNull()
   })
 })

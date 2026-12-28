@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from './Icon'
 import { readTheme, setTheme, THEMES, type Theme } from '../theme'
 
 const LABELS: Record<Theme, string> = {
@@ -12,6 +13,7 @@ export function ThemeSwitch() {
   const [theme, setChoice] = useState<Theme>(readTheme)
   return (
     <label className="theme-switch">
+      <Icon name="theme" />
       <span className="visually-hidden">Colour theme</span>
       <select
         value={theme}

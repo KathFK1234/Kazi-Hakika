@@ -55,7 +55,9 @@ describe.concurrent('the chat on /ask', () => {
 
   it("won't open a board link that a check has flagged", async () => {
     await visit({}, async ({ page, outside }) => {
-      await ask(page, 'https://jobs.acme.example/roles/42 They want a KES 500 registration fee by M-Pesa')
+      // Sent with Enter: the link has to be read from the box then too.
+      await page.getByRole('textbox').fill('https://jobs.acme.example/roles/42 They want a KES 500 registration fee by M-Pesa')
+      await page.getByRole('textbox').press('Enter')
       await page.getByText('Likely a scam').waitFor()
       await ask(page, 'Which roles are open now?')
       await page.getByRole('link', { name: 'Data Analyst' }).click()
@@ -151,7 +153,8 @@ describe.concurrent('the chat on /ask', () => {
       await page.getByText('2 free answers left').waitFor()
       await page.getByRole('button', { name: 'Connect your AI' }).click()
       const choices = page.getByRole('dialog', { name: 'Connect your AI' })
-      await choices.getByText(/AI Wallet/).first().waitFor()
+      // Everything that works here is offered, the wallet's accounts too.
+      await choices.getByRole('button', { name: /Claude/ }).waitFor()
       const [popup] = await Promise.all([page.waitForEvent('popup'), choices.getByRole('button', { name: /OpenRouter/ }).click()])
       if (!popup.isClosed()) await popup.waitForEvent('close')
       await page.locator('.ask-chat').getByText('OpenRouter', { exact: true }).waitFor()
@@ -172,8 +175,7 @@ describe.concurrent('the chat on /ask', () => {
     await visit({ ...PHONE, ai: false, before: (tab) => freeAnswers(tab, { left: 0, search }) }, async ({ page }) => {
       await send(page, 'Which roles are open now?')
       const card = page.getByText('Keep the conversation going')
-      // The free answers are over with the first reply, and AI Connect has its card ready.
-      await card.waitFor({ state: 'attached' })
+      // The free answers are over with the first reply, before the answer is there.
       await page.getByText('Searching the board').waitFor()
       expect(await card.isVisible()).toBe(false)
       expect(await page.getByRole('region', { name: 'Keep the conversation going' }).count()).toBe(0)

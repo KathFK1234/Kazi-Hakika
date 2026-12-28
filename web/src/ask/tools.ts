@@ -39,17 +39,6 @@ function siteTools(endpoint: string, send?: typeof asThisPerson): ToolSource {
   }
 }
 
-// The chat shows a question a moment before its tools run; this waits that moment out.
-const WAITS = 20
-const WAIT_MS = 50
-
-async function knownAddress(book: LinkBook, address: string): Promise<string | null> {
-  for (let i = 0; i < WAITS && book.known(address) === null; i += 1) {
-    await new Promise((done) => setTimeout(done, WAIT_MS))
-  }
-  return book.known(address)
-}
-
 /** The same tools, where a check opens only the links in `book`. */
 export function guarded(tools: ToolSource, book: LinkBook): ToolSource {
   return {
@@ -57,7 +46,7 @@ export function guarded(tools: ToolSource, book: LinkBook): ToolSource {
     async callTool(name, args, options) {
       let sent = args
       if (name === 'check_job' && args.url !== undefined && args.url !== null && args.url !== '') {
-        const url = typeof args.url === 'string' ? await knownAddress(book, args.url) : null
+        const url = typeof args.url === 'string' ? book.known(args.url) : null
         if (url === null) return toolError(NOT_THEIR_LINK)
         sent = { ...args, url }
       }

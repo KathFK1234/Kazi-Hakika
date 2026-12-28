@@ -80,9 +80,14 @@ export class LinkBook {
     }
   }
 
-  /** A turn as the chat shows it: also how a conversation kept from before a reload comes back. */
+  /** What the visitor sends, before the AI reads it. */
+  readQuestion(text: string): void {
+    addressesIn(text).forEach((address) => this.add(address))
+  }
+
+  /** A turn that has ended: how a conversation kept from before a reload comes back. */
   readTurn(turn: ChatTurn): void {
-    addressesIn(turn.question).forEach((address) => this.add(address))
+    this.readQuestion(turn.question)
     for (const { call, result } of turn.tools) this.readResult(call.name, call.arguments, result)
   }
 }

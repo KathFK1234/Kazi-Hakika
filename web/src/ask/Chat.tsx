@@ -1,13 +1,12 @@
 import type { AiConnect, ApprovalPolicy, ToolSource } from '@tensorpass/aiconnect'
 import { AiChatInline, AiConnectProvider, ConnectButton, useAiConnect, type AiModuleProps, type ChatTurn } from '@tensorpass/aiconnect-react'
 import '@tensorpass/aiconnect-react/styles.css'
-import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useMemo, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react'
 import './ask.css'
 import { LinkBook } from './linkBook'
 import { SAFE_ANSWER } from './prompt'
 import { Results } from './Results'
 import { guarded } from './tools'
-import { useCardAfterAnswer } from './useCardAfterAnswer'
 
 type Props = {
   client: AiConnect
@@ -50,12 +49,17 @@ export function Chat({ client, title, tools, scope, notice, ...chat }: Props) {
     [scope],
   )
   const [refused, setRefused] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useCardAfterAnswer(box)
 
   function results(turn: ChatTurn) {
     book.readTurn(turn)
     return <Results turn={turn} />
+  }
+
+  // The chat hands over a turn only once its answer has ended, and a check may
+  // come before that. So a question is read as it leaves the box.
+  function readBox(event: SyntheticEvent<HTMLElement>) {
+    const box = event.currentTarget.querySelector('textarea')
+    if (box) book.readQuestion(box.value)
   }
 
   // Whatever the answer links to, a link our check flagged is not opened from here.
@@ -68,7 +72,12 @@ export function Chat({ client, title, tools, scope, notice, ...chat }: Props) {
 
   return (
     <>
-      <div ref={box} onClickCapture={keepShut} onAuxClickCapture={keepShut}>
+      <div
+        onClickCapture={keepShut}
+        onAuxClickCapture={keepShut}
+        onSubmitCapture={readBox}
+        onKeyDownCapture={(event) => event.key === 'Enter' && readBox(event)}
+      >
         <AiConnectProvider client={client} locale="en">
           <Top title={title} />
           <AiChatInline

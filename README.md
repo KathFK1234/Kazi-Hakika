@@ -93,7 +93,7 @@ What keeps it safe, as the AI can be wrong or misled by a planted ad:
 
 The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answers a day, before the visitor connects an account, and TensorPass's sign-in. The models behind the free answers may learn from the questions, and the page says so.
 
-A second chat, on the person's own tracker, is built but in no production build yet: it waits for AI Connect 0.1.28, which clears the conversation when someone signs out. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role. Those two show a card with the old and the new value and wait for the person's approval; the server refuses such a call without its key, and a repeated copy of one changes nothing. Free answers are off in it, always, because their models may learn from what they are sent.
+A second chat, on the person's own tracker, is built but in no production build yet: the conversation has to go when someone signs out first. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role. Those two show a card with the old and the new value and wait for the person's approval; the server refuses such a call without its key, and a repeated copy of one changes nothing. Free answers are off in it, always, because their models may learn from what they are sent.
 
 To try both with a scripted AI, made-up roles and no cost, make a trial build, then run the browser tests against a scratch site (they need Google Chrome):
 

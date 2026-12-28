@@ -19,14 +19,11 @@ async function track(page: Page, fields: object): Promise<App> {
 const full = async (page: Page, id: string) =>
   (await (await page.request.get(`${SITE}/api/applications/${id}`)).json()) as App
 
-/** AI Connect 0.1.27 gives a call no key of its own (0.1.28 does), so this
- * adds one; and it sends three copies, as Chrome has been seen to do. */
-async function keyedAndRepeated(page: Page) {
+/** Sends three copies of every change at once, as Chrome has been seen to do. */
+async function repeated(page: Page) {
   await page.route(`${SITE}/api/assistant/mcp`, async (route) => {
-    const body = route.request().postDataJSON() as { method: string; params: { name?: string; _meta?: object } }
-    if (body.method !== 'tools/call' || !body.params.name?.endsWith('_application')) return route.fallback()
-    body.params._meta = { ...body.params._meta, 'app.tensorpass/idempotencyKey': crypto.randomUUID() }
-    const [first] = await Promise.all([1, 2, 3].map(() => route.fetch({ postData: body })))
+    if (!route.request().postData()?.includes('_application"')) return route.fallback()
+    const [first] = await Promise.all([1, 2, 3].map(() => route.fetch()))
     await route.fulfill({ response: first })
   })
 }
@@ -37,7 +34,7 @@ const path = '/ask/tracker'
 describe.concurrent('the chat on the tracker', () => {
   it('changes what the card says, once, and only after it is approved', async () => {
     await visit({ path, as: 'asha' }, async ({ page, called, outside }) => {
-      await keyedAndRepeated(page)
+      await repeated(page)
       const app = await track(page, { notes: 'Ask Wanjiru', stage: 'applied' })
       await send(page, 'CHANGE {"stage":"interview","notes":"Call at 10"}')
       const shown = card(page)
@@ -66,7 +63,7 @@ describe.concurrent('the chat on the tracker', () => {
 
   it('adds one role, however often the browser sends the call', async () => {
     await visit({ path, as: 'esther' }, async ({ page }) => {
-      await keyedAndRepeated(page)
+      await repeated(page)
       await send(page, 'DO add_application {"role_title":"Nurse","company_name":"Afya","deadline":"2027-02-01"}')
       expect(await card(page).innerText()).toMatch(/Role\s+Nurse\s+Company\s+Afya\s+Stage\s+Saved\s+Deadline\s+.*2027/)
       await card(page).getByRole('button', { name: 'Approve' }).click()
@@ -75,13 +72,14 @@ describe.concurrent('the chat on the tracker', () => {
     })
   })
 
-  it('changes nothing when a call has no key', async () => {
+  it('makes the same change again when it is approved again', async () => {
     await visit({ path, as: 'fatuma' }, async ({ page }) => {
-      await send(page, 'DO add_application {"role_title":"Nurse","company_name":"Afya"}')
-      await card(page).getByRole('button', { name: 'Approve' }).click()
-      await answered(page)
-      await page.getByText(/Nothing was changed: this call came without its key/).first().waitFor()
-      expect(await tracked(page)).toEqual([])
+      for (const roles of [1, 2]) {
+        await send(page, 'DO add_application {"role_title":"Nurse","company_name":"Afya"}')
+        await card(page).getByRole('button', { name: 'Approve' }).click()
+        await answered(page)
+        expect(await tracked(page)).toHaveLength(roles)
+      }
     })
   })
 

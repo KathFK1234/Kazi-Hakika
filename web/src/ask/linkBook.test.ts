@@ -74,14 +74,6 @@ describe('which addresses a check may open', () => {
     }
     expect(sent).toHaveLength(3)
   })
-
-  it('waits for the question to be shown before it refuses', async () => {
-    const { book, sent, tools } = setup({ check_job: verdict('verified') })
-    const answer = tools.callTool('check_job', { url: JOB })
-    book.readTurn(turn(`About ${JOB}`))
-    await answer
-    expect(sent).toHaveLength(1)
-  })
 })
 
 describe('links a check has flagged', () => {

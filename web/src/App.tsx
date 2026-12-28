@@ -38,8 +38,8 @@ import { Loading, Sunrise } from './components/Loading'
 const AskPage = lazy(() => import('./pages/AskPage'))
 
 // The chat on the tracker is in no build but a trial one (`vite build --mode
-// trial`, for its browser tests). It waits for AI Connect 0.1.28: until then a
-// conversation stays in the tab after signing out, for whoever signs in next.
+// trial`, for its browser tests): so far a conversation stays in the tab after
+// signing out, for whoever signs in next.
 const AskTrackerPage =
   import.meta.env.MODE === 'production' ? null : lazy(() => import('./pages/AskTrackerPage'))
 

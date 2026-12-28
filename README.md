@@ -4,7 +4,7 @@
 
 A free job-application tracker with a community board of verified roles, built first for tech job seekers in Kenya. *Kazi hakika* means "verified work" in Kiswahili. The platform never promises anyone a job: it helps you keep track of your applications and spot fake ads.
 
-> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot. Built but switched off: Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), the chat about the board (`ASSISTANT_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
+> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot, and the chat about the board (`ASSISTANT_ENABLED`). Built but switched off: Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
 
 ## See it
 
@@ -25,7 +25,7 @@ Made-up demo data (fictional companies, example.com links). There is no shared d
 - Export everything as JSON, and delete your account for good.
 - Context pack: a button that copies Markdown (coaching rules, pipeline summary, the role you picked) to paste into any chatbot. Nothing is sent anywhere. The same rules download as a file, and `/connect` explains both.
 - Connector (off until `CONNECTOR_ENABLED` is set): an OAuth 2.1 server and an MCP endpoint at `/mcp`, so a person's own Claude or ChatGPT can read and, with permission, update their tracker. `/connected-apps` lists and disconnects apps.
-- Ask Kazi Hakika (`/ask`, off until `ASSISTANT_ENABLED` is set): a chat that searches the board and checks job ads, answered by the visitor's own AI account ([how it works](#ask-kazi-hakika)).
+- Ask Kazi Hakika (`/ask`, on only while `ASSISTANT_ENABLED` is set): a chat that searches the board and checks job ads, answered by the visitor's own AI account ([how it works](#ask-kazi-hakika)).
 
 ## Principles
 
@@ -75,7 +75,7 @@ Open http://localhost:8000. For frontend work, run `npm run dev` in `web/` (it p
 
 ![The chat: open roles from the board as links, then a pasted ad our checks mark as likely a scam](docs/screenshots/ask.png)
 
-A chat on `/ask`, built with [AI Connect](https://github.com/TensorPass/aiconnect) and off until `ASSISTANT_ENABLED=true`. We run no AI model and pay for none: the visitor connects their own AI account.
+A chat on `/ask`, built with [AI Connect](https://github.com/TensorPass/aiconnect) and on only while `ASSISTANT_ENABLED=true`. We run no AI model and pay for none: the visitor connects their own AI account, before or during a conversation.
 
 How a question travels:
 

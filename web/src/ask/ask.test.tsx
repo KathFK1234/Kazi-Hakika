@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { AppRoutes } from '../App'
 import { AuthProvider } from '../auth'
-import { META, mockApi } from '../test/mockApi'
+import { ME, META, mockApi } from '../test/mockApi'
 import { PROMPT, SUGGESTIONS } from './prompt'
 import { SITE_KEY } from './siteKey'
 
@@ -14,14 +14,14 @@ const NO_ROLES = { items: [], total: 0, next_offset: null }
 function open(path: string, assistant: boolean | null, more: Record<string, object> = {}) {
   const meta = assistant === null ? () => ({ status: 500, body: {} }) : { ...META, features: { dira: false, connector: false, assistant } }
   const calls = mockApi({ 'GET /api/auth/me': signedOut, 'GET /api/meta': meta, 'GET /api/board?offset=0': NO_ROLES, ...more })
-  render(
+  const { unmount } = render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <AppRoutes />
       </AuthProvider>
     </MemoryRouter>,
   )
-  return calls
+  return { calls, unmount }
 }
 
 beforeEach(() => {
@@ -33,6 +33,7 @@ describe('while the chat is off', () => {
     open(path, false)
     await screen.findByRole('heading', { level: 1 })
     await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+    // Neither in the page nor in the menu.
     expect(document.querySelector('a[href="/ask"]')).toBeNull()
   })
 
@@ -49,6 +50,32 @@ describe('while the chat is off', () => {
 })
 
 describe('while the chat is on', () => {
+  it('has a place in the menu, for visitors and for people signed in', async () => {
+    const { unmount } = open('/check', true)
+    const menu = async () => within(await screen.findByRole('navigation', { name: 'Main' }))
+    expect(await (await menu()).findByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/ask')
+    unmount()
+    open('/check', true, { 'GET /api/auth/me': ME })
+    expect(await (await menu()).findByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/ask')
+  })
+
+  it('never puts more than five places in the menu', async () => {
+    const features = { ...META.features, dira: true, assistant: true }
+    open('/check', true, { 'GET /api/meta': { ...META, features }, 'GET /api/auth/me': { ...ME, is_admin: true } })
+    const main = within(await screen.findByRole('navigation', { name: 'Main' }))
+    expect(await main.findByRole('link', { name: 'Ask' })).toBeInTheDocument()
+    expect(main.getAllByRole('link')).toHaveLength(5)
+    const account = within(screen.getByRole('navigation', { name: 'Account' }))
+    expect(account.getByRole('link', { name: 'Moderation' })).toHaveAttribute('href', '/admin')
+  })
+
+  it('says its name once, and offers to connect an account', async () => {
+    open('/ask', true)
+    expect(await screen.findByRole('button', { name: 'Connect your AI' })).toBeInTheDocument()
+    expect(screen.getAllByText('Ask Kazi Hakika')).toHaveLength(1)
+    expect(screen.getByRole('region', { name: 'Chat' })).toBeInTheDocument()
+  })
+
   it.each(['/board', '/check'])('%s links to it', async (path) => {
     open(path, true)
     expect(await screen.findByRole('link', { name: /chat/ })).toHaveAttribute('href', '/ask')

@@ -1,5 +1,5 @@
 import type { AiConnect, ApprovalPolicy, ToolSource } from '@tensorpass/aiconnect'
-import { AiChatInline, AiConnectProvider, type AiModuleProps, type ChatTurn } from '@tensorpass/aiconnect-react'
+import { AiChatInline, AiConnectProvider, ConnectButton, useAiConnect, type AiModuleProps, type ChatTurn } from '@tensorpass/aiconnect-react'
 import '@tensorpass/aiconnect-react/styles.css'
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import './ask.css'
@@ -10,6 +10,7 @@ import { guarded } from './tools'
 
 type Props = {
   client: AiConnect
+  /** The page's title. */
   title: string
   tools: ToolSource
   /** What the AI is told, and what the chat is about. */
@@ -23,9 +24,23 @@ type Props = {
   notice: ReactNode
 }
 
+/** The page's title and, until an account answers, the way to connect one. AI
+ *  Connect shows its own only before the first question, and visitors looked
+ *  for it after a few free answers. */
+function Top({ title }: { title: string }) {
+  const { state } = useAiConnect()
+  return (
+    <header className="ask-top">
+      <h1>{title}</h1>
+      {/* Not while it looks for a wallet: the button would go again at once. */}
+      {state.status !== 'checking' && <ConnectButton className="ask-connect" />}
+    </header>
+  )
+}
+
 /** AI Connect's chat with the site's rules: which links it may open, and the
  * site's own results under each answer. */
-export function Chat({ client, tools, scope, notice, ...chat }: Props) {
+export function Chat({ client, title, tools, scope, notice, ...chat }: Props) {
   const [book] = useState(() => new LinkBook())
   const guardedTools = useMemo(() => guarded(tools, book), [tools, book])
   const guards = useMemo(
@@ -52,8 +67,10 @@ export function Chat({ client, tools, scope, notice, ...chat }: Props) {
     <>
       <div onClickCapture={keepShut} onAuxClickCapture={keepShut}>
         <AiConnectProvider client={client} locale="en">
+          <Top title={title} />
           <AiChatInline
             {...chat}
+            title="Chat"
             className="ask-chat"
             tools={guardedTools}
             intro="What would you like to know?"

@@ -1,7 +1,25 @@
+import type { BrowserContext, Locator } from 'playwright-core'
+import { freeAnswers } from './freeAnswers.ts'
 import { answered, ask, noWiderThanTheScreen, PHONE, SITE, visit } from './visit.ts'
 
 const TOOLS = '/api/assistant/public/mcp'
 const SCAM = 'https://pay-first.example/apply?ref=7'
+
+/** OpenRouter's sign-in, answered here. */
+async function openRouter(tab: BrowserContext) {
+  await tab.route('https://openrouter.ai/auth?*', (route) => {
+    const back = new URL(new URL(route.request().url()).searchParams.get('callback_url') ?? '')
+    expect(back.pathname).toBe('/aiconnect/callback')
+    back.searchParams.set('code', 'code-1')
+    return route.fulfill({ status: 302, headers: { location: back.href } })
+  })
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+  await tab.route('https://openrouter.ai/api/**', (route) =>
+    route.request().url().endsWith('/auth/keys')
+      ? route.fulfill({ json: { key: 'not-a-real-key' }, headers: cors })
+      : route.fulfill({ status: 404, json: {}, headers: cors }),
+  )
+}
 
 describe.concurrent('the chat on /ask', () => {
   it('searches the board and answers with a job link that opens', async () => {
@@ -93,25 +111,58 @@ describe.concurrent('the chat on /ask', () => {
 
   it('signs in to OpenRouter in a popup, with the opener policy as it is', async () => {
     await visit({ ai: false }, async ({ page }) => {
-      const tab = page.context()
-      await tab.route('https://openrouter.ai/auth?*', (route) => {
-        const back = new URL(new URL(route.request().url()).searchParams.get('callback_url') ?? '')
-        expect(back.pathname).toBe('/aiconnect/callback')
-        back.searchParams.set('code', 'code-1')
-        return route.fulfill({ status: 302, headers: { location: back.href } })
-      })
-      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
-      await tab.route('https://openrouter.ai/api/**', (route) =>
-        route.request().url().endsWith('/auth/keys')
-          ? route.fulfill({ json: { key: 'not-a-real-key' }, headers: cors })
-          : route.fulfill({ status: 404, json: {}, headers: cors }),
-      )
+      await openRouter(page.context())
       const [popup] = await Promise.all([
         page.waitForEvent('popup'),
         page.getByRole('button', { name: /OpenRouter/ }).click(),
       ])
       if (!popup.isClosed()) await popup.waitForEvent('close')
       await page.getByText('Answers with').waitFor()
+    })
+  })
+
+  it.each([
+    ['a laptop', { viewport: { width: 1280, height: 900 } }],
+    ['a small laptop', { viewport: { width: 1366, height: 657 } }],
+    ['a phone', PHONE],
+  ])('shows the question box at once and in the middle on %s', async (_, size) => {
+    await visit({ ...size, ai: false }, async ({ page }) => {
+      const at = async (part: Locator) => (await part.boundingBox())!
+      const [box, send, chat] = await Promise.all(
+        [page.getByRole('textbox'), page.getByRole('button', { name: 'Send' }), page.locator('.ask-chat')].map(at),
+      )
+      const bar = await at(page.locator('.places'))
+      const bottom = bar.y > 200 ? bar.y : size.viewport.height
+      expect(Math.max(box.y + box.height, send.y + send.height)).toBeLessThan(bottom)
+      const width = await page.evaluate(() => document.documentElement.clientWidth)
+      expect(Math.abs(chat.x - (width - chat.x - chat.width))).toBeLessThan(2)
+      const [title, connect] = await Promise.all(
+        [page.getByRole('heading', { level: 1 }), page.getByRole('button', { name: 'Connect your AI' })].map(at),
+      )
+      expect(connect.x).toBeGreaterThan(title.x + title.width)
+      expect(await noWiderThanTheScreen(page)).toBe(true)
+    })
+  })
+
+  it('lets someone connect their own account in the middle of a free conversation', async () => {
+    await visit({ ...PHONE, ai: false, before: freeAnswers }, async ({ page }) => {
+      await openRouter(page.context())
+      await ask(page, 'Which roles are open now?')
+      await page.getByText('2 free answers left').waitFor()
+      await page.getByRole('button', { name: 'Connect your AI' }).click()
+      const choices = page.getByRole('dialog', { name: 'Connect your AI' })
+      await choices.getByText(/AI Wallet/).first().waitFor()
+      const [popup] = await Promise.all([page.waitForEvent('popup'), choices.getByRole('button', { name: /OpenRouter/ }).click()])
+      if (!popup.isClosed()) await popup.waitForEvent('close')
+      await page.locator('.ask-chat').getByText('OpenRouter', { exact: true }).waitFor()
+      const close = choices.getByRole('button', { name: 'Close' })
+      if (await close.isVisible()) await close.click()
+      // What was said is still there, and the button has done its work.
+      expect(await page.getByText('A free answer.').isVisible()).toBe(true)
+      expect(await page.getByRole('button', { name: 'Connect your AI' }).count()).toBe(0)
+      // The way to sign out again takes its place.
+      await page.getByRole('button', { name: /account/i }).click()
+      await page.getByRole('menuitem', { name: /Sign out of OpenRouter/ }).waitFor()
     })
   })
 

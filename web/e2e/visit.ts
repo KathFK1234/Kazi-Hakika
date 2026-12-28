@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright-core'
+import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright-core'
 import { scriptedAi } from './scriptedAi.ts'
 
 export const SITE = process.env.SITE_URL ?? 'http://localhost:8123'
@@ -27,14 +27,21 @@ export type Visit = {
   called: { name: string; arguments: Record<string, unknown> }[]
 }
 
-type Options = BrowserContextOptions & { ai?: boolean; path?: string; as?: string }
+type Options = BrowserContextOptions & {
+  ai?: boolean
+  path?: string
+  as?: string
+  /** What the tab needs before it opens the page. */
+  before?: (tab: BrowserContext) => Promise<void>
+}
 
 export async function visit(options: Options, test: (v: Visit) => Promise<void>) {
-  const { ai = true, path = '/ask', as, ...context } = options
+  const { ai = true, path = '/ask', as, before, ...context } = options
   if (!browser) throw new Error('Chrome did not start')
   const tab = await browser.newContext(context)
   // No test reaches a real site: anything not answered in the test fails.
   await tab.route((url) => url.origin !== SITE, (route) => route.abort())
+  if (before) await before(tab)
   if (as) await signIn(tab.request, as)
   if (as) await emptyTracker(tab.request)
   const page = await tab.newPage()

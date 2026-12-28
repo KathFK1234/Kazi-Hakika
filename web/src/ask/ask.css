@@ -15,8 +15,96 @@
   --aic-cyan-faint: var(--surface-2);
   --aic-halo: var(--surface-2);
   --aic-radius: var(--radius);
-  --aic-inline-height: min(44rem, 78vh);
-  max-width: 48rem;
+  /* What the window leaves under the bar and the title, with the words below
+     still in view on a laptop. */
+  --aic-inline-height: clamp(22rem, 100svh - 19.5rem, 52rem);
+  max-width: 54rem;
+  margin: 0 auto;
+}
+
+.ask-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 46px;
+  margin-bottom: 1rem;
+}
+
+.ask-top h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.1rem);
+}
+
+/* Beside Send, the page's main button, it is the second one. */
+.ask-top .ask-connect {
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.ask-top .ask-connect:hover {
+  background: var(--surface-2);
+}
+
+/* The page has the title. The chat's own bar is there for the account that
+   answers and New chat, and keeps its name for screen readers. */
+.ask-chat .aic-head {
+  min-height: 0;
+  padding-block: 0.4rem;
+}
+
+.ask-chat .aic-head:not(:has(button, .aic-account)) {
+  padding: 0;
+  border: 0;
+}
+
+.ask-chat .aic-head-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* With the rest of the empty chat, which starts at the left. */
+.ask-chat .aic-free-intro {
+  max-width: none;
+  margin: 0;
+  text-align: start;
+}
+
+.ask-about {
+  max-width: none;
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* A phone: the bar at the bottom and the page's edges take their part. */
+@media (max-width: 59.99rem) {
+  .ask-page {
+    --aic-inline-height: clamp(20rem, 100svh - 16rem, 46rem);
+  }
+
+  /* Title and button side by side, from 360px on. */
+  .ask-top {
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .ask-top h1 {
+    font-size: clamp(1.2rem, 5.6vw, 2.1rem);
+  }
+
+  .ask-top .ask-connect {
+    gap: 0.4rem;
+    padding-inline: 0.7rem 0.85rem;
+    font-size: 0.875rem;
+  }
 }
 
 .ask-page a {

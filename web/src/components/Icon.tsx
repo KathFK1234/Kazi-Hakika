@@ -4,6 +4,7 @@ const PATHS = {
   applications: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
   board: 'M4 6h16M4 12h16M4 18h10',
   check: 'M12 3l7 3v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6zM9 11.5l2.2 2.2L15.5 9.5',
+  ask: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5zM8 9h8M8 12.2h5',
   dira: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z',
   moderation: 'M5 21V4M5 5h12l-2.5 4L17 13H5',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',

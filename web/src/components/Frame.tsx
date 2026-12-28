@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import type { Meta } from '../api'
 import { useAuth } from '../auth-context'
 import { isSlim, setSlim } from '../pane'
+import { useFeatures } from '../features'
 import { FormError } from './Field'
 import { Icon, type IconName } from './Icon'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -29,6 +30,7 @@ function Brand({ meta }: { meta: Meta }) {
  *  between yet, so a pane would only take room from the page. On a phone the
  *  places sit in a bar at the bottom, as they do after signing in. */
 export function VisitorBar({ meta }: { meta: Meta }) {
+  const { assistant } = useFeatures()
   return (
     <header className="visitor-bar">
       <Brand meta={meta} />
@@ -39,6 +41,11 @@ export function VisitorBar({ meta }: { meta: Meta }) {
         <Item to="/check" icon="check">
           Check a job
         </Item>
+        {assistant && (
+          <Item to="/ask" icon="ask">
+            Ask
+          </Item>
+        )}
         <Item to="/login" icon="signin">
           Sign in
         </Item>
@@ -56,6 +63,7 @@ export function VisitorBar({ meta }: { meta: Meta }) {
  *  in a bar at the bottom, the rest behind Menu. */
 export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: boolean }) {
   const { logout } = useAuth()
+  const { assistant } = useFeatures()
   const navigate = useNavigate()
   const { key } = useLocation()
   const [slim, setSlimState] = useState(isSlim)
@@ -88,6 +96,14 @@ export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: 
     menu.current?.focus()
   }
 
+  const moderation = admin && (
+    <Item to="/admin" icon="moderation">
+      Moderation
+    </Item>
+  )
+  // Five places are as many as a phone's bar holds.
+  const crowded = Boolean(dira && assistant)
+
   const speak = () => setHushed(false)
   return (
     <header className="pane" data-hushed={hushed} onKeyDown={onKeyDown} onPointerOver={speak} onBlur={speak}>
@@ -119,19 +135,21 @@ export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: 
         <Item to="/check" icon="check">
           Check a job
         </Item>
+        {assistant && (
+          <Item to="/ask" icon="ask">
+            Ask
+          </Item>
+        )}
         {dira && (
           <Item to="/dira" icon="dira">
             Dira
           </Item>
         )}
-        {admin && (
-          <Item to="/admin" icon="moderation">
-            Moderation
-          </Item>
-        )}
+        {!crowded && moderation}
       </nav>
       <div id="pane-more" className="pane-more" data-open={open}>
         <nav aria-label="Account">
+          {crowded && moderation}
           <Item to="/settings" icon="settings">
             Settings
           </Item>

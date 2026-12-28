@@ -16,11 +16,6 @@ export default function AskTrackerPage() {
   useTitle('Ask about my applications')
   return (
     <section className="ask-page">
-      <h1>Ask about my applications</h1>
-      <p className="lead-small">
-        Ask what&apos;s due, or have a role added or moved in <Link to="/">your tracker</Link>. Nothing changes until
-        you approve it. The answers come from your own AI account and can be wrong.
-      </p>
       <Chat
         client={theirAi()}
         title="Ask about my applications"
@@ -39,6 +34,10 @@ export default function AskTrackerPage() {
           </>
         }
       />
+      <p className="ask-about">
+        Ask what&apos;s due, or have a role added or moved in <Link to="/">your tracker</Link>. Nothing changes until
+        you approve it. The answers come from your own AI account and can be wrong.
+      </p>
     </section>
   )
 }

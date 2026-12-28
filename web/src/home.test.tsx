@@ -84,8 +84,12 @@ describe('Home', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'A good first day' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Add a role' })).toBeInTheDocument()
+    // Still down: the button is where it was, with the focus.
+    const again = screen.getByRole('button', { name: 'Try again' })
+    await userEvent.click(again)
+    expect(again).toHaveFocus()
     up = true
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await userEvent.click(again)
     expect(await screen.findByRole('heading', { name: 'Where you stand' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })

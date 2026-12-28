@@ -33,7 +33,11 @@ export function HomePage() {
   useEffect(() => {
     let active = true
     listAll(new URLSearchParams({ sort: 'deadline' })).then(
-      (items) => active && setApps(items),
+      (items) => {
+        if (!active) return
+        setApps(items)
+        setError(null)
+      },
       (e: unknown) => active && setError(errorMessage(e)),
     )
     return () => {
@@ -41,10 +45,8 @@ export function HomePage() {
     }
   }, [tries])
 
-  const retry = useCallback(() => {
-    setError(null)
-    setTries((n) => n + 1)
-  }, [])
+  // The button stays until there is an answer: it has the focus.
+  const retry = useCallback(() => setTries((n) => n + 1), [])
 
   const due = apps ? dueSoon(apps) : []
   return (

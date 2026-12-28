@@ -67,7 +67,7 @@ describe('board', () => {
   it('sends the filters and keeps them in the address', async () => {
     const calls = mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut, 'GET /api/board': page([]) })
     renderAt('/board')
-    await screen.findByText('No roles match yet.')
+    await screen.findByText('No roles on the board yet.')
     await userEvent.type(screen.getByLabelText('Search'), 'analyst')
     await userEvent.click(screen.getByText('More filters'))
     await userEvent.click(screen.getByLabelText('Remote only'))
@@ -76,6 +76,7 @@ describe('board', () => {
     await waitFor(() =>
       expect(calls.some((c) => c.path.includes('q=analyst') && c.path.includes('remote=true') && c.path.includes('due_within_days=7'))).toBe(true),
     )
+    expect(await screen.findByText('No roles match your search.')).toBeInTheDocument()
   })
 
   it('saves a role to the tracker and reports another', async () => {

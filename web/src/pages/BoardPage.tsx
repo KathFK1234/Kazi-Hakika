@@ -195,7 +195,7 @@ export function BoardPage() {
 
           {!loading && roles.length === 0 && !error && (
             <div className="empty">
-              <p>No roles match yet.</p>
+              <p>{params.get('q') || moreActive ? 'No roles match your search.' : 'No roles on the board yet.'}</p>
               {me && <Link to="/board/new">Share one you found</Link>}
             </div>
           )}

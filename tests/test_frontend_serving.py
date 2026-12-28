@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from tests.conftest import make_settings
 
+PUBLIC = Path(__file__).parent.parent / "web" / "public"
 INDEX = (
     "<!doctype html><html><head><title>__APP_NAME__</title>"
     '<meta name="description" content="__APP_NAME__: __APP_TAGLINE__"></head>'
@@ -83,3 +84,28 @@ def test_unhashed_root_files_are_revalidated(site: TestClient) -> None:
 def test_a_nul_in_the_path_is_not_found(client: TestClient) -> None:
     for path in ("/%00", "/theme.js%00", "/a/%00/b"):
         assert client.get(path).status_code == 404, path
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("favicon.svg", "image/svg+xml"),
+        ("favicon.ico", "image/"),
+        ("apple-touch-icon.png", "image/png"),
+    ],
+)
+def test_the_site_icon_is_served_as_an_image(tmp_path: Path, name: str, kind: str) -> None:
+    icon = PUBLIC / name
+    (tmp_path / name).write_bytes(icon.read_bytes())
+    r = TestClient(create_app(make_settings(), static_dir=tmp_path)).get(f"/{name}")
+    assert r.status_code == 200
+    assert r.content == icon.read_bytes()
+    assert r.headers["content-type"].startswith(kind)
+    assert "img-src 'self'" in r.headers["content-security-policy"]
+
+
+def test_the_site_icon_has_the_sizes_asked_for() -> None:
+    ico = (PUBLIC / "favicon.ico").read_bytes()
+    assert 32 in {ico[6 + i * 16] for i in range(int.from_bytes(ico[4:6], "little"))}
+    png = (PUBLIC / "apple-touch-icon.png").read_bytes()
+    assert (int.from_bytes(png[16:20]), int.from_bytes(png[20:24])) == (180, 180)

@@ -100,6 +100,11 @@ function Update({ args }: { args: Record<string, unknown> }) {
     return <p role="alert" data-unseen>We couldn&apos;t find this role in your tracker, so decline this and check there.</p>
   }
   const before = now as unknown as Record<string, unknown>
+  // Easy to miss as one word in a list, and some AIs send null for what they
+  // mean to leave alone.
+  const removed = ['deadline', 'salary_note'].filter(
+    (field) => field in args && shown(field, args[field]) === 'nothing' && shown(field, before[field]) !== 'nothing',
+  )
   return (
     <>
       <p>
@@ -130,6 +135,11 @@ function Update({ args }: { args: Record<string, unknown> }) {
       {'notes' in args && now.notes !== '' && now.notes !== args.notes && (
         <p className="hint">This replaces all your notes for this role. What &quot;After&quot; leaves out is gone.</p>
       )}
+      {removed.map((field) => (
+        <p key={field} className="hint">
+          This removes the {field === 'deadline' ? 'deadline' : 'pay'} you saved.
+        </p>
+      ))}
       {args.stage === 'applied' && now.stage !== 'applied' && now.applied_on === null && <AppliedToday />}
     </>
   )

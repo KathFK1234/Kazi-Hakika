@@ -58,6 +58,8 @@ describe('the approval card', () => {
     expect(shown).toMatch(/Notes.*Now: Old.*After: New/)
     expect(shown).toMatch(/extra.*After: x/)
     expect(shown).toContain('This replaces all your notes')
+    expect(shown).toContain('This removes the deadline you saved.')
+    expect(shown).not.toContain('This removes the pay')
     expect(shown).toContain('Also sets the date you applied to today.')
   })
 

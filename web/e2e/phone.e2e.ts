@@ -52,3 +52,34 @@ it('never scrolls sideways with text twice as large', async () => {
   expect(await onEach(VISITOR, undefined, tooWide)).toEqual([])
   expect(await onEach(MEMBER, 'yusuf', tooWide)).toEqual([])
 })
+
+it.each([
+  ['upright', { width: 390, height: 844 }, { top: 0, bottom: 34, left: 0, right: 0 }],
+  ['sideways', { width: 844, height: 390 }, { top: 0, bottom: 21, left: 47, right: 47 }],
+])('keeps clear of the notch and the home bar, held %s', async (_, viewport, insets) => {
+  const tab = await browser!.newContext({ ...PHONE, viewport })
+  try {
+    const page = await tab.newPage()
+    await page.goto(`${SITE}/check`)
+    await page.getByRole('heading', { level: 1 }).waitFor()
+    // Without this a phone never tells the page about its notch.
+    expect(await page.locator('meta[name=viewport]').getAttribute('content')).toContain('viewport-fit=cover')
+    await (await tab.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets })
+    await expect
+      .poll(() =>
+        page.evaluate(({ left, right, bottom }) => {
+          const fixed = getComputedStyle(document.querySelector('nav.places')!).position === 'fixed'
+          return [...document.querySelectorAll('.brand, h1, main button, main textarea, nav.places a')]
+            .filter((e) => {
+              const r = e.getBoundingClientRect()
+              const under = fixed && e.closest('nav.places') && r.bottom > innerHeight - bottom
+              return r.width > 1 && (r.left < left || r.right > innerWidth - right || under)
+            })
+            .map((e) => e.textContent)
+        }, insets),
+      )
+      .toEqual([])
+  } finally {
+    await tab.close()
+  }
+})

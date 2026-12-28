@@ -27,7 +27,7 @@ function TheirChat({ id, token, onRefused }: { id: string; token: string; onRefu
       tools={tools}
       system={TRACKER_PROMPT}
       scope="the person's own job applications, jobs on the Kazi Hakika board, and whether a job ad or link looks real"
-      placeholder="Ask about your roles"
+      placeholder="Ask about a role"
       suggestions={TRACKER_SUGGESTIONS}
       toolLabels={TRACKER_LABELS}
       approval={APPROVAL}

@@ -128,6 +128,15 @@
   .ask-page .aic-tool {
     flex-wrap: wrap;
   }
+
+  .ask-page .aic-tool-label {
+    flex: 1 1 calc(100% - 3rem);
+  }
+
+  /* It would get a line of its own, for half an id. */
+  .ask-page .aic-tool-args {
+    display: none;
+  }
 }
 
 /* Results are the site's own cards, inside the chat. */

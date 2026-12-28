@@ -295,6 +295,34 @@ def test_the_app_role_sees_one_block_and_cannot_lift_it(
             db.execute(text(refused))
 
 
+def test_two_choices_at_once_do_not_tell_blocked_from_taken(
+    client: TestClient,
+    outbox: list[EmailMessage],
+    owner_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The one that lost already has a handle, like anyone who asks later."""
+    from app.routers import account
+
+    me = signed_in(client, outbox, "wambui")
+    make_board_role(owner_engine, _uid(owner_engine, "wambui"))
+    _delete(me, "wambui")
+    other = _newcomer(client, outbox, "second")
+
+    def meanwhile(handle: str) -> bool:
+        with owner_engine.begin() as c:
+            c.execute(text("UPDATE users SET handle = 'first' WHERE handle = :h"), {"h": handle})
+        return True
+
+    monkeypatch.setattr(account, "is_placeholder", meanwhile)
+    assert _choose(other, "wambui") == (409, {"detail": "Your handle is already chosen."})
+
+
+def test_the_code_stays_the_same_from_one_release_to_the_next() -> None:
+    """Made in another way, it would free every handle blocked before."""
+    assert _code("wambui", SecretStr("a-test-key")).startswith("d8569d0510")
+
+
 def test_the_code_needs_the_key_and_its_purpose() -> None:
     assert _code("wambui", SecretStr("one")) != _code("wambui", SecretStr("two"))
     assert _code("Wambui", SecretStr("one")) == _code("wambui", SecretStr("one"))

@@ -17,12 +17,14 @@ import { MapPage } from './pages/MapPage'
 import { PatternsPage } from './pages/PatternsPage'
 import { SupportPage } from './pages/SupportPage'
 import { FeaturesContext, LinksContext, MetaStateContext, NO_LINKS, type MetaState } from './features'
+import { HomePage } from './pages/HomePage'
 import { LandingPage } from './pages/LandingPage'
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage, VerifyEmailPage } from './pages/AuthPages'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { TermsPage } from './pages/TermsPage'
 import { TipsPage } from './pages/TipsPage'
 import { GoodbyePage, SettingsPage } from './pages/SettingsPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { TrackerPage } from './pages/TrackerPage'
 import { comeBackTo } from './comeBack'
 import { ConnectPage } from './pages/ConnectPage'
@@ -87,12 +89,12 @@ function RequireAuth({ children, comeBack = false }: { children: ReactNode; come
   return children
 }
 
-/** "/" is the tracker when signed in, and the landing page otherwise. */
+/** "/" is their own Home when signed in, and the landing page otherwise. */
 function Home() {
   const { me, loading, unsure } = useAuth()
   if (loading) return <p aria-busy="true">Loading…</p>
   if (unsure) return <Unsure />
-  return me ? <TrackerPage /> : <LandingPage />
+  return me ? <HomePage /> : <LandingPage />
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
@@ -116,13 +118,12 @@ function UnverifiedBanner() {
 
 function NotFound() {
   useTitle('Page not found')
-  const { me } = useAuth()
   return (
     <section className="lost">
       <h1>Page not found</h1>
       <p>That link may be old or mistyped.</p>
       <Link className="button primary" to="/">
-        {me ? 'Go to your applications' : 'Go to the home page'}
+        Go to the home page
       </Link>
     </section>
   )
@@ -183,6 +184,8 @@ export function AppRoutes() {
         <main id="main" tabIndex={-1}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/applications" element={<RequireAuth><TrackerPage /></RequireAuth>} />
+            <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
             <Route path="/applications/new" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
             <Route path="/applications/:id" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
             <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />

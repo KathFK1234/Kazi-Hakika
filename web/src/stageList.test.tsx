@@ -14,7 +14,7 @@ const ROLES = [
 const group = (name: RegExp) => within(screen.getByRole('region', { name }))
 const show = () => within(screen.getByRole('group', { name: 'Show' }))
 
-function start(path = '/', more: Parameters<typeof mockApi>[0] = {}) {
+function start(path = '/applications', more: Parameters<typeof mockApi>[0] = {}) {
   const roles = { items: ROLES, total: ROLES.length, next_offset: null }
   const calls = mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME, 'GET /api/applications': roles, ...more })
   render(
@@ -48,7 +48,7 @@ describe('the list by stage', () => {
   })
 
   it('moves a role from its row, unfolds where it went, and keeps the focus on it', async () => {
-    const calls = start('/', { 'PATCH /api/applications/a2': { ...ROLES[1], stage: 'rejected', events: [] } })
+    const calls = start('/applications', { 'PATCH /api/applications/a2': { ...ROLES[1], stage: 'rejected', events: [] } })
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Move QA Engineer to' }), 'rejected')
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ stage: 'rejected' })
     expect(await group(/^Rejected/).findByRole('link', { name: 'QA Engineer' })).toBeVisible()
@@ -71,7 +71,7 @@ describe('the list by stage', () => {
   })
 
   it('has the focus on the chosen stage when a role leaves it', async () => {
-    start('/?stage=applied', { 'PATCH /api/applications/a2': { ...ROLES[1], stage: 'interview', events: [] } })
+    start('/applications?stage=applied', { 'PATCH /api/applications/a2': { ...ROLES[1], stage: 'interview', events: [] } })
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Move QA Engineer to' }), 'interview')
     expect(await screen.findByText('Nothing here right now.')).toBeInTheDocument()
     expect(show().getByRole('button', { name: 'Applied 0' })).toHaveFocus()
@@ -82,7 +82,7 @@ describe('a link to one stage', () => {
   afterEach(() => localStorage.clear())
 
   it('opens the list on it, whatever the usual view, and Board leaves it', async () => {
-    start('/?stage=rejected')
+    start('/applications?stage=rejected')
     // Closed, but asked for.
     expect(await screen.findByRole('link', { name: 'Office Assistant' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
@@ -94,13 +94,13 @@ describe('a link to one stage', () => {
   })
 
   it('stays in the list when it goes back to all', async () => {
-    start('/?stage=applied')
+    start('/applications?stage=applied')
     await userEvent.click(await screen.findByRole('button', { name: 'All 3' }))
     expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('takes a made-up stage as none', async () => {
-    start('/?stage=constructor')
+    start('/applications?stage=constructor')
     expect(await screen.findByRole('group', { name: 'Applications by stage' })).toBeInTheDocument()
   })
 })

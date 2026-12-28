@@ -26,7 +26,7 @@ it('signs out a session that was started again in another tab', async () => {
         ? { status: 204 }
         : { status: 403, body: { detail: 'CSRF check failed.' } },
   })
-  renderAt('/')
+  renderAt('/profile')
   const out = await screen.findByRole('button', { name: 'Sign out' })
   token = 'csrf-456'
   await userEvent.click(out)

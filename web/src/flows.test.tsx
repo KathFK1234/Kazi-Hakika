@@ -97,7 +97,7 @@ describe('password reset', () => {
     renderAt('/reset-password')
     await userEvent.type(await screen.findByLabelText('New password'), 'a brand new passphrase')
     await userEvent.click(screen.getByRole('button', { name: 'Save password' }))
-    expect(await screen.findByRole('heading', { name: 'My applications' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)/ })).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/api/auth/password-reset/confirm')?.body).toEqual({
       token: 'resettokenresettokenresettoken',
       password: 'a brand new passphrase',
@@ -202,7 +202,8 @@ describe('account', () => {
     await saveHandle('taken')
     expect(await screen.findByRole('alert')).toHaveTextContent('That handle is taken.')
     await saveHandle('amina')
-    expect(await screen.findByText('amina')).toBeInTheDocument()
+    // On the page, and as the name of the way to the profile.
+    expect(await screen.findAllByText('amina')).toHaveLength(2)
     expect(screen.queryByLabelText('Choose your handle')).not.toBeInTheDocument()
     // Said where focus lands, as the form it was in has gone.
     await waitFor(() => expect(screen.getByText('Your handle is amina.')).toHaveFocus())
@@ -315,7 +316,7 @@ describe('account', () => {
         return { status: 204 }
       },
     })
-    renderAt('/')
+    renderAt('/profile')
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/api/auth/logout')?.headers['X-CSRF-Token']).toBe('csrf-123')
@@ -423,9 +424,9 @@ describe('account', () => {
       'GET /api/applications': { items: [], total: 0, next_offset: null },
       'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
     })
-    renderAt('/')
-    await screen.findByRole('heading', { name: 'My applications' })
-    expect(document.title).toBe('My applications · Kazi Hakika')
+    renderAt('/profile')
+    await screen.findByRole('heading', { name: ME.handle })
+    expect(document.title).toBe('Profile · Kazi Hakika')
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main')
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
     await screen.findByRole('heading', { name: 'Settings' })
@@ -437,13 +438,12 @@ describe('account', () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME })
     renderAt('/no/such/page')
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Go to your applications' })).toHaveAttribute('href', '/')
+    expect(await screen.findByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/')
   })
 
   it('points signed-out visitors on a not-found page to the home page', async () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut })
     renderAt('/no/such/page')
     expect(await screen.findByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/')
-    expect(screen.queryByText('Go to your applications')).not.toBeInTheDocument()
   })
 })

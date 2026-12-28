@@ -36,10 +36,10 @@ describe('the left pane', () => {
     expect(fold).toHaveAttribute('aria-expanded', 'false')
     expect(fold).toHaveFocus()
     expect(root.dataset.pane).toBe('slim')
-    for (const name of ['Applications', 'Board', 'Check a job']) {
+    for (const name of ['Home', 'Applications', 'Board', 'Check a job']) {
       expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name })).toBeInTheDocument()
     }
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: `Profile: ${ME.handle}` })).toHaveAttribute('href', '/profile')
 
     // The next visit starts folded, before anything is drawn.
     page.unmount()

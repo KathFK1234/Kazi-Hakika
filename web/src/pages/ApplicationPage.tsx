@@ -115,7 +115,7 @@ export function ApplicationPage() {
         setRejected({ id: saved.id, title: saved.role_title })
         return
       }
-      navigate('/')
+      navigate('/applications')
     } catch (e) {
       setProblem(toProblem(e))
     } finally {
@@ -128,7 +128,7 @@ export function ApplicationPage() {
     if (!(await askFirst({ title: 'Delete this application?', text: 'Its history goes too. This cannot be undone.', yes: 'Delete' }))) return
     try {
       await api.deleteApplication(id)
-      navigate('/')
+      navigate('/applications')
     } catch (e) {
       setError(errorMessage(e))
     }
@@ -138,7 +138,7 @@ export function ApplicationPage() {
     return (
       <section className="form-page">
         <h1>Saved</h1>
-        <LearningPrompt applicationId={rejected.id} roleTitle={rejected.title} onDone={() => navigate('/')} />
+        <LearningPrompt applicationId={rejected.id} roleTitle={rejected.title} onDone={() => navigate('/applications')} />
       </section>
     )
   }
@@ -148,7 +148,7 @@ export function ApplicationPage() {
     return (
       <section>
         <FormError message={error ?? 'Application not found.'} />
-        <Link to="/">Back to my applications</Link>
+        <Link to="/applications">Back to my applications</Link>
       </section>
     )
   }
@@ -177,7 +177,7 @@ export function ApplicationPage() {
     <section className={detail ? 'with-side' : undefined}>
       <div className="form-page">
         <p>
-          <Link to="/">← My applications</Link>
+          <Link to="/applications">← My applications</Link>
         </p>
         {detail ? (
           <div className="role-top">

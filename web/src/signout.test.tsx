@@ -26,7 +26,7 @@ describe('signing out', () => {
       'GET /api/applications': NONE,
       'POST /api/auth/logout': () => ({ status: up ? 204 : 502 }),
     })
-    renderAt('/')
+    renderAt('/profile')
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('still signed in')
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
@@ -43,7 +43,7 @@ describe('signing out', () => {
       'GET /api/applications': NONE,
       'POST /api/auth/logout': () => ({ status: 401 }),
     })
-    renderAt('/')
+    renderAt('/profile')
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })

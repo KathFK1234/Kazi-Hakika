@@ -18,7 +18,8 @@ Made-up demo data (fictional companies, example.com links). There is no shared d
 
 ## What it does
 
-- A private tracker for roles, stages, deadlines and notes, with a daily reminder digest.
+- A home page (`/`, once signed in) with what is due next and how many roles are in each stage, and a profile page (`/profile`).
+- A private tracker (`/applications`) for roles, stages, deadlines and notes, as a board or a list by stage, with a daily reminder digest.
 - A public "Is this job real?" checker (`/check`): paste a link and/or the ad's text and get the same rule-based checks for everyone, with no account. Nothing pasted is stored.
 - A shared board (`/board`) of roles people found, each run through those checks, reportable, and saved to your tracker in one tap. Moderators (`/admin`) review new posters and reported roles and load the NEA licensed-agency list.
 - Dira (`/dira`, off until `DIRA_ENABLED` is set): opt-in career check-ins every 4, 6 or 8 weeks, a timeline of how your direction changes, patterns from your own tracker, and wins, learnings and goals.

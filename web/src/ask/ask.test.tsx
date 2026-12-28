@@ -59,14 +59,18 @@ describe('while the chat is on', () => {
     expect(await (await menu()).findByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/ask')
   })
 
-  it('never puts more than five places in the menu', async () => {
+  it('leaves what a phone’s bar has no room for to the profile page', async () => {
     const features = { ...META.features, dira: true, assistant: true }
-    open('/check', true, { 'GET /api/meta': { ...META, features }, 'GET /api/auth/me': { ...ME, is_admin: true } })
+    open('/profile', true, { 'GET /api/meta': { ...META, features }, 'GET /api/auth/me': { ...ME, is_admin: true } })
     const main = within(await screen.findByRole('navigation', { name: 'Main' }))
     expect(await main.findByRole('link', { name: 'Ask' })).toBeInTheDocument()
-    expect(main.getAllByRole('link')).toHaveLength(5)
-    const account = within(screen.getByRole('navigation', { name: 'Account' }))
-    expect(account.getByRole('link', { name: 'Moderation' })).toHaveAttribute('href', '/admin')
+    // Hidden there by the styles, so five are left.
+    const wide = main.getAllByRole('link').filter((link) => link.classList.contains('wide-only'))
+    expect(wide.map((link) => link.textContent)).toEqual(['Dira', 'Moderation'])
+    expect(main.getAllByRole('link')).toHaveLength(5 + wide.length)
+    const profile = within(screen.getByRole('main'))
+    expect(profile.getByRole('link', { name: 'Moderation' })).toHaveAttribute('href', '/admin')
+    expect(profile.getByRole('link', { name: 'Dira' })).toHaveAttribute('href', '/dira')
   })
 
   it('says its name once, and offers to connect an account', async () => {

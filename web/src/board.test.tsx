@@ -233,7 +233,7 @@ describe('moderation', () => {
   it('sends non-admins away', async () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME, 'GET /api/applications': page([]) })
     renderAt('/admin')
-    expect(await screen.findByRole('heading', { level: 1, name: 'My applications' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Good / })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Moderation' })).not.toBeInTheDocument()
   })
 

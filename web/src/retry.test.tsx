@@ -43,7 +43,7 @@ it('moving a card', async () => {
     'GET /api/applications': { items: [a], total: 1, next_offset: null },
     'PATCH /api/applications/a1': secondTime({ ...a, stage: 'applied' }),
   })
-  show('/')
+  show('/applications')
   await failsThenClears(async () => userEvent.selectOptions(await screen.findByLabelText('Move SRE to'), 'applied'))
 })
 

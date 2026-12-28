@@ -23,7 +23,7 @@ function Card({ activity: { call, result } }: { activity: ToolActivity }) {
         {change
           ? "That change was declined, or we got no word that it was made."
           : "Looking in your tracker didn't go through, so the answer may be missing something."}{' '}
-        <Link to="/">Your tracker</Link> shows how things stand.
+        <Link to="/applications">Your tracker</Link> shows how things stand.
       </p>
     )
   }

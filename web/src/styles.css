@@ -453,10 +453,6 @@ main {
     padding-left: 0.65rem;
   }
 
-  .pane-menu {
-    display: none;
-  }
-
   .pane nav {
     flex-direction: column;
     gap: 0.2rem;
@@ -550,6 +546,9 @@ main {
   }
 
   .pane {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     padding: 0.4rem 1.1rem;
   }
 
@@ -564,25 +563,47 @@ main {
     display: none;
   }
 
-  .pane-menu {
-    gap: 0.5rem;
-    border-color: transparent;
-    background: none;
-  }
-
-  .pane-more[data-open='false'] {
-    display: none;
+  .wide-only {
+    display: none !important;
   }
 
   .pane-more {
-    padding: 0.5rem 0;
+    grid-auto-flow: column;
+    margin-left: auto;
   }
 
-  .pane-more nav {
-    flex-direction: column;
+  /* Icons alone, whose names are labels while they have the focus. */
+  .pane-more :is(.theme-switch, .to-profile) {
+    position: relative;
+    justify-content: center;
+    width: max(46px, 2.6rem);
+    padding: 0;
+  }
+
+  .pane-more .label {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    z-index: 12;
+    padding: 0.4rem 0.75rem;
+    border-radius: 10px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .pane[data-hushed='false'] .pane-more :focus-visible > .label {
+    opacity: 1;
   }
 
   .pane .places {
+    order: 1;
+    flex-basis: 100%;
     flex-wrap: wrap;
     justify-content: space-around;
   }
@@ -635,7 +656,8 @@ main {
   }
 
   :is(.pane, .visitor-bar) nav.places a {
-    flex: 1 1 0;
+    /* As wide as its word needs, and an even share of the rest. */
+    flex: 1 1 auto;
     min-width: 0;
     flex-direction: column;
     justify-content: center;
@@ -950,10 +972,12 @@ input[type='radio'] {
 
 .segmented {
   display: inline-flex;
+  /* Large text on a phone: one under the other. */
+  flex-wrap: wrap;
   max-width: 100%;
   padding: 3px;
   border: 1px solid var(--control-border);
-  border-radius: 999px;
+  border-radius: 27px;
 }
 
 .career-map .segmented {
@@ -1480,7 +1504,7 @@ input[type='radio'] {
   font-weight: 600;
 }
 
-.settings dl {
+.account-details dl {
   display: grid;
   /* minmax(0, ...): a long email or a badge can't push the page sideways. */
   grid-template-columns: max-content minmax(0, 1fr);
@@ -1489,21 +1513,21 @@ input[type='radio'] {
 
 /* Narrow screens and large text: each label above its value. */
 @media (max-width: 30em) {
-  .settings dl {
+  .account-details dl {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
-  .settings dd + dt {
+  .account-details dd + dt {
     margin-top: 0.5rem;
   }
 }
 
-.settings dt {
+.account-details dt {
   font-weight: 600;
 }
 
-.settings dd {
+.account-details dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -1635,9 +1659,339 @@ input[type='radio'] {
 main > *,
 details[open] > :not(summary),
 .report-form,
-.pane-more[data-open='true'],
 :is(.form-error, .notice, .banner) {
   animation: appear 0.2s ease-out;
+}
+
+/* The person: a letter or a figure in a circle */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  margin: 0 -0.35rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pane-more nav,
+.pane .to-profile {
+  min-width: 0;
+}
+
+.pane .to-profile .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.active .avatar {
+  background: var(--accent);
+  color: var(--accent-soft);
+}
+
+.profile {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.profile-top {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.profile-top h1 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-top .avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0;
+  font-size: 2rem;
+}
+
+.profile-top .avatar .icon {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.panel {
+  padding: 1.5rem;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.account-details > p:empty {
+  margin: 0;
+}
+
+.profile-links {
+  margin: 1rem 0 1.5rem;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.profile > button {
+  gap: 0.6rem;
+}
+
+.profile-links li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.6rem 1.5rem;
+}
+
+.profile-links li + li {
+  border-top: 1px solid var(--border);
+}
+
+.profile-links li:hover {
+  background: var(--surface-2);
+}
+
+.profile-links a {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 44px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The whole row can be pressed. */
+.profile-links a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* Home: the landing page's morning, for someone who is in already */
+.home-top {
+  --ground: 0rem;
+  --under: 0rem;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(2.75rem, 9vh, 5.5rem) clamp(1.1rem, 4vw, 4rem) clamp(9rem, 26vh, 15rem);
+  border-radius: 28px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.home-top h1 {
+  max-width: 100%;
+  margin: 0 0 1rem;
+  font-size: min(clamp(2.2rem, 1.2rem + 4.2vw, 4.25rem), 13vw);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.home-name {
+  color: var(--accent);
+}
+
+.home-top .lead {
+  overflow-wrap: anywhere;
+}
+
+.home-top .lead a {
+  color: inherit;
+  font-weight: 650;
+}
+
+.home-top .cta {
+  margin-top: 1.75rem;
+}
+
+.home-top .hills svg {
+  height: clamp(8rem, 24vh, 14rem);
+}
+
+.home-more {
+  display: grid;
+  gap: 2.5rem;
+  min-height: 18rem;
+  margin-top: 2.5rem;
+  align-content: start;
+}
+
+.home-more > * {
+  min-width: 0;
+  animation: appear 0.2s ease-out;
+}
+
+.home-more h2 {
+  margin: 0 0 1rem;
+  font-size: 1.35rem;
+}
+
+.standing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.standing a {
+  display: grid;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 1rem;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.standing a:hover {
+  background: var(--surface-2);
+}
+
+.standing-count {
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.standing-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+}
+
+.standing-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.standing-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.next-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+  padding: 0.75rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.next-list li > :first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.next-list :is(.card-company, .due) {
+  color: var(--text);
+}
+
+.next-list .overdue {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+.first-day ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.first-day li {
+  padding: 1.5rem;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  counter-increment: step;
+}
+
+.first-day li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.first-day h3 {
+  margin: 0 0 0.35rem;
+}
+
+.first-day p {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+
+@container (max-width: 39.99rem) {
+  .home-top {
+    padding-block: 2rem 8rem;
+  }
+
+  .home-top .hills svg {
+    height: 7.5rem;
+  }
+
+  /* The fifth has the last row to itself. */
+  .standing li:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (min-width: 66rem) {
+  .home-more:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    gap: 2.5rem;
+  }
 }
 
 /* Asking before something that can't be undone */
@@ -2928,12 +3282,12 @@ button.link.inline {
 /* A system theme of the visitor's own takes backgrounds away: draw the edges
    they stood for. */
 @media (forced-colors: active) {
-  :is(.card, .row, .role-card, .auth-card, .badge, .empty, .check-item, .due-panel li, .picture, .picture > *) {
+  :is(.card, .row, .panel, .profile-links, .standing a, .next-list li, .first-day li, .home-top, .avatar, .role-card, .auth-card, .badge, .empty, .check-item, .due-panel li, .picture, .picture > *) {
     border: 1px solid;
   }
 
   :is(.pane, .visitor-bar) nav a.active,
-  .segmented button[aria-pressed='true'] {
+  :is(.segmented, .stage-filter) button[aria-pressed='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

@@ -178,7 +178,7 @@ describe('Dira', () => {
       'PATCH /api/applications/a1': { ...app({ role_title: 'Data Analyst', stage: 'rejected' }), events: [] },
       'POST /api/dira/entries': () => ({ status: 201, body: { id: 'e1' } }),
     })
-    renderAt('/')
+    renderAt('/applications')
     await userEvent.selectOptions(await screen.findByLabelText('Move Data Analyst to'), 'rejected')
     const prompt = await screen.findByRole('form', { name: 'A learning from this role' })
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('An optional question about it is above your applications.')

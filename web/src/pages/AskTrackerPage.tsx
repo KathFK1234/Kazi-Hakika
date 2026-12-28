@@ -35,7 +35,7 @@ export default function AskTrackerPage() {
         }
       />
       <p className="ask-about">
-        Ask what&apos;s due, or have a role added or moved in <Link to="/">your tracker</Link>. Nothing changes until
+        Ask what&apos;s due, or have a role added or moved in <Link to="/applications">your tracker</Link>. Nothing changes until
         you approve it. The answers come from your own AI account and can be wrong.
       </p>
     </section>

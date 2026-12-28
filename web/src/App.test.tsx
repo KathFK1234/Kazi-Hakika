@@ -38,7 +38,7 @@ describe('signed out', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse battery')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByRole('heading', { name: 'My applications' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)/ })).toBeInTheDocument()
     const login = calls.find((c) => c.path === '/api/auth/login')
     expect(login?.body).toEqual({ email: 'wanjiru@example.com', password: 'correct horse battery' })
     expect(login?.headers['Content-Type']).toBe('application/json')
@@ -114,7 +114,7 @@ describe('tracker', () => {
         body: { ...app({ id: 'a1', role_title: 'Data Analyst', deadline: today }), ...JSON.parse(String(init?.body)) },
       }),
     })
-    renderAt('/')
+    renderAt('/applications')
     const due = await screen.findByRole('region', { name: 'Due in the next 7 days' })
     expect(within(due).getByText(/Data Analyst/)).toBeInTheDocument()
     expect(within(due).getByText('Due today')).toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('tracker', () => {
       'GET /api/applications': page([app({ id: 'a1', role_title: 'Data Analyst' })]),
       'PATCH /api/applications/a1': () => ({ status: 500, body: { detail: 'Server trouble' } }),
     })
-    renderAt('/')
+    renderAt('/applications')
     await userEvent.selectOptions(await screen.findByLabelText('Move Data Analyst to'), 'offer')
     expect(await screen.findByRole('alert')).toHaveTextContent('Server trouble')
     const saved = screen.getByRole('region', { name: /Saved/ })
@@ -171,7 +171,7 @@ describe('tracker', () => {
           })
         : realFetch(input, init),
     )
-    renderAt('/')
+    renderAt('/applications')
     await userEvent.selectOptions(await screen.findByLabelText('Move Data Analyst to'), 'offer')
     await userEvent.selectOptions(screen.getByLabelText('Move SRE to'), 'interview')
     await waitFor(() =>
@@ -192,7 +192,7 @@ describe('tracker', () => {
         app({ id: 'a2', role_title: 'SRE', job_url: 'javascript:alert(1)' }),
       ]),
     })
-    renderAt('/')
+    renderAt('/applications')
     const links = await screen.findAllByRole('link', { name: /Open job ad/ })
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute('href', 'https://jobs.example.com/1')
@@ -279,25 +279,6 @@ describe('settings, one part at a time', () => {
   })
 })
 
-describe('the pane', () => {
-  it('opens Menu on a phone, and closes it with Escape or by going somewhere', async () => {
-    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME })
-    renderAt('/privacy')
-    await screen.findByRole('link', { name: 'Settings' })
-    const menu = screen.getByRole('button', { name: 'Menu' })
-    expect(menu).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(menu)
-    expect(menu).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.tab()
-    await userEvent.keyboard('{Escape}')
-    expect(menu).toHaveAttribute('aria-expanded', 'false')
-    expect(menu).toHaveFocus()
-    await userEvent.click(menu)
-    await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
-    expect(menu).toHaveAttribute('aria-expanded', 'false')
-  })
-})
-
 const APP = app()
 
 describe('the tracker, less at once', () => {
@@ -309,7 +290,7 @@ describe('the tracker, less at once', () => {
       'GET /api/applications': { items: [role], total: 1, next_offset: null },
       [`PATCH /api/applications/${APP.id}`]: { ...role, stage: 'withdrawn' },
     })
-    renderAt('/')
+    renderAt('/applications')
     await userEvent.click(await screen.findByRole('button', { name: 'Board' }))
     await screen.findByRole('heading', { name: /^Applied/ })
     expect(screen.queryByRole('heading', { name: /^Withdrawn/ })).not.toBeInTheDocument()

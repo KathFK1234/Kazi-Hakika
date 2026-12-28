@@ -95,7 +95,7 @@ function CantConnect({ problem }: { problem: Problem }) {
         </p>
       )}
       <p>
-        <Link to="/">Go to your applications</Link>
+        <Link to="/applications">Go to your applications</Link>
       </p>
     </section>
   )

@@ -21,9 +21,14 @@ it('keeps a role in its column, moves it from the list, and leaves the choice in
     await page.getByRole('combobox', { name: 'Move Data Analyst to' }).selectOption('applied')
     await row.waitFor()
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^Applied/ }).click()
-    expect(page.url()).toBe(`${SITE}/?stage=applied`)
+    expect(page.url()).toBe(`${SITE}/applications?stage=applied`)
     await page.reload()
     await row.waitFor()
     expect(await page.getByRole('heading', { name: /^Saved/ }).count()).toBe(0)
+
+    // Home counts it, and its count leads there.
+    await page.getByRole('link', { name: 'Home', exact: true }).click()
+    await page.getByRole('link', { name: '1 Applied' }).click()
+    await row.waitFor()
   })
 })

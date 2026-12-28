@@ -1,7 +1,7 @@
 import { visit } from './visit.ts'
 
 const WIDE = { viewport: { width: 1280, height: 800 } }
-const PLACES = ['Applications', 'Board', 'Check a job', 'Settings']
+const PLACES = ['Home', 'Applications', 'Board', 'Check a job', 'Profile: fatuma']
 
 it('folds the side menu to icons that keep their names, and stays folded', async () => {
   await visit({ ...WIDE, as: 'fatuma', ai: false }, async ({ page }) => {
@@ -15,7 +15,6 @@ it('folds the side menu to icons that keep their names, and stays folded', async
     const check = async () => {
       expect(await fold.getAttribute('aria-expanded')).toBe('false')
       for (const name of PLACES) expect(await page.getByRole('link', { name, exact: true }).first().isVisible()).toBe(true)
-      expect(await page.getByRole('button', { name: 'Sign out' }).isVisible()).toBe(true)
       expect(await page.getByRole('button', { name: /^Switch to / }).isVisible()).toBe(true)
     }
     await check()

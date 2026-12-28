@@ -175,7 +175,7 @@ function NewLink({ me }: { me: Me | null }) {
   if (me?.email_verified) {
     return (
       <p>
-        Your email is already confirmed. <Link to="/">Go to your tracker</Link>
+        Your email is already confirmed. <Link to="/applications">Go to your tracker</Link>
       </p>
     )
   }
@@ -229,7 +229,7 @@ export function VerifyEmailPage() {
       {state === 'working' && <p>Confirming…</p>}
       {state === 'done' && (
         <p>
-          Email confirmed. Deadline reminders are on. <Link to="/">Go to your tracker</Link>
+          Email confirmed. Deadline reminders are on. <Link to="/applications">Go to your tracker</Link>
         </p>
       )}
       {state === 'failed' && (

@@ -62,7 +62,7 @@ it.each(['/', '/login', '/signup'])('says so on %s too', async (path) => {
   show(path, { 'GET /api/auth/me': account(DOWN, { body: ME }) })
   await screen.findByRole('heading', { name: UNSURE })
   await tryAgain()
-  expect(await screen.findByRole('heading', { name: 'My applications' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /^Good / })).toBeInTheDocument()
 })
 
 it('a sign-in that worked never looks like one that failed', async () => {
@@ -76,7 +76,7 @@ it('a sign-in that worked never looks like one that failed', async () => {
   await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
   await screen.findByRole('heading', { name: UNSURE })
   await tryAgain()
-  expect(await screen.findByRole('heading', { name: 'My applications' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /^Good / })).toBeInTheDocument()
 })
 
 it('leaves public pages alone', async () => {

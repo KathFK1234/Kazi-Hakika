@@ -1,16 +1,19 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Link, NavLink } from 'react-router'
 import type { Meta } from '../api'
 import { useAuth } from '../auth-context'
 import { isSlim, setSlim } from '../pane'
 import { useFeatures } from '../features'
-import { FormError } from './Field'
+import { Avatar } from './Avatar'
 import { Icon, type IconName } from './Icon'
 import { ThemeSwitch } from './ThemeSwitch'
 
-function Item({ to, icon, end, children }: { to: string; icon: IconName; end?: boolean; children: ReactNode }) {
+type ItemProps = { to: string; icon: IconName; end?: boolean; wide?: boolean; children: ReactNode }
+
+/** `wide`: only where there is room for it. */
+function Item({ to, icon, end, wide, children }: ItemProps) {
   return (
-    <NavLink to={to} end={end}>
+    <NavLink to={to} end={end} className={wide ? 'wide-only' : undefined}>
       <Icon name={icon} />
       <span className="label">{children}</span>
     </NavLink>
@@ -59,29 +62,16 @@ export function VisitorBar({ meta }: { meta: Meta }) {
 }
 
 /** For someone signed in: a pane on the left, which folds to a row of icons.
- *  On a phone the same parts sit elsewhere: the name on top, the main places
- *  in a bar at the bottom, the rest behind Menu. */
+ *  On a phone the same parts sit elsewhere: the name, the theme and the
+ *  profile on top, the main places in a bar at the bottom. What that bar has
+ *  no room for is on the profile page too. */
 export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: boolean }) {
-  const { logout } = useAuth()
+  const { me } = useAuth()
   const { assistant } = useFeatures()
-  const navigate = useNavigate()
-  const { key } = useLocation()
   const [slim, setSlimState] = useState(isSlim)
   // Escape puts a tooltip away until the pointer or the focus moves on.
   const [hushed, setHushed] = useState(false)
-  const [stuck, setStuck] = useState(false)
-  // The page Menu was opened on, so going anywhere closes it.
-  const [openOn, setOpenOn] = useState<string | null>(null)
-  const open = openOn === key
-  const menu = useRef<HTMLButtonElement>(null)
-
-  function signOut() {
-    setStuck(false)
-    logout().then(
-      () => navigate('/login'),
-      () => setStuck(true),
-    )
-  }
+  const handle = me?.handle_chosen ? me.handle : null
 
   function fold() {
     setSlim(!slim)
@@ -89,20 +79,8 @@ export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: 
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return
-    setHushed(true)
-    if (!open) return
-    setOpenOn(null)
-    menu.current?.focus()
+    if (event.key === 'Escape') setHushed(true)
   }
-
-  const moderation = admin && (
-    <Item to="/admin" icon="moderation">
-      Moderation
-    </Item>
-  )
-  // Five places are as many as a phone's bar holds.
-  const crowded = Boolean(dira && assistant)
 
   const speak = () => setHushed(false)
   return (
@@ -113,20 +91,12 @@ export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: 
           <Icon name="fold" />
           <span className="label">Side menu</span>
         </button>
-        <button
-          ref={menu}
-          type="button"
-          className="pane-menu"
-          aria-expanded={open}
-          aria-controls="pane-more"
-          onClick={() => setOpenOn(open ? null : key)}
-        >
-          <Icon name="menu" />
-          Menu
-        </button>
       </div>
       <nav aria-label="Main" id="pane-places" className="places">
-        <Item to="/" end icon="applications">
+        <Item to="/" end icon="home">
+          Home
+        </Item>
+        <Item to="/applications" icon="applications">
           Applications
         </Item>
         <Item to="/board" icon="board">
@@ -140,26 +110,28 @@ export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: 
             Ask
           </Item>
         )}
+        {/* Five places are as many as a phone's bar holds. */}
         {dira && (
-          <Item to="/dira" icon="dira">
+          <Item to="/dira" icon="dira" wide>
             Dira
           </Item>
         )}
-        {!crowded && moderation}
-      </nav>
-      <div id="pane-more" className="pane-more" data-open={open}>
-        <nav aria-label="Account">
-          {crowded && moderation}
-          <Item to="/settings" icon="settings">
-            Settings
+        {admin && (
+          <Item to="/admin" icon="moderation" wide>
+            Moderation
           </Item>
-          <button type="button" className="link" onClick={signOut}>
-            <Icon name="signout" />
-            <span className="label">Sign out</span>
-          </button>
-        </nav>
+        )}
+      </nav>
+      <div id="pane-more" className="pane-more">
         <ThemeSwitch />
-        <FormError message={stuck ? "We couldn't sign you out, so you're still signed in. Please try again." : null} />
+        <nav aria-label="Account">
+          <NavLink to="/profile" className="to-profile">
+            <Avatar handle={handle} />
+            <span className="label">
+              {handle && <span className="visually-hidden">Profile:</span>} {handle ?? 'Profile'}
+            </span>
+          </NavLink>
+        </nav>
       </div>
     </header>
   )

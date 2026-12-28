@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { toolError } from '@tensorpass/aiconnect'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
@@ -59,6 +59,17 @@ describe('the approval card', () => {
     expect(shown).toMatch(/extra.*After: x/)
     expect(shown).toContain('This replaces all your notes')
     expect(shown).toContain('Also sets the date you applied to today.')
+  })
+
+  it('looks again when the person comes back from another tab', async () => {
+    let notes = 'Old'
+    mockApi({ 'GET /api/applications/a1': () => ({ body: { ...app({ notes }), events: [] } }) })
+    change('update_application', { application_id: 'a1', notes: 'New' })
+    expect(await screen.findByText('Backend Engineer')).toBeInTheDocument()
+    notes = 'Written meanwhile'
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(screen.getByText('Looking up the role…')).toBeInTheDocument()
+    expect(await screen.findByText('Written meanwhile')).toBeInTheDocument()
   })
 
   it("says so when the role isn't there", async () => {

@@ -98,6 +98,29 @@ describe.concurrent('the chat on the tracker', () => {
     })
   })
 
+  it('takes no approval before the card shows what is there now', async () => {
+    await visit({ path, as: 'zawadi' }, async ({ page, called }) => {
+      const app = await track(page, { notes: 'Ask Wanjiru' })
+      let answer = () => {}
+      const held = new Promise<void>((done) => (answer = done))
+      await page.route(`${SITE}/api/applications/${app.id}`, async (route) => {
+        await held
+        await route.continue()
+      })
+      await send(page, 'CHANGE {"notes":"New"}')
+      const button = card(page).getByRole('button', { name: 'Approve' })
+      await button.click()
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(300)
+      expect(called.map((c) => c.name)).toEqual(['list_applications'])
+      answer()
+      await card(page).getByText('Ask Wanjiru').waitFor()
+      await approve(page)
+      expect((await full(page, app.id)).notes).toBe('New')
+    })
+  })
+
   it('changes nothing when the card is declined', async () => {
     await visit({ path, as: 'brian', ...PHONE, colorScheme: 'dark' }, async ({ page, called }) => {
       const app = await track(page, { notes: 'Ask Wanjiru' })

@@ -60,18 +60,35 @@ function Update({ args }: { args: Record<string, unknown> }) {
   const [now, setNow] = useState<ApplicationDetail | null | undefined>(undefined)
   useEffect(() => {
     let active = true
-    api.getApplication(id).then(
-      (app) => active && setNow(app),
-      () => active && setNow(null),
-    )
+    const look = () =>
+      api.getApplication(id).then(
+        (app) => active && setNow(app),
+        () => active && setNow(null),
+      )
+    // Back from another tab: the role may have been changed there meanwhile.
+    const again = () => {
+      if (document.visibilityState !== 'visible') return
+      setNow(undefined)
+      void look()
+    }
+    void look()
+    document.addEventListener('visibilitychange', again)
     return () => {
       active = false
+      document.removeEventListener('visibilitychange', again)
     }
   }, [id])
 
-  if (now === undefined) return <Loading>Looking up the role…</Loading>
+  // data-unseen: Approve waits until the person can see what is there now (Chat.tsx).
+  if (now === undefined) {
+    return (
+      <div data-unseen>
+        <Loading>Looking up the role…</Loading>
+      </div>
+    )
+  }
   if (now === null) {
-    return <p role="alert">We couldn&apos;t find this role in your tracker, so decline this and check there.</p>
+    return <p role="alert" data-unseen>We couldn&apos;t find this role in your tracker, so decline this and check there.</p>
   }
   const before = now as unknown as Record<string, unknown>
   return (

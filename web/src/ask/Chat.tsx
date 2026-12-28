@@ -66,8 +66,14 @@ export function Chat({ client, title, tools, scope, notice, ...chat }: Props) {
   }
 
   // Whatever the answer links to, a link our check flagged is not opened from here.
-  function keepShut(event: MouseEvent) {
-    const link = event.target instanceof Element ? event.target.closest('a') : null
+  function before(event: MouseEvent) {
+    const at = event.target instanceof Element ? event.target : null
+    // Nobody approves a change before the card shows what it would replace.
+    if (at?.closest('.aic-approval-button[data-primary]')?.closest('.aic-approval')?.querySelector('[data-unseen]')) {
+      event.stopPropagation()
+      return
+    }
+    const link = at?.closest('a') ?? null
     const flagged = link !== null && book.isFlagged(link.href)
     if (flagged) event.preventDefault()
     setRefused(flagged)
@@ -76,8 +82,8 @@ export function Chat({ client, title, tools, scope, notice, ...chat }: Props) {
   return (
     <>
       <div
-        onClickCapture={keepShut}
-        onAuxClickCapture={keepShut}
+        onClickCapture={before}
+        onAuxClickCapture={before}
         onSubmitCapture={readBox}
         onKeyDownCapture={(event) => event.key === 'Enter' && readBox(event)}
       >

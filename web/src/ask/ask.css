@@ -126,6 +126,11 @@
 }
 
 /* An approval card: each field, and what it was. */
+.aic-approval:has([data-unseen]) .aic-approval-button[data-primary] {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .change {
   display: grid;
   gap: 0.5rem;

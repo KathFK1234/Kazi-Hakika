@@ -4,24 +4,11 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
+import { heldBack } from './test/heldBack'
 import { app, ME, META, mockApi } from './test/mockApi'
 
 // A slow, older reply never replaces a newer one, wherever a page loads
 // something again after a change.
-
-type Answer = { status?: number; body?: unknown }
-
-/** Holds back the answer to request number `slow` (1 is the first) until
- * `late` is called; the others are answered at once with `now()`. */
-function heldBack(slow: number, now: () => unknown) {
-  let asked = 0
-  let release: (a: Answer) => void = () => {}
-  return {
-    route: () => (++asked === slow ? new Promise<Answer>((resolve) => (release = resolve)) : { body: now() }),
-    asked: () => asked,
-    late: (body: unknown) => act(async () => release({ body })),
-  }
-}
 
 const DIRA = {
   settings: { checkin_interval_weeks: null, next_checkin_on: null, weekly_target: null },
@@ -53,7 +40,7 @@ it.each([
   open(path, {
     'GET /api/dira': DIRA,
     'GET /api/applications/a1': { ...app({ id: 'a1' }), events: [] },
-    'GET /api/dira/entries': list.route,
+    'GET /api/dira/entries': async () => ({ body: await list.answer() }),
     'POST /api/dira/entries': () => ({ status: 201, body: entry('e1', 'Shipped it') }),
   })
   fireEvent.change(await screen.findByLabelText(field), { target: { value: 'Shipped it' } })
@@ -86,7 +73,7 @@ it('a deleted check-in does not come back', async () => {
     return { status: 204 }
   }
   open('/dira', {
-    'GET /api/dira': overview.route,
+    'GET /api/dira': async () => ({ body: await overview.answer() }),
     'GET /api/dira/entries': () => ({ body: [] }),
     'DELETE /api/dira/checkins/c1': drop('c1'),
     'DELETE /api/dira/checkins/c2': drop('c2'),
@@ -112,7 +99,7 @@ describe('the admin page', () => {
 
   it('keeps the places left after making a code', async () => {
     const invites = heldBack(1, () => ({ items: [], places_left: 49, max_places: 50 }))
-    open('/admin', { ...admin, 'GET /api/admin/invites': invites.route, 'POST /api/admin/invites': { code: 'ABCDE-FGHJK' } })
+    open('/admin', { ...admin, 'GET /api/admin/invites': async () => ({ body: await invites.answer() }), 'POST /api/admin/invites': { code: 'ABCDE-FGHJK' } })
     await userEvent.click(await screen.findByRole('button', { name: 'Make a code' }))
     await screen.findByText(/49 of 50 places/)
     await invites.late({ items: [], places_left: 50, max_places: 50 })
@@ -121,7 +108,7 @@ describe('the admin page', () => {
 
   it('keeps the size of an uploaded NEA list', async () => {
     const nea = heldBack(1, () => ({ total: 4000, synced_at: null }))
-    open('/admin', { ...admin, 'GET /api/admin/nea': nea.route, 'POST /api/admin/nea': { total: 4000, synced_at: null } })
+    open('/admin', { ...admin, 'GET /api/admin/nea': async () => ({ body: await nea.answer() }), 'POST /api/admin/nea': { total: 4000, synced_at: null } })
     await userEvent.upload(await screen.findByLabelText('Upload the CSV'), new File(['name\nAcme\n'], 'nea.csv', { type: 'text/csv' }))
     await screen.findByText(/Loaded the NEA list: 4000/)
     const shown = () => document.querySelector('main')?.textContent
@@ -143,7 +130,7 @@ describe('the admin page', () => {
     }
     open('/admin', {
       ...admin,
-      'GET /api/admin/queue': queue.route,
+      'GET /api/admin/queue': async () => ({ body: await queue.answer() }),
       'POST /api/admin/board/p1/approve': approve('p1'),
       'POST /api/admin/board/p2/approve': approve('p2'),
     })
@@ -159,7 +146,7 @@ describe('the admin page', () => {
 
 it('the check-in settings wait for the saved ones', async () => {
   const dira = heldBack(1, () => DIRA)
-  open('/settings', { 'GET /api/dira': dira.route })
+  open('/settings', { 'GET /api/dira': async () => ({ body: await dira.answer() }) })
   const often = await screen.findByLabelText('Check-ins')
   expect(often).toBeDisabled()
   await dira.late({ ...DIRA, settings: { checkin_interval_weeks: 6, next_checkin_on: '2027-01-10', weekly_target: null } })

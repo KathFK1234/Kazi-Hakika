@@ -5,6 +5,7 @@ import { MemoryRouter, useNavigate } from 'react-router'
 import { vi } from 'vitest'
 import { AuthProvider } from './auth'
 import { BoardPage } from './pages/BoardPage'
+import { heldBack } from './test/heldBack'
 
 const nav: { go: (to: string) => void } = { go: () => {} }
 
@@ -59,16 +60,16 @@ it('shows the filters that are in use after going elsewhere on the board', async
 })
 
 it('never adds an old search\'s roles to a new one', async () => {
-  let late: (a: Answer) => void = () => {}
+  const old = heldBack(1)
   renderBoard((query) => {
     if (query.get('q') === 'second') return { items: [role('new')], total: 1, next_offset: null }
     if (query.get('offset') === '0') return { items: [role('old')], total: 2, next_offset: 1 }
-    return new Promise((resolve) => (late = resolve))
+    return old.answer() as Promise<Answer>
   })
   await userEvent.click(await screen.findByRole('button', { name: 'Show more roles' }))
   act(() => nav.go('/board?q=second'))
   expect(await screen.findByText('Role new')).toBeInTheDocument()
-  await act(async () => late({ items: [role('stray')], total: 2, next_offset: 2 }))
+  await old.late({ items: [role('stray')], total: 2, next_offset: 2 })
   expect(screen.queryByText('Role stray')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Show more roles' })).not.toBeInTheDocument()
 })
@@ -95,15 +96,15 @@ it('after a failed search, shows no older roles and can search again', async () 
 })
 
 it('a slow, older search never replaces a newer one', async () => {
-  let late: (a: Answer) => void = () => {}
+  const old = heldBack(1)
   renderBoard((query) => {
     if (query.get('q') === 'second') return { items: [role('new')], total: 1, next_offset: null }
-    return new Promise((resolve) => (late = resolve))
+    return old.answer() as Promise<Answer>
   })
   await screen.findByLabelText('Search')
   act(() => nav.go('/board?q=second'))
   expect(await screen.findByText('Role new')).toBeInTheDocument()
-  await act(async () => late({ items: [role('old')], total: 30, next_offset: 20 }))
+  await old.late({ items: [role('old')], total: 30, next_offset: 20 })
   expect(screen.getByText('Role new')).toBeInTheDocument()
   expect(screen.queryByText('Role old')).not.toBeInTheDocument()
 })

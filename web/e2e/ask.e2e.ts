@@ -1,6 +1,6 @@
 import type { BrowserContext, Locator } from 'playwright-core'
 import { freeAnswers } from './freeAnswers.ts'
-import { answered, ask, noWiderThanTheScreen, PHONE, SITE, visit } from './visit.ts'
+import { answered, ask, noWiderThanTheScreen, PHONE, send, SITE, visit } from './visit.ts'
 
 const TOOLS = '/api/assistant/public/mcp'
 const SCAM = 'https://pay-first.example/apply?ref=7'
@@ -145,7 +145,7 @@ describe.concurrent('the chat on /ask', () => {
   })
 
   it('lets someone connect their own account in the middle of a free conversation', async () => {
-    await visit({ ...PHONE, ai: false, before: freeAnswers }, async ({ page }) => {
+    await visit({ ...PHONE, ai: false, before: (tab) => freeAnswers(tab) }, async ({ page }) => {
       await openRouter(page.context())
       await ask(page, 'Which roles are open now?')
       await page.getByText('2 free answers left').waitFor()
@@ -163,6 +163,41 @@ describe.concurrent('the chat on /ask', () => {
       // The way to sign out again takes its place.
       await page.getByRole('button', { name: /account/i }).click()
       await page.getByRole('menuitem', { name: /Sign out of OpenRouter/ }).waitFor()
+    })
+  })
+
+  it('invites to sign in only once the last free answer is there, and leaves it in view', async () => {
+    let write = () => {}
+    const search = new Promise<void>((done) => (write = done))
+    await visit({ ...PHONE, ai: false, before: (tab) => freeAnswers(tab, { left: 0, search }) }, async ({ page }) => {
+      await send(page, 'Which roles are open now?')
+      const card = page.getByText('Keep the conversation going')
+      // The free answers are over with the first reply, and AI Connect has its card ready.
+      await card.waitFor({ state: 'attached' })
+      await page.getByText('Searching the board').waitFor()
+      expect(await card.isVisible()).toBe(false)
+      expect(await page.getByRole('region', { name: 'Keep the conversation going' }).count()).toBe(0)
+      write()
+      await answered(page)
+      await card.waitFor()
+      // Once it has come to rest, both are in view.
+      await page.waitForFunction(() => {
+        const log = document.querySelector('.aic-log')!
+        const { top, bottom } = log.getBoundingClientRect()
+        return ['.aic-turn:last-of-type p', '.aic-invite-title'].every((part) => {
+          const at = [...log.querySelectorAll(part)].at(-1)?.getBoundingClientRect()
+          return at && at.top >= top && at.bottom <= bottom
+        })
+      })
+      expect(await page.locator('.aic-turn:last-of-type p').last().innerText()).toBe('A free answer.')
+
+      // Someone with none left still gets it: in this chat, and in a new one.
+      await page.getByRole('button', { name: 'New chat' }).click()
+      await card.waitFor()
+      await send(page, 'And tomorrow?')
+      await card.waitFor()
+      await page.reload()
+      await card.waitFor()
     })
   })
 

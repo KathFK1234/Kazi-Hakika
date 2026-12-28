@@ -77,6 +77,12 @@
   text-align: start;
 }
 
+/* Not under an answer that is still being written: useCardAfterAnswer.ts. */
+[data-answering] .aic-invite,
+.aic-log[aria-busy='true'] .aic-invite {
+  display: none;
+}
+
 .ask-about {
   max-width: none;
   margin: 1rem 0 0;

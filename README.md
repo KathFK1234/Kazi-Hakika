@@ -27,6 +27,7 @@ Made-up demo data (fictional companies, example.com links). There is no shared d
 - Context pack: a button that copies Markdown (coaching rules, pipeline summary, the role you picked) to paste into any chatbot. Nothing is sent anywhere. The same rules download as a file, and `/connect` explains both.
 - Connector (off until `CONNECTOR_ENABLED` is set): an OAuth 2.1 server and an MCP endpoint at `/mcp`, so a person's own Claude or ChatGPT can read and, with permission, update their tracker. `/connected-apps` lists and disconnects apps.
 - Ask Kazi Hakika (`/ask`, on only while `ASSISTANT_ENABLED` is set): a chat that searches the board and checks job ads, answered by the visitor's own AI account ([how it works](#ask-kazi-hakika)).
+- Ask about my applications (`/ask/tracker`, off until `ASSISTANT_TRACKER_ENABLED` is set): the same on your own tracker, where you approve every change on a card ([how it works](#ask-about-my-applications)).
 
 ## Principles
 
@@ -95,9 +96,11 @@ The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answe
 
 ### Ask about my applications
 
+![The chat on the tracker: a card shows a role's notes now and after the change, with Approve and Decline](docs/screenshots/ask-tracker.png)
+
 A second chat, on `/ask/tracker`, reads and changes the person's own tracker. It is built, and closed until `ASSISTANT_TRACKER_ENABLED=true` (which counts only while the first chat is on): it has privacy wording of its own. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role.
 
-- **You approve every change.** A card shows what is there now and what would replace it, looked up by the page, not told by the AI. Nothing can be deleted or shared from the chat.
+- **You approve every change.** A card shows what is there now and what would replace it, looked up by the page, not told by the AI. Approve works only once the old values are in sight, and what would be removed is said in a sentence. Nothing can be deleted or shared from the chat.
 - **One approval, one change.** Every call carries a key, stored with the write in one transaction, so the copies a browser sends by itself, or a retry after a lost connection, change nothing twice. The same change approved again is a new call and goes through.
 - **Nothing for the next person.** Each call carries the token of the sign-in the chat began in, so it can never land in someone else's tracker. Signing out, in any tab, removes what was said and disconnects the AI account (`web/e2e/leaving.e2e.ts` proves it: Back button, reopened tab, second person).
 - **No free answers here,** as the models behind them may learn from what they are sent.
@@ -110,7 +113,6 @@ To try both with a scripted AI, made-up roles and no cost, build the site, then 
 (cd web && npm run build)
 TEST_ADMIN_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres python -m tests.ask_site 8123 &
 (cd web && npm run test:e2e)
-(cd web && npm run build)   # back to the usual build
 ```
 
 ### Privacy model

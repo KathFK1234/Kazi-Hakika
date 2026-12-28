@@ -16,7 +16,16 @@ const LABELS: Record<string, string> = {
   notes: 'Notes',
 }
 
-function shown(field: string, value: unknown): string {
+// Characters that draw nothing, or turn the reading order around, could hide
+// words from the person who approves them, so their code is shown. What joins
+// letters and emoji stays.
+const HIDDEN = /(?![\u200c\u200d\p{Variation_Selector}])[\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}]/gu
+const inSight = (text: string) =>
+  text.replace(HIDDEN, (c) => `[U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}]`)
+
+const shown = (field: string, value: unknown) => inSight(inWords(field, value))
+
+function inWords(field: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return 'nothing'
   if (typeof value !== 'string') return JSON.stringify(value)
   if (field === 'stage') return STAGE_LABELS[value as Stage] ?? value
@@ -94,7 +103,7 @@ function Update({ args }: { args: Record<string, unknown> }) {
   return (
     <>
       <p>
-        <strong>{now.role_title}</strong> at {now.company_name}
+        <strong>{inSight(now.role_title)}</strong> at {inSight(now.company_name)}
       </p>
       <dl className="change">
         {fieldsOf(args).map((field) => {

@@ -72,6 +72,11 @@ describe('the approval card', () => {
     expect(await screen.findByText('Written meanwhile')).toBeInTheDocument()
   })
 
+  it('shows what would hide words', () => {
+    change('add_application', { role_title: 'Nurse\u202e\u200b', company_name: 'Afya 👩🏾‍⚕️', notes: 'a\u2066b' })
+    expect(document.body.textContent).toBe('RoleNurse[U+202E][U+200B]CompanyAfya 👩🏾‍⚕️StageSavedNotesa[U+2066]b')
+  })
+
   it("says so when the role isn't there", async () => {
     mockApi({})
     change('update_application', { application_id: 'nope', stage: 'offer' })

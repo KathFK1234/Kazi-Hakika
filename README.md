@@ -119,8 +119,7 @@ Logs never hold request bodies, email addresses or database values: database err
 - Sign-up and password reset answer the same way whether or not an email has an account. Unknown emails take the same hashing time on login.
 - Rate limits: 5 failed logins a minute per IP (successful ones don't count, since many people share an address on mobile data); failed logins 10 an hour per account from one IP and 50 an hour per account overall (successful logins never count, so others can't lock you out from elsewhere); sign-up 5 an hour per IP; reset 3 an hour per email; a new confirmation link 3 an hour and 6 a day per person.
 - Handles: public, chosen once in Settings after the email is confirmed, and never changed (the server refuses a second choice).
-- Links in emails: a confirmation link works for 20 minutes, a password-reset link for 1 hour. Each works once, and a new one stops the older ones.
-- Verification (24 h) and reset (1 h) links are single-use, stored hashed, and carry the token in the URL fragment so it never reaches server logs. A reset signs you out everywhere and disconnects every app.
+- Links in emails: a confirmation link works for 20 minutes, a password-reset link for 1 hour. Each works once, a new one stops the older ones, only a hash is stored, and the token sits in the URL fragment so it never reaches server logs. A reset signs you out everywhere and disconnects every app.
 
 ### Daily reminders
 

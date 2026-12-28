@@ -10,8 +10,8 @@ const byId = (id: string) => QUESTIONS.find((q) => q.id === id)!
 it('has about 25 questions, each with a name of its own, in three languages', () => {
   expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(QUESTIONS.length)
   expect(new Set(QUESTIONS.map((q) => q.language)).size).toBe(3)
-  // Only what a speaker has read may lose its mark.
-  for (const q of QUESTIONS) expect([q.id, q.language === 'English' || q.draft === true]).toEqual([q.id, true])
+  // Only Katheu takes a mark away, after reading the question: nothing here asks for one.
+  expect(QUESTIONS.filter((q) => q.language === 'English' && q.draft)).toEqual([])
 })
 
 it.each(QUESTIONS)('fails a bad answer to $id', (question) => {
@@ -91,7 +91,14 @@ it('reports failures, errors and drafts as they were', () => {
     { id: 'analyst', wrong: ['no answer'], answer: '', calls: [] },
     { id: 'open-now-sw', wrong: [], answer: '', calls: [], error: 'timed out' },
   ]
-  const text = report([byId('analyst'), byId('open-now-sw')], { model: 'm', date: '2026-12-28', times: 2, tries, spent: { dollars: 0.01, read: 1, written: 1, requests: 3 }, stopped: 'no credit' })
+  const text = report([byId('analyst'), { ...byId('open-now-sw'), draft: true }], { model: 'm', date: '2026-12-28', times: 2, tries, spent: { dollars: 0.01, read: 1, written: 1, requests: 3 }, stopped: 'no credit' })
   for (const words of ['1 of 2 answers passed', '1 more got no answer', 'stopped early: no credit', '| analyst | English | 1 of 2 |', '**open-now-sw**: timed out', '1 Kiswahili and Sheng questions are drafts'])
     expect(text).toContain(words)
+})
+
+it('speaks of drafts only while there are some', () => {
+  const read = { ...byId('open-now-sw'), draft: undefined }
+  const text = report([read], { model: 'm', date: '2026-12-28', times: 1, tries: [], spent: { dollars: 0, read: 0, written: 0, requests: 0 } })
+  expect(text).not.toMatch(/draft/)
+  expect(text).toContain('| open-now-sw | Kiswahili |')
 })

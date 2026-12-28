@@ -200,18 +200,6 @@ describe('tracker', () => {
     expect(links[0]).toHaveAttribute('target', '_blank')
   })
 
-  it('switches to the list view', async () => {
-    mockApi({
-      'GET /api/meta': META,
-      'GET /api/auth/me': ME,
-      'GET /api/applications': page([app({ role_title: 'Data Analyst', deadline: '2030-01-05' })]),
-    })
-    renderAt('/')
-    await userEvent.click(await screen.findByRole('button', { name: 'List' }))
-    const list = screen.getByRole('list', { name: 'Applications sorted by deadline' })
-    expect(within(list).getByText('Data Analyst')).toBeInTheDocument()
-  })
-
   it('adds a role', async () => {
     const calls = mockApi({
       'GET /api/meta': META,

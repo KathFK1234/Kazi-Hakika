@@ -2,13 +2,15 @@ import { useTitle } from '../useTitle'
 import { LearningPrompt } from '../components/LearningPrompt'
 import { useFeatures } from '../features'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api, listAll, STAGE_LABELS, STAGES, type Application, type Stage } from '../api'
 import { FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
+import { MoveMenu, type Move } from '../components/MoveMenu'
+import { StageList } from '../components/StageList'
 import { StageMark } from '../components/StageMark'
 import { errorMessage } from '../errors'
-import { daysUntil, dueLabel, dueSoon, formatDate } from '../dates'
+import { daysUntil, dueLabel, dueSoon } from '../dates'
 
 type View = 'board' | 'list'
 const VIEW_KEY = 'kazi.view'
@@ -36,7 +38,11 @@ export function TrackerPage() {
   useTitle('My applications')
   const [apps, setApps] = useState<Application[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [view, setView] = useState<View>(loadView)
+  // One stage alone, as in ?stage=applied: always in the list.
+  const [params, setParams] = useSearchParams()
+  const only = STAGES.find((s) => s === params.get('stage')) ?? null
+  const [chosen, setView] = useState<View>(loadView)
+  const view = only ? 'list' : chosen
 
   useEffect(() => {
     let active = true
@@ -55,6 +61,7 @@ export function TrackerPage() {
 
   const [announcement, setAnnouncement] = useState('')
   const [showClosed, setShowClosed] = useState(false)
+  const [folded, setFolded] = useState<ReadonlySet<Stage>>(() => new Set(CLOSED))
   const { dira } = useFeatures()
   // A role just moved to Rejected (Dira on): offer one optional learning prompt.
   const [rejected, setRejected] = useState<{ id: string; title: string } | null>(null)
@@ -63,7 +70,9 @@ export function TrackerPage() {
 
   useEffect(() => {
     if (!refocus.current) return
-    document.getElementById(`move-${refocus.current}`)?.focus()
+    const menu = document.getElementById(`move-${refocus.current}`)
+    // Not in the stage that is shown any more: then to what chooses the stage.
+    ;(menu ?? document.querySelector<HTMLElement>('.stage-filter [aria-pressed="true"]'))?.focus()
     refocus.current = null
   }, [apps])
 
@@ -81,6 +90,7 @@ export function TrackerPage() {
     if (byKeyboard) refocus.current = id
     // A card never vanishes from under the hand that moved it.
     if (CLOSED.includes(stage)) setShowClosed(true)
+    setFolded((was) => new Set([...was].filter((s) => s !== stage)))
     setStage(stage)
     setError(null)
     try {
@@ -89,7 +99,7 @@ export function TrackerPage() {
       const offerPrompt = dira && stage === 'rejected' && from !== 'rejected'
       setAnnouncement(
         `Moved ${updated.role_title || title} to ${STAGE_LABELS[stage]}.` +
-          (offerPrompt ? ' An optional question about it is above the board.' : ''),
+          (offerPrompt ? ' An optional question about it is above your applications.' : ''),
       )
       if (offerPrompt) setRejected({ id, title: updated.role_title || title })
     } catch (e) {
@@ -104,6 +114,17 @@ export function TrackerPage() {
   function choose(next: View) {
     setView(next)
     saveView(next)
+    if (only) setParams({}, { replace: true })
+  }
+
+  function showOnly(stage: Stage | null) {
+    // Stays in the list when it goes back to all of them.
+    setView('list')
+    setParams(stage ? { stage } : {}, { replace: true })
+  }
+
+  function fold(stage: Stage) {
+    setFolded((was) => new Set(was.has(stage) ? [...was].filter((s) => s !== stage) : [...was, stage]))
   }
 
   if (apps === null) {
@@ -156,7 +177,7 @@ export function TrackerPage() {
         ) : view === 'board' ? (
           <Board apps={apps} onMove={moveTo} showClosed={showClosed} onShowClosed={setShowClosed} />
         ) : (
-          <ListView apps={apps} />
+          <StageList apps={apps} only={only} onOnly={showOnly} folded={folded} onFold={fold} onMove={moveTo} />
         )}
       </div>
     </div>
@@ -193,7 +214,7 @@ function Board({
   onShowClosed,
 }: {
   apps: Application[]
-  onMove: (id: string, stage: Stage, from: Stage, byKeyboard?: boolean) => void
+  onMove: Move
   showClosed: boolean
   onShowClosed: (show: boolean) => void
 }) {
@@ -248,20 +269,7 @@ function Board({
                   <span className="card-company">{a.company_name}</span>
                   {a.deadline && <span className="due">{dueLabel(a.deadline)}</span>}
                   <div className="card-foot">
-                    <label className="move">
-                      <span className="visually-hidden">Move {a.role_title} to</span>
-                      <select
-                        id={`move-${a.id}`}
-                        value={a.stage}
-                        onChange={(e) => onMove(a.id, e.target.value as Stage, a.stage, true)}
-                      >
-                        {STAGES.map((s) => (
-                          <option key={s} value={s}>
-                            {STAGE_LABELS[s]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <MoveMenu app={a} onMove={onMove} />
                     <JobLink url={a.job_url} short />
                   </div>
                 </li>
@@ -274,26 +282,5 @@ function Board({
         {showClosed ? 'Hide' : 'Show'} rejected and withdrawn ({byStage.rejected.length + byStage.withdrawn.length})
       </button>
     </div>
-  )
-}
-
-function ListView({ apps }: { apps: Application[] }) {
-  return (
-    <ul className="list-view" aria-label="Applications sorted by deadline">
-      {apps.map((a) => (
-        <li key={a.id} className="row">
-          <Link to={`/applications/${a.id}`} className="card-title">
-            {a.role_title}
-          </Link>
-          <span className="card-company">{a.company_name}</span>
-          <span className="stage">
-            <StageMark stage={a.stage} />
-            {STAGE_LABELS[a.stage]}
-          </span>
-          <span className="due">{a.deadline ? `${formatDate(a.deadline)} · ${dueLabel(a.deadline)}` : 'No deadline'}</span>
-          <JobLink url={a.job_url} />
-        </li>
-      ))}
-    </ul>
   )
 }

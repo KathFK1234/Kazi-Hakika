@@ -1139,13 +1139,116 @@ input[type='radio'] {
   border-color: var(--accent);
 }
 
-.column ul,
-.list-view {
+.column ul {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 0.5rem;
+}
+
+/* The list, by stage */
+.stage-list {
+  min-width: 0;
+}
+
+/* On a phone it slides sideways. The space around it is for the focus ring. */
+.stage-filter {
+  position: relative;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 -0.25rem 1.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@container (min-width: 40rem) {
+  .stage-filter {
+    flex-wrap: wrap;
+  }
+}
+
+.stage-filter button {
+  flex: none;
+  gap: 0.45rem;
+  padding: 0.4rem 0.8rem;
+  background: none;
+  color: var(--muted);
+  font-size: 0.925rem;
+}
+
+.stage-filter button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.stage-filter button[aria-pressed='true'] .count {
+  color: inherit;
+}
+
+.stage-group {
+  margin-bottom: 0.75rem;
+}
+
+.stage-group h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.stage-group h2 :is(button, .stage-name) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 0.25rem 0.9rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font-weight: 650;
+}
+
+.stage-group h2 button:hover {
+  background: var(--surface-2);
+}
+
+.stage-group h2 .count {
+  margin: 0;
+}
+
+.stage-group h2 button::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: 0 0.3rem 0 auto;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.2s ease-out;
+}
+
+.stage-group h2 button[aria-expanded='true']::after {
+  transform: rotate(45deg);
+}
+
+.stage-group > p {
+  margin: 0.25rem 0.9rem;
+}
+
+.stage-group ul {
+  margin: 0;
+  padding: 0.25rem 0 0.5rem;
+  list-style: none;
+}
+
+.stage-group ul:not([hidden]) {
+  display: grid;
+  gap: 0.5rem;
+  animation: appear 0.2s ease-out;
 }
 
 .count {
@@ -1233,7 +1336,23 @@ input[type='radio'] {
 }
 
 .row {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 1rem;
+}
+
+.row-name {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.1rem;
+}
+
+.row-ad {
+  grid-row: 3;
+}
+
+.row-ad:empty {
+  display: none;
 }
 
 .stage {
@@ -1417,10 +1536,17 @@ input[type='radio'] {
     grid-template-columns: 1fr 1fr;
   }
 
+}
+
+@container (min-width: 44rem) {
   .row {
-    grid-template-columns: 2fr 1.5fr auto 1.5fr auto;
-    align-items: center;
-    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) 13.5rem 6.5rem 7.5rem;
+    padding-block: 0.6rem;
+  }
+
+  .row > :is(.row-name, .row-ad) {
+    display: grid;
+    grid-area: auto;
   }
 }
 

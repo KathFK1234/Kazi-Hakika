@@ -181,7 +181,7 @@ describe('Dira', () => {
     renderAt('/')
     await userEvent.selectOptions(await screen.findByLabelText('Move Data Analyst to'), 'rejected')
     const prompt = await screen.findByRole('form', { name: 'A learning from this role' })
-    expect(screen.getAllByRole('status')[0]).toHaveTextContent('An optional question about it is above the board.')
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('An optional question about it is above your applications.')
     await userEvent.type(within(prompt).getByRole('textbox'), 'Prepare system design')
     await userEvent.click(within(prompt).getByRole('button', { name: 'Save learning' }))
     await waitFor(() => expect(screen.queryByRole('form', { name: 'A learning from this role' })).not.toBeInTheDocument())

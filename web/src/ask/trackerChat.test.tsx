@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react'
+import { toolError } from '@tensorpass/aiconnect'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { setCsrfToken } from '../api'
 import { app, META, mockApi, ME } from '../test/mockApi'
 import { ChangeCard } from './ChangeCard'
 import { LinkBook } from './linkBook'
+import { Results } from './Results'
 import { asThisPerson, TRACKER_ENDPOINT } from './tools'
 import { APPROVAL, TRACKER_AI, TRACKER_LABELS, TRACKER_PROMPT } from './trackerChat'
 
@@ -87,4 +89,20 @@ it('no production build has the page', async () => {
   )
   expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   vi.unstubAllEnvs()
+})
+
+it.each([
+  ['update_application', /change was declined, or we got no word that it was made/],
+  ['list_applications', /Looking in your tracker didn't go through/],
+  ['search_board', /The search didn't go through/],
+  ['check_job', /The check didn't go through/],
+])('says which kind of call failed (%s)', (name, said) => {
+  const call = { id: '1', name, arguments: {} }
+  const turn = { question: 'q', answer: 'a', tools: [{ call, result: toolError('no') }] }
+  render(
+    <MemoryRouter>
+      <Results turn={turn} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText(said)).toBeInTheDocument()
 })

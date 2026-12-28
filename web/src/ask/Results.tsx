@@ -12,8 +12,21 @@ export function Results({ turn }: { turn: ChatTurn }) {
   return <>{cards}</>
 }
 
+const PUBLIC = ['search_board', 'check_job']
+
 function Card({ activity: { call, result } }: { activity: ToolActivity }) {
   if (result === null) return null
+  if (isToolError(result) && !PUBLIC.includes(call.name)) {
+    const change = call.name === 'add_application' || call.name === 'update_application'
+    return (
+      <p className="hint">
+        {change
+          ? "That change was declined, or we got no word that it was made."
+          : "Looking in your tracker didn't go through, so the answer may be missing something."}{' '}
+        <Link to="/">Your tracker</Link> shows how things stand.
+      </p>
+    )
+  }
   if (isToolError(result)) {
     return (
       <p className="hint">

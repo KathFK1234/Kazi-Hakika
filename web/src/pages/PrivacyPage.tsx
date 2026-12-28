@@ -29,8 +29,9 @@ export function PrivacyPage() {
       <h2>What we store</h2>
       <ul>
         <li>Your email address, a password hash (never the password itself) and the public handle you choose.</li>
-        <li>The roles you track: title, company, link, stage, dates, salary note and your notes, plus when each stage changed.</li>
+        <li>The roles you track: title, company, link, stage, dates, salary note, tags and your notes, plus when each stage changed.</li>
         <li>Whether your email is confirmed, whether you want reminder emails and whether a role you shared was ever up on the board.</li>
+        <li>When you signed up and when each current sign-in started, and the last day we sent you a reminder email.</li>
         <li>
           Roles you share on the board: title, company, link, location, deadline and the results of the automatic checks.
           These are public, shown with your handle (never your name or email). The ad text and agency name you paste to

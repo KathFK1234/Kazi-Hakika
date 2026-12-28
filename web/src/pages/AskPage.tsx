@@ -4,6 +4,7 @@ import { Chat } from '../ask/Chat'
 import { PROMPT, SUGGESTIONS, TOOL_LABELS } from '../ask/prompt'
 import { SITE_KEY } from '../ask/siteKey'
 import { boardTools } from '../ask/tools'
+import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
 const tools = boardTools()
@@ -19,6 +20,7 @@ function visitorsAi(): AiConnect {
 
 export default function AskPage() {
   useTitle('Ask Kazi Hakika')
+  const { connector } = useFeatures()
   return (
     <section className="ask-page">
       <Chat
@@ -43,6 +45,12 @@ export default function AskPage() {
         Ask about roles on the <Link to="/board">board</Link>, or paste a job ad to have it checked. The answers come
         from your own AI account{SITE_KEY && ', or from outside AI models for a few free ones a day'}. They use our
         board and our checks, but AI can be wrong, so read the check results yourself, and never pay to apply.
+        {connector && (
+          <>
+            {' '}
+            To let your own AI app work with your tracker, <Link to="/connect">connect it</Link>.
+          </>
+        )}
       </p>
     </section>
   )

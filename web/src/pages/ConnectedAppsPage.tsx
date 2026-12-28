@@ -56,6 +56,13 @@ export function ConnectedAppsPage() {
           <p className="empty">
             {connector ? 'No apps are connected.' : "No apps are connected. Connecting AI apps isn't switched on yet."}
           </p>
+          {connector && (
+            <p>
+              <Link className="button primary" to="/connect">
+                Connect your AI app
+              </Link>
+            </p>
+          )}
         </WhenKnown>
       )}
       {apps && apps.length > 0 && (

@@ -3296,12 +3296,49 @@ button.link.inline {
   font-size: 0.85rem;
 }
 
-.server-address code {
-  display: inline-block;
+.copy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.copy-line code {
   padding: 0.5rem 0.7rem;
   background: var(--surface-2);
   border-radius: var(--radius);
   overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.connect .panel {
+  margin: 1.25rem 0;
+}
+
+.connect .panel h3 {
+  margin-top: 0;
+}
+
+.two-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+
+.two-ways > div {
+  padding: 1rem 1.1rem;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+
+.two-ways dt {
+  font-weight: 700;
+}
+
+.two-ways dd {
+  margin: 0.25rem 0 0;
 }
 
 .tips {

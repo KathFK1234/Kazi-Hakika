@@ -2,12 +2,13 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth-context'
 import { ContextPackButton } from '../components/ContextPack'
+import { CopyLine } from '../components/CopyLine'
 import { WhenKnown } from '../components/WhenKnown'
 import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
 // When the two companies' own pages were last read for this page.
-const CHECKED = '30 November 2026'
+const CHECKED = '28 December 2026'
 
 function Out({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -19,16 +20,57 @@ function Out({ href, children }: { href: string; children: ReactNode }) {
 
 export function ConnectPage() {
   useTitle('Use your own AI')
-  const { me } = useAuth()
-  const { connector, dira } = useFeatures()
+  const { connector, assistant, dira } = useFeatures()
   return (
-    <article className="prose">
+    <article className="prose connect">
       <h1>Use your own AI</h1>
       <p>
         The AI assistant you already use can coach you through your job search, using what it knows about you and what
         you track here. Kazi Hakika runs no AI of its own, and no AI here ever applies for you or emails an employer.
       </p>
+      {/* Once it is on, the direct way comes first; until then, what works today does. */}
+      {connector ? (
+        <>
+          {assistant && <TwoWays />}
+          <h2>Connect your AI app</h2>
+          <Guides dira={dira} />
+          <ByHand />
+        </>
+      ) : (
+        <>
+          <ByHand />
+          <h2>Connect it directly</h2>
+          <WhenKnown>
+            <NotYet />
+          </WhenKnown>
+        </>
+      )}
+    </article>
+  )
+}
 
+function TwoWays() {
+  return (
+    <dl className="two-ways">
+      <div>
+        <dt>
+          <Link to="/ask">Ask</Link>
+        </dt>
+        <dd>Brings your AI into this site, to look through the board and check a job. It doesn&apos;t see your tracker.</dd>
+      </div>
+      <div>
+        <dt>Connect</dt>
+        <dd>Lets your own AI app, such as Claude or ChatGPT, work with your tracker. You choose what it may do.</dd>
+      </div>
+    </dl>
+  )
+}
+
+/** What works with any chatbot, whatever is switched on. */
+function ByHand() {
+  const { me } = useAuth()
+  return (
+    <>
       <h2>With any chatbot, free plans too</h2>
       <ol>
         <li>Copy your context pack: the coaching rules, a summary of your applications and, from a role&apos;s page, that role.</li>
@@ -62,13 +104,10 @@ export function ConnectPage() {
         </li>
       </ul>
       <p className="hint">
-        The rules mention check_job. Without the connector, run the check yourself at <Link to="/check">Check a job</Link>{' '}
+        The rules mention check_job. If your assistant isn&apos;t connected, run the check yourself at <Link to="/check">Check a job</Link>{' '}
         and paste the result.
       </p>
-
-      <h2>Connect it directly</h2>
-      <WhenKnown>{connector ? <Guides dira={dira} /> : <NotYet />}</WhenKnown>
-    </article>
+    </>
   )
 }
 
@@ -91,51 +130,75 @@ function Guides({ dira }: { dira: boolean }) {
         start unticked.{dira && ' Reading your Dira check-ins and entries, and adding entries, are separate boxes that start unticked too.'}{' '}
         You can <Link to="/connected-apps">disconnect it</Link> at any time.
       </p>
-      <p>The server address, exactly as it must be entered:</p>
-      <p className="server-address">
-        <code>{server}</code>
-      </p>
+      <p>Every app asks for this address:</p>
+      <CopyLine text={server} what="the server address" />
 
-      <h3>Claude</h3>
-      <ol>
-        <li>In Claude on the web or the desktop app, open Customize, then Connectors.</li>
-        <li>Choose + Add, then Add custom connector.</li>
-        <li>Name it Kazi Hakika, paste the server address and continue.</li>
-        <li>Keep &ldquo;Sign in now&rdquo;. For the OAuth client, choose &ldquo;Register automatically&rdquo;. Then add it.</li>
-        <li>Sign in here when asked, check that the address shown is claude.ai, and choose what to allow.</li>
-        <li>In a chat, turn it on from the + menu, under Connectors.</li>
-      </ol>
-      <p className="hint">
-        Plans: Claude&apos;s help pages list custom connectors on every plan. Free allows one. On Team and Enterprise,
-        an owner adds it first, under Organization settings, and then each person connects. Source:{' '}
-        <Out href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">
-          Claude Help Center
-        </Out>
-        , checked {CHECKED}.
-      </p>
+      <section className="panel">
+        <h3>Claude</h3>
+        <ol>
+          <li>
+            On the web or in the desktop app, open{' '}
+            <Out href="https://claude.ai/customize/connectors">Customize, then Connectors</Out>.
+          </li>
+          <li>Choose + Add, then Add custom connector. Paste the address and continue.</li>
+          <li>
+            Keep OAuth as the sign-in method. For the OAuth client, choose <strong>Automatic registration (DCR)</strong>.
+            Then add it.
+          </li>
+          <li>Choose Connect and sign in here. Check that the address shown is claude.ai, and tick what you allow.</li>
+          <li>In a chat, open the + menu, then Connectors, and turn Kazi Hakika on.</li>
+        </ol>
+        <p className="hint">
+          Every plan, says Claude&apos;s help page; Free allows one custom connector. On Team and Enterprise an owner adds
+          it first, then each person connects. Source:{' '}
+          <Out href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">
+            Claude Help Center
+          </Out>
+          , checked {CHECKED}.
+        </p>
+      </section>
 
-      <h3>ChatGPT</h3>
-      <ol>
-        <li>
-          In ChatGPT on the web, open <Out href="https://chatgpt.com/plugins">Plugins</Out>.
-        </li>
-        <li>Choose the plus button, then Add custom MCP server.</li>
-        <li>Name it Kazi Hakika and paste the server address under Connection.</li>
-        <li>Choose OAuth, with dynamic client registration (DCR) if it asks, accept the risk notice and choose Create as a plugin.</li>
-        <li>Install it, sign in here when asked, check that the address shown is chatgpt.com, and choose what to allow.</li>
-        <li>In a chat, type @ and pick Kazi Hakika. ChatGPT asks you before it changes anything.</li>
-      </ol>
-      <p className="hint">
-        Plans: OpenAI&apos;s help page says full support, changes included, is for Business, Enterprise and Edu
-        workspaces on the web (on Business, only admins and owners can add it). It says Pro can connect with read access
-        only, and doesn&apos;t list Plus, Go or Free. If you don&apos;t see the option, use the context pack. Sources:{' '}
-        <Out href="https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-connectors-in-chatgpt-beta">
-          OpenAI Help Center
-        </Out>{' '}
-        and{' '}
-        <Out href="https://developers.openai.com/api/docs/guides/developer-mode">OpenAI&apos;s guide</Out>, checked{' '}
-        {CHECKED}. These menus change often.
-      </p>
+      <section className="panel">
+        <h3>Claude Code</h3>
+        <ol>
+          <li>
+            In a terminal, add it:
+            <CopyLine text={`claude mcp add --transport http kazi-hakika ${server}`} what="the command that adds it" />
+          </li>
+          <li>
+            Sign in:
+            <CopyLine text="claude mcp login kazi-hakika" what="the command that signs in" />
+          </li>
+          <li>Your browser opens this site. The address shown is localhost, your own computer. Tick what you allow.</li>
+        </ol>
+        <p className="hint">
+          Source: <Out href="https://code.claude.com/docs/en/mcp">Claude Code&apos;s guide</Out>, checked {CHECKED}.
+        </p>
+      </section>
+
+      <section className="panel">
+        <h3>ChatGPT</h3>
+        <ol>
+          <li>
+            On the web, open <Out href="https://chatgpt.com/plugins">Plugins</Out>.
+          </li>
+          <li>Choose the plus button, then Add custom MCP server.</li>
+          <li>Name it Kazi Hakika and paste the address under Connection. For authentication, choose OAuth.</li>
+          <li>Read the risk notice, tick that you want to continue, and choose Create as a plugin.</li>
+          <li>Install it and sign in here. Check that the address shown is chatgpt.com, and tick what you allow.</li>
+          <li>In a new chat, type @ and pick Kazi Hakika. By default, ChatGPT asks you before it changes anything.</li>
+        </ol>
+        <p className="hint">
+          OpenAI&apos;s help page lists this for Business, Enterprise and Edu workspaces, on the web only, and an admin may
+          have to add it. It doesn&apos;t mention Free, Go, Plus or Pro. If you don&apos;t see the option, use the context
+          pack below. Sources:{' '}
+          <Out href="https://help.openai.com/en/articles/12584461-developer-mode-and-full-mcp-connectors-in-chatgpt-beta">
+            OpenAI Help Center
+          </Out>{' '}
+          and <Out href="https://developers.openai.com/api/docs/guides/developer-mode">OpenAI&apos;s guide</Out>, checked{' '}
+          {CHECKED}. These menus change often.
+        </p>
+      </section>
 
       <h3>Good to know</h3>
       <ul>

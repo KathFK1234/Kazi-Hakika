@@ -20,7 +20,7 @@ const GUESSES =
 const PAGES: [path: string, signedIn: boolean, once: RegExp][] = [
   ['/privacy', false, /Brevo, a service based in France/],
   ['/signup', false, /Invite code/],
-  ['/connect', false, /The server address, exactly/],
+  ['/connect', false, /Every app asks for this address/],
   ['/connected-apps', true, /No apps are connected/],
   ['/terms', false, /Terms/],
   ['/admin', true, /Only people with a code can sign up/],

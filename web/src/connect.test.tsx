@@ -362,8 +362,34 @@ describe('docs page', () => {
     expect(await screen.findByText(`${window.location.origin}/mcp`)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Claude' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'ChatGPT' })).toBeInTheDocument()
-    expect(screen.getAllByText(/checked\s+30 November 2026/)).toHaveLength(2)
+expect(screen.getByRole('heading', { name: 'Claude Code' })).toBeInTheDocument()
+    expect(screen.getAllByText(/checked\s+28 December 2026/)).toHaveLength(3)
+    // The one kind of registration we take: Claude's other choice would fail.
+    expect(screen.getByText('Automatic registration (DCR)')).toBeInTheDocument()
     expect(screen.getByText(/start unticked/)).toBeInTheDocument()
+  })
+
+  it('tells Ask and Connect apart, once both are on', async () => {
+    mockApi({ 'GET /api/meta': { ...META, features: { ...ON.features, assistant: true } }, 'GET /api/auth/me': ME })
+    renderAt('/connect')
+    expect(await screen.findByText(/doesn't see your tracker/)).toBeInTheDocument()
+    expect(screen.getByText(/work with your tracker\. You choose/)).toBeInTheDocument()
+  })
+
+  it('copies the address and each command, or selects it where copying is refused', async () => {
+    mockApi({ 'GET /api/meta': ON, 'GET /api/auth/me': ME })
+    const user = userEvent.setup()
+    renderAt('/connect')
+    const server = `${window.location.origin}/mcp`
+    await user.click(await screen.findByRole('button', { name: 'Copy the server address' }))
+    expect(await screen.findByText('Copied.')).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe(server)
+    await user.click(screen.getByRole('button', { name: 'Copy the command that adds it' }))
+    expect(await navigator.clipboard.readText()).toBe(`claude mcp add --transport http kazi-hakika ${server}`)
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('refused'))
+    await user.click(screen.getByRole('button', { name: 'Copy the command that signs in' }))
+    expect(await screen.findByText(/It is selected/)).toBeInTheDocument()
+    expect(getSelection()?.toString()).toBe('claude mcp login kazi-hakika')
   })
 
   it('works for visitors', async () => {

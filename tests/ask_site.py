@@ -1,7 +1,7 @@
 """The whole site with the chat on, for the browser tests (web/e2e): a
 throwaway database, a few roles and people, and no request to any other site.
 
-    TEST_ADMIN_DATABASE_URL=... python -m tests.ask_site 8123
+    TEST_ADMIN_DATABASE_URL=... python -m tests.ask_site 8123 [connector]
 """
 
 import sys
@@ -29,7 +29,7 @@ ROLES = (
 PEOPLE = ("asha", "brian", "chebet", "dalmas", "esther", "fatuma", "gakii", "hamisi")
 
 
-def main(port: int) -> None:
+def main(port: int, *, connector: bool = False) -> None:
     databases = database_urls.__wrapped__()  # type: ignore[attr-defined]
     owner_url, app_url = next(databases)
     try:
@@ -38,7 +38,12 @@ def main(port: int) -> None:
             make_board_role(owner, None, title=title, url=url)
         owner.dispose()
         origin = f"http://localhost:{port}"
-        settings = make_settings(database_url=app_url, base_url=origin, assistant_enabled=True)
+        settings = make_settings(
+            database_url=app_url,
+            base_url=origin,
+            assistant_enabled=True,
+            connector_enabled=connector,
+        )
         app = create_app(settings)
         app.state.sessionmaker = sessionmaker(bind=make_engine(settings), expire_on_commit=False)
         app.state.fetcher = fake_fetcher()
@@ -54,4 +59,4 @@ def main(port: int) -> None:
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]))
+    main(int(sys.argv[1]), connector="connector" in sys.argv[2:])

@@ -5,11 +5,15 @@ export const SITE = process.env.SITE_URL ?? 'http://localhost:8123'
 const TENSORPASS_COUNT = 'https://plan.tensorpass.app/_plan/explore/seen'
 export const PHONE = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }
 
-let browser: Browser
+// Chrome's first start on a new CI machine can take far longer than a test may.
+// Its own limit is the shorter one, so a failure says what Chrome said.
+const START_MS = 90_000
+
+let browser: Browser | undefined
 beforeAll(async () => {
-  browser = await chromium.launch({ channel: 'chrome' })
-})
-afterAll(() => browser.close())
+  browser = await chromium.launch({ channel: 'chrome', timeout: START_MS })
+}, START_MS + 10_000)
+afterAll(() => browser?.close())
 
 export type Visit = {
   page: Page
@@ -27,6 +31,7 @@ type Options = BrowserContextOptions & { ai?: boolean; path?: string; as?: strin
 
 export async function visit(options: Options, test: (v: Visit) => Promise<void>) {
   const { ai = true, path = '/ask', as, ...context } = options
+  if (!browser) throw new Error('Chrome did not start')
   const tab = await browser.newContext(context)
   // No test reaches a real site: anything not answered in the test fails.
   await tab.route((url) => url.origin !== SITE, (route) => route.abort())

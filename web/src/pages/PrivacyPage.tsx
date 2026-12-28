@@ -30,7 +30,7 @@ export function PrivacyPage() {
       <ul>
         <li>Your email address, a password hash (never the password itself) and the public handle you choose.</li>
         <li>The roles you track: title, company, link, stage, dates, salary note and your notes, plus when each stage changed.</li>
-        <li>Whether your email is confirmed and whether you want reminder emails.</li>
+        <li>Whether your email is confirmed, whether you want reminder emails and whether a role you shared was ever up on the board.</li>
         <li>
           Roles you share on the board: title, company, link, location, deadline and the results of the automatic checks.
           These are public, shown with your handle (never your name or email). The ad text and agency name you paste to
@@ -39,7 +39,7 @@ export function PrivacyPage() {
         <li>Reports you file about board roles: the reason and your note, seen only by you and the moderators.</li>
         <li>
           In your browser: one cookie that keeps you signed in (removed when you sign out or after 14 days) and, only if
-          you pick one, your light or dark theme. {assistant
+          you pick them, your light or dark theme and whether your tracker shows as a board or a list. {assistant
             ? 'We use nothing to track you. The chat keeps more there, if you use it (see below).'
             : 'Nothing is used for tracking.'}
         </li>
@@ -65,10 +65,10 @@ export function PrivacyPage() {
       <h2>What we don't store</h2>
       <ul>
         <li>No CVs, phone numbers, dates of birth or ID numbers. Please don't paste them into notes.</li>
-        <li>No tracking or advertising scripts. The app holds your IP address only in memory, for a short time, to stop password guessing{assistant && ' and overuse'}, and never saves it (our host&apos;s own request logs are described below).</li>
+        <li>No tracking or advertising scripts. The app holds your IP address only in memory, for a short time, to stop password guessing and overuse, and never saves it (our host&apos;s own request logs are described below).</li>
         <li>No AI model runs on our side.</li>
         <li>
-          Nothing you paste into <Link to="/check">Is this job real?</Link>. We only keep, for 7 days (a daily clean-up removes it), when each
+          Nothing you paste into the page <Link to="/check">Is this job real?</Link> We only keep, for 7 days (a daily clean-up removes it), when each
           website&apos;s domain was registered, so the same link gets the same answer quickly.
         </li>
       </ul>
@@ -87,7 +87,7 @@ export function PrivacyPage() {
           {email === 'brevo' &&
             ' Brevo also keeps copies of the emails. It counts how often they are opened and their links are pressed; we have set it not to link those counts to you.'}
         </li>
-        <li>So your data is stored and processed outside Kenya, by these two providers only (and any AI app{assistant && ', or AI account in the chat,'} you choose to use with it).</li>
+        <li>So your data is stored and processed outside Kenya, by these two providers only (and{assistant && ', if you use them, the chat’s AI services and'} any AI app you choose to use with it).</li>
         <li>
           To check a job link, our server visits it and asks rdap.org and the domain&apos;s registry when the
           domain was registered. While a role is on the board, the server visits its link again about once a day to
@@ -185,7 +185,7 @@ export function PrivacyPage() {
       <ul>
         <li>Turn reminder emails off at any time in Settings.</li>
         <li>Download everything we hold about you as a file from Settings.</li>
-        <li>Delete your account in Settings. That permanently removes your account and every application from our database straight away. The one thing that can stay is the scrambled code of your handle described above.</li>
+        <li>Delete your account in Settings. That permanently removes your account and every application from our database straight away. The scrambled code of your handle described above can stay, and Railway and {email === 'brevo' ? 'Brevo' : 'Resend'} clear their own logs and copies in their own time.</li>
         <li>
           Delete any role you shared, at any time, from My posts. When you delete your account, your board posts stay
           up as posted by deleted-user unless you choose to delete them too.

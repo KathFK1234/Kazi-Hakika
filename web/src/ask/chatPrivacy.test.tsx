@@ -18,13 +18,15 @@ it('says nothing about a chat that is off', () => {
   open(false)
   expect(document.body).not.toHaveTextContent(/chat,|the chat|TensorPass|OpenRouter/i)
   expect(document.body).toHaveTextContent('Nothing is used for tracking.')
-  expect(document.body).toHaveTextContent('to stop password guessing, and')
+  expect(document.body).toHaveTextContent('to stop password guessing and overuse, and')
+  expect(document.body).toHaveTextContent('two providers only (and any AI app you choose to use with it)')
+  expect(document.body).toHaveTextContent('whether your tracker shows as a board or a list')
 })
 
 it('says where a question goes while it is on', async () => {
   open(true)
   expect(await screen.findByRole('heading', { name: 'Ask Kazi Hakika (the chat)' })).toBeInTheDocument()
-  expect(document.body).toHaveTextContent('any AI app, or AI account in the chat, you choose')
+  expect(document.body).toHaveTextContent('two providers only (and, if you use them, the chat’s AI services and any AI app you choose to use with it)')
   expect(document.body).toHaveTextContent('The chat keeps more there, if you use it (see below).')
   expect(document.body).toHaveTextContent('straight to that service and the AI company it uses')
 })
@@ -35,4 +37,5 @@ it('speaks of free answers and the fingerprint only once the site has its key', 
   rerender(<ChatPrivacy free />)
   expect(document.body).toHaveTextContent('may learn from (train on) your question')
   expect(document.body).toHaveTextContent('a fingerprint of your device')
+  expect(document.body).toHaveTextContent('may bring it back if you reopen the tab')
 })

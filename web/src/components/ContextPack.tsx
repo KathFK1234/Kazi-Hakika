@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { api } from '../api'
 import { errorMessage } from '../errors'
 
@@ -10,6 +10,13 @@ export function ContextPackButton({ applicationId, label }: { applicationId?: st
   const [state, setState] = useState<State>({ kind: 'idle' })
   const box = useRef<HTMLTextAreaElement>(null)
   const id = useId()
+
+  // Once the box is there: ready to copy, and read out.
+  useEffect(() => {
+    if (state.kind !== 'shown') return
+    box.current?.focus()
+    box.current?.select()
+  }, [state])
 
   async function copy() {
     setState({ kind: 'busy' })
@@ -28,13 +35,7 @@ export function ContextPackButton({ applicationId, label }: { applicationId?: st
     } catch {
       // Either the pack couldn't be made, or only the copying was refused.
       pack.then(
-        (text) => {
-          setState({ kind: 'shown', text })
-          requestAnimationFrame(() => {
-            box.current?.focus()
-            box.current?.select()
-          })
-        },
+        (text) => setState({ kind: 'shown', text }),
         (e: unknown) => setState({ kind: 'error', message: errorMessage(e) }),
       )
     }

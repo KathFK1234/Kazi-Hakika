@@ -48,6 +48,8 @@ describe('context pack button', () => {
   })
 
   it('shows the text to copy by hand when the browser refuses', async () => {
+    // A frame can come before React has drawn the box: focus must not hang on it.
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => (run(0), 0))
     stubPack()
     const user = userEvent.setup()
     stubClipboard({ writeText: async () => Promise.reject(new Error('denied')) })

@@ -8,7 +8,7 @@ A free job-application tracker with a community board of verified roles, built f
 
 ## See it
 
-![A short tour: the tracker, the board and the job checker](docs/screenshots/tour.gif)
+![A short tour: Home, the tracker as a board and as a list, the shared board and the job checker](docs/screenshots/tour.gif)
 
 | Your tracker | The board | "Is this job real?" |
 | --- | --- | --- |

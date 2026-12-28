@@ -9,9 +9,14 @@ import { dueLabel, formatDate } from '../dates'
 import { useFeatures } from '../features'
 
 export type SettingsPart = 'account' | 'reminders' | 'data'
+const TITLES: Record<SettingsPart, string> = {
+  account: 'Settings',
+  reminders: 'Reminders, Settings',
+  data: 'Apps and data, Settings',
+}
 
 export function SettingsPage({ part = 'account' }: { part?: SettingsPart }) {
-  useTitle('Settings')
+  useTitle(TITLES[part])
   const { me, refresh, forget } = useAuth()
   const { dira } = useFeatures()
   const navigate = useNavigate()
@@ -27,7 +32,14 @@ export function SettingsPage({ part = 'account' }: { part?: SettingsPart }) {
 
   useEffect(() => {
     if (part !== 'reminders') return
-    api.digestPreview().then(setPreview, (e: unknown) => setError(errorMessage(e)))
+    let active = true
+    api.digestPreview().then(
+      (next) => active && setPreview(next),
+      (e: unknown) => active && setError(errorMessage(e)),
+    )
+    return () => {
+      active = false
+    }
   }, [part, me?.reminder_opt_in, me?.email_verified])
 
   if (!me) return null

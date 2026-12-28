@@ -145,7 +145,12 @@ def test_brevo_errors_raise_without_the_key(monkeypatch: pytest.MonkeyPatch, sta
     monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(status, text=reply))
     with pytest.raises(EmailSendError) as caught:
         email_transport(_brevo())(MSG)
-    assert str(caught.value) == f"Brevo returned {status}"
+    said = str(caught.value)
+    assert BREVO_KEY not in said and "unauthorized" not in said
+    if status == 401:
+        assert said.startswith("Brevo refused our key or this server's address (401)")
+    else:
+        assert said == f"Brevo returned {status}"
 
 
 def test_brevo_network_errors_raise_without_details(monkeypatch: pytest.MonkeyPatch) -> None:

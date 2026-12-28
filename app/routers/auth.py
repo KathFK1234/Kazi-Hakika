@@ -33,7 +33,7 @@ from app.deps import (
 from app.errors import describe_db_error, is_unstorable
 from app.models import AuthToken, User, UserSession
 from app.services import email_templates, invites, metrics, oauth
-from app.services.email import Mailer
+from app.services.email import Mailer, Sent
 from app.services.handles import is_placeholder, new_placeholder
 from app.services.passwords import hash_password, needs_rehash, verify_password
 from app.services.ratelimit import (
@@ -58,6 +58,13 @@ RESET_TTL = timedelta(hours=1)
 PASSWORD_MIN, PASSWORD_MAX = 10, 128
 CHECK_EMAIL = {"detail": "Check your email to finish signing up."}
 RESET_SENT = {"detail": "If that email has an account, a reset link is on its way."}
+# For someone signed in who asked for the email, so it can say what happened.
+# Unreachable includes "no answer in time", when the email may still arrive.
+NOT_SENT = {
+    Sent.NO_BUDGET: "We've sent all the emails we can today. Please try again tomorrow.",
+    Sent.FAILED: "Something went wrong on our side while sending the email. "
+    "If it doesn't arrive, please try again later.",
+}
 
 
 class _Strict(BaseModel):
@@ -293,11 +300,9 @@ def resend_verification(
     token = _issue_token(db, user.id, "verify_email", VERIFY_TTL)
     db.commit()
     brand = email_templates.Brand.from_settings(settings)
-    if not mailer.send(email_templates.verify_email(brand, user.email, user.handle, token)):
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="We couldn't send email right now. Please try again tomorrow.",
-        )
+    sent = mailer.send(email_templates.verify_email(brand, user.email, user.handle, token))
+    if sent is not Sent.YES:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=NOT_SENT[sent])
     return {"detail": "Check your email."}
 
 

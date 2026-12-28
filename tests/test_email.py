@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.services import email_templates
-from app.services.email import EmailMessage, EmailSendError, Mailer
+from app.services.email import EmailMessage, EmailSendError, Mailer, Sent
 from tests.conftest import make_settings
 
 
@@ -35,7 +35,7 @@ def test_91st_email_is_refused_and_logged(
     results = [mailer.send(_msg(i, "digest")) for i in range(90)]
     assert all(results)
     with caplog.at_level(logging.WARNING):
-        assert mailer.send(_msg(91, "digest")) is False
+        assert mailer.send(_msg(91, "digest")) is Sent.NO_BUDGET
     assert len(delivered) == 90
     assert _sent_today(owner_engine) == 90
     assert "daily budget of 90 used up" in caplog.text
@@ -49,7 +49,7 @@ def test_failed_send_does_not_use_budget(
     def broken(message: EmailMessage) -> None:
         raise EmailSendError("down")
 
-    assert Mailer(app_sessions, settings, broken).send(_msg()) is False
+    assert Mailer(app_sessions, settings, broken).send(_msg()) is Sent.FAILED
     assert _sent_today(owner_engine) == 0
 
 
@@ -68,7 +68,7 @@ def test_the_provider_is_called_with_the_budget_unlocked(
                 ).scalar_one()
             )
 
-    assert Mailer(app_sessions, settings, provider).send(_msg()) is True
+    assert Mailer(app_sessions, settings, provider).send(_msg()) is Sent.YES
     assert seen == [1]
     assert _sent_today(owner_engine) == 1
 
@@ -89,7 +89,7 @@ def test_zero_limit_sends_nothing(
 ) -> None:
     delivered: list[EmailMessage] = []
     s = make_settings(database_url=database_urls[1], email_daily_limit=0)
-    assert Mailer(app_sessions, s, delivered.append).send(_msg()) is False
+    assert Mailer(app_sessions, s, delivered.append).send(_msg()) is Sent.NO_BUDGET
     assert delivered == []
 
 
@@ -109,9 +109,9 @@ def test_non_digest_emails_leave_the_digest_reserve(
     sent: list[EmailMessage] = []
     mailer = Mailer(app_sessions, s, sent.append)
     signups = [mailer.send(_msg(i)) for i in range(5)]
-    assert signups == [True, True, True, False, False]
+    assert signups == [Sent.YES] * 3 + [Sent.NO_BUDGET] * 2
     digest = EmailMessage(to="d@example.com", subject="s", text="t", html="h", kind="digest")
-    assert [mailer.send(digest) for _ in range(3)] == [True, True, False]
+    assert [mailer.send(digest) for _ in range(3)] == [Sent.YES, Sent.YES, Sent.NO_BUDGET]
     assert len(sent) == 5
 
 
@@ -154,5 +154,5 @@ def test_the_log_says_sent_only_when_a_provider_took_it(
 ) -> None:
     s = make_settings(database_url=database_urls[1], **keys)
     with caplog.at_level(logging.INFO, logger="app.services.email"):
-        assert Mailer(app_sessions, s, lambda m: None).send(_msg()) is True
+        assert Mailer(app_sessions, s, lambda m: None).send(_msg()) is Sent.YES
     assert said in caplog.text

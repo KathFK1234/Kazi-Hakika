@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from email.utils import parseaddr
+from enum import Enum
 from typing import Any
 
 import httpx
@@ -44,6 +45,17 @@ class EmailSendError(Exception):
     pass
 
 
+class Sent(Enum):
+    """What became of an email. Only YES counts as true."""
+
+    YES = "sent"
+    NO_BUDGET = "the day's emails are used up"
+    FAILED = "the provider refused it or couldn't be reached"
+
+    def __bool__(self) -> bool:
+        return self is Sent.YES
+
+
 def email_transport(settings: Settings) -> Transport:
     """The provider whose key is set (config refuses both), else the log."""
     if settings.brevo_api_key is not None:
@@ -59,6 +71,12 @@ def _post(provider: str, url: str, headers: dict[str, str], body: dict[str, Any]
         response = httpx.post(url, headers=headers, json=body, timeout=SEND_TIMEOUT_SECONDS)
     except httpx.HTTPError as exc:
         raise EmailSendError(type(exc).__name__) from None
+    if response.status_code == 401:
+        # Both providers' answer to a bad key; Brevo's to an unknown IP address too.
+        raise EmailSendError(
+            f"{provider} refused our key or this server's address (401): "
+            "see the README, Deploy, on email"
+        )
     if response.status_code >= 400:
         raise EmailSendError(f"{provider} returned {response.status_code}")
 
@@ -143,8 +161,9 @@ class Mailer:
             ).scalar_one_or_none()
         return max(self._cap(kind) - (sent or 0), 0)
 
-    def send(self, message: EmailMessage) -> bool:
-        """True if sent. False if refused by the budget or the provider failed."""
+    def send(self, message: EmailMessage) -> Sent:
+        """Tells a used-up budget (tomorrow is another day) from a provider
+        that refused the email or couldn't be reached (tomorrow may not help)."""
         cap = self._cap(message.kind)
         day = _today()
         # Counted first, in its own short transaction: the provider call below
@@ -169,18 +188,18 @@ class Mailer:
                 log.warning(
                     "email refused: daily budget of %d used up (kind=%s)", cap, message.kind
                 )
-                return False
+                return Sent.NO_BUDGET
         try:
             self.transport(message)
         except EmailSendError as exc:
             self._give_back(day)
             log.error("email failed (kind=%s): %s", message.kind, exc)
-            return False
+            return Sent.FAILED
         except BaseException:
             self._give_back(day)
             raise
         log.info("email %s (kind=%s, today=%d/%d)", self.outcome, message.kind, counted, self.limit)
-        return True
+        return Sent.YES
 
     def _give_back(self, day: date) -> None:
         """Not sent after all: the place counted for it is free again. If this

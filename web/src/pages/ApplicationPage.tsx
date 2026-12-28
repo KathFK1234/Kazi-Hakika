@@ -70,6 +70,9 @@ export function ApplicationPage() {
   const [rejected, setRejected] = useState<{ id: string; title: string } | null>(null)
   const { dira } = useFeatures()
   useTitle(isNew ? 'Add a role' : 'Edit role')
+  const [moreOpen, setMoreOpen] = useState(false)
+  // Nor is a mistake in it.
+  const moreWrong = ['applied_on', 'salary_note', 'tags'].some((name) => fieldError(problem, name))
   const stageId = useId()
   const notesId = useId()
 
@@ -81,6 +84,8 @@ export function ApplicationPage() {
         setDetail(a)
         setForm(toInput(a))
         setTagText(a.tags.join(', '))
+        // What is filled in is never out of sight.
+        setMoreOpen(Boolean(a.applied_on || a.salary_note || a.tags.length))
       })
       .catch((e: unknown) => setError(errorMessage(e)))
       .finally(() => setLoaded(true))
@@ -144,108 +149,115 @@ export function ApplicationPage() {
   }
 
   return (
-    <section className="form-page">
-      <p>
-        <Link to="/">← My applications</Link>
-      </p>
-      <h1>{isNew ? 'Add a role' : 'Edit role'}</h1>
-      {detail && <JobLink url={detail.job_url} />}
-      <form onSubmit={save} noValidate>
-        <Field label="Role title" name="role_title" error={fieldError(problem, 'role_title')} required maxLength={200} value={form.role_title} onChange={(e) => set('role_title', e.target.value)} />
-        <Field label="Company" name="company_name" error={fieldError(problem, 'company_name')} required maxLength={200} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} />
-        <Field
-          label="Job link"
-          name="job_url"
-          error={fieldError(problem, 'job_url')}
-          type="url"
-          inputMode="url"
-          placeholder="https://"
-          maxLength={2048}
-          value={form.job_url ?? ''}
-          onChange={(e) => set('job_url', orNull(e.target.value))}
-        />
-        <div className="field">
-          <label htmlFor={stageId}>Stage</label>
-          <select id={stageId} value={form.stage} onChange={(e) => set('stage', e.target.value as Stage)}>
-            {STAGES.map((s) => (
-              <option key={s} value={s}>
-                {STAGE_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field-row">
-          <Field label="Deadline" name="deadline" error={fieldError(problem, 'deadline')} type="date" value={form.deadline ?? ''} onChange={(e) => set('deadline', orNull(e.target.value))} />
-          <Field label="Applied on" name="applied_on" error={fieldError(problem, 'applied_on')} type="date" value={form.applied_on ?? ''} onChange={(e) => set('applied_on', orNull(e.target.value))} />
-        </div>
-        <Field
-          label="Salary note"
-          name="salary_note"
-          error={fieldError(problem, 'salary_note')}
-          maxLength={200}
-          placeholder="e.g. KSh 150k–180k gross, from the ad"
-          value={form.salary_note ?? ''}
-          onChange={(e) => set('salary_note', orNull(e.target.value))}
-        />
-        <Field
-          label="Tags (optional)"
-          name="tags"
-          error={fieldError(problem, 'tags')}
-          placeholder="e.g. backend, ai-infra"
-          hint={`Up to 5, separated by commas.${dira ? ' They group your roles in Dira patterns.' : ''}`}
-          maxLength={200}
-          value={tagText}
-          onChange={(e) => setTagText(e.target.value)}
-        />
-        <div className="field">
-          <label htmlFor={notesId}>Notes</label>
-          <textarea
-            id={notesId}
-            rows={6}
-            maxLength={NOTES_MAX}
-            value={form.notes}
-            onChange={(e) => set('notes', e.target.value)}
-            aria-describedby={`${notesId}-count`}
+    <section className={detail ? 'with-side' : undefined}>
+      <div className="form-page">
+        <p>
+          <Link to="/">← My applications</Link>
+        </p>
+        <h1>{isNew ? 'Add a role' : 'Edit role'}</h1>
+        {detail && <JobLink url={detail.job_url} />}
+        <form onSubmit={save} noValidate>
+          <Field label="Role title" name="role_title" error={fieldError(problem, 'role_title')} required maxLength={200} value={form.role_title} onChange={(e) => set('role_title', e.target.value)} />
+          <Field label="Company" name="company_name" error={fieldError(problem, 'company_name')} required maxLength={200} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} />
+          <Field
+            label="Job link"
+            name="job_url"
+            error={fieldError(problem, 'job_url')}
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            maxLength={2048}
+            value={form.job_url ?? ''}
+            onChange={(e) => set('job_url', orNull(e.target.value))}
           />
-          <p className="hint" id={`${notesId}-count`}>
-            {form.notes.length.toLocaleString()} / {NOTES_MAX.toLocaleString()} characters. Don't paste your CV here; keep it to notes about this role.
-          </p>
-        </div>
-        <FormError message={error ?? formError(problem, FIELD_NAMES)} />
-        <div className="form-actions">
-          <button className="primary" disabled={busy}>
-            {busy ? 'Saving…' : isNew ? 'Add role' : 'Save changes'}
-          </button>
-          {!isNew && (
-            <button type="button" className="danger" onClick={remove}>
-              Delete
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor={stageId}>Stage</label>
+              <select id={stageId} value={form.stage} onChange={(e) => set('stage', e.target.value as Stage)}>
+                {STAGES.map((s) => (
+                  <option key={s} value={s}>
+                    {STAGE_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Field label="Deadline" name="deadline" error={fieldError(problem, 'deadline')} type="date" value={form.deadline ?? ''} onChange={(e) => set('deadline', orNull(e.target.value))} />
+          </div>
+          <div className="field">
+            <label htmlFor={notesId}>Notes</label>
+            <textarea
+              id={notesId}
+              rows={4}
+              maxLength={NOTES_MAX}
+              value={form.notes}
+              onChange={(e) => set('notes', e.target.value)}
+              aria-describedby={`${notesId}-count`}
+            />
+            <p className="hint" id={`${notesId}-count`}>
+              {form.notes.length.toLocaleString()} / {NOTES_MAX.toLocaleString()} characters. Don't paste your CV here; keep it to notes about this role.
+            </p>
+          </div>
+          <details className="more-fields" open={moreOpen || moreWrong} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+            <summary>Applied date, salary and tags</summary>
+            <Field label="Applied on" name="applied_on" error={fieldError(problem, 'applied_on')} type="date" value={form.applied_on ?? ''} onChange={(e) => set('applied_on', orNull(e.target.value))} />
+            <Field
+              label="Salary note"
+              name="salary_note"
+              error={fieldError(problem, 'salary_note')}
+              maxLength={200}
+              placeholder="e.g. KSh 150k–180k gross, from the ad"
+              value={form.salary_note ?? ''}
+              onChange={(e) => set('salary_note', orNull(e.target.value))}
+            />
+            <Field
+              label="Tags (optional)"
+              name="tags"
+              error={fieldError(problem, 'tags')}
+              placeholder="e.g. backend, ai-infra"
+              hint={`Up to 5, separated by commas.${dira ? ' They group your roles in Dira patterns.' : ''}`}
+              maxLength={200}
+              value={tagText}
+              onChange={(e) => setTagText(e.target.value)}
+            />
+          </details>
+          <FormError message={error ?? formError(problem, FIELD_NAMES)} />
+          <div className="form-actions">
+            <button className="primary" disabled={busy}>
+              {busy ? 'Saving…' : isNew ? 'Add role' : 'Save changes'}
             </button>
-          )}
-        </div>
-      </form>
+            {!isNew && (
+              <button type="button" className="danger" onClick={remove}>
+                Delete
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
       {detail && (
-        <section className="history" aria-labelledby="pack-heading">
-          <h2 id="pack-heading">Use this with any chatbot</h2>
-          <p>
-            Copy a context pack: the coaching rules, a summary of your applications and this role as last saved, with
-            your notes. Nothing is sent anywhere until you paste it.
-          </p>
-          <ContextPackButton applicationId={detail.id} label="Copy context pack for this role" />
-        </section>
-      )}
-      {dira && detail && <RoleEntries applicationId={detail.id} />}
-      {detail && detail.events.length > 0 && (
-        <section className="history" aria-labelledby="history-heading">
-          <h2 id="history-heading">Stage history</h2>
-          <ol>
-            {detail.events.map((e) => (
-              <li key={`${e.at}-${e.to_stage}`}>
-                {new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}: {e.from_stage ? `${STAGE_LABELS[e.from_stage]} → ` : 'Added as '}
-                {STAGE_LABELS[e.to_stage]}
-              </li>
-            ))}
-          </ol>
-        </section>
+        <div className="side">
+          {detail.events.length > 0 && (
+            <section aria-labelledby="history-heading">
+              <h2 id="history-heading">Stage history</h2>
+              <ol className="stage-history">
+                {detail.events.map((e) => (
+                  <li key={`${e.at}-${e.to_stage}`}>
+                    {new Date(e.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}: {e.from_stage ? `${STAGE_LABELS[e.from_stage]} → ` : 'Added as '}
+                    {STAGE_LABELS[e.to_stage]}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {dira && <RoleEntries applicationId={detail.id} />}
+          <section aria-labelledby="pack-heading">
+            <h2 id="pack-heading">Use this with any chatbot</h2>
+            <p>
+              Copies the coaching rules, a summary of your applications and this role as last saved, with your notes.
+              Nothing is sent anywhere until you paste it.
+            </p>
+            <ContextPackButton applicationId={detail.id} label="Copy context pack for this role" />
+          </section>
+        </div>
       )}
     </section>
   )
@@ -286,7 +298,7 @@ function RoleEntries({ applicationId }: { applicationId: string }) {
   }
 
   return (
-    <section className="history" aria-labelledby={`${id}-h`}>
+    <section aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`}>Learnings and wins from this role</h2>
       {entries && entries.length > 0 && (
         <ul className="entries">

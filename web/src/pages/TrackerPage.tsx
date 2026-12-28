@@ -5,13 +5,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { Link } from 'react-router'
 import { api, listAll, STAGE_LABELS, STAGES, type Application, type Stage } from '../api'
 import { FormError } from '../components/Field'
-import { ContextPackButton } from '../components/ContextPack'
 import { JobLink } from '../components/JobLink'
 import { errorMessage } from '../errors'
 import { daysUntil, dueLabel, dueSoon, formatDate } from '../dates'
 
 type View = 'board' | 'list'
 const VIEW_KEY = 'kazi.view'
+// Where a role still needs something from you, and where it no longer does.
+const CLOSED: readonly Stage[] = ['rejected', 'withdrawn']
+const OPEN = STAGES.filter((s) => !CLOSED.includes(s))
 
 function loadView(): View {
   try {
@@ -51,6 +53,7 @@ export function TrackerPage() {
   }, [])
 
   const [announcement, setAnnouncement] = useState('')
+  const [showClosed, setShowClosed] = useState(false)
   const { dira } = useFeatures()
   // A role just moved to Rejected (Dira on): offer one optional learning prompt.
   const [rejected, setRejected] = useState<{ id: string; title: string } | null>(null)
@@ -75,6 +78,8 @@ export function TrackerPage() {
           }) ?? null,
       )
     if (byKeyboard) refocus.current = id
+    // A card never vanishes from under the hand that moved it.
+    if (CLOSED.includes(stage)) setShowClosed(true)
     setStage(stage)
     setError(null)
     try {
@@ -138,27 +143,21 @@ export function TrackerPage() {
           }}
         />
       )}
-      <DuePanel apps={apps} />
-      {apps.length === 0 ? (
-        <div className="empty">
-          <p>No roles yet. Add the first job you're interested in, with its deadline, and we'll remind you before it closes.</p>
-          <Link className="button primary" to="/applications/new">
-            Add your first role
-          </Link>
-        </div>
-      ) : view === 'board' ? (
-        <Board apps={apps} onMove={moveTo} />
-      ) : (
-        <ListView apps={apps} />
-      )}
-      <section className="pack-panel" aria-labelledby="pack-heading">
-        <h2 id="pack-heading">Use this with any chatbot</h2>
-        <p>
-          Copy a context pack: the coaching rules and a summary of your applications, to paste into the AI you already
-          use. Nothing is sent anywhere until you paste it. <Link to="/connect">How to use it</Link>
-        </p>
-        <ContextPackButton label="Copy context pack" />
-      </section>
+      <div className="tracker-panes">
+        {apps.length > 0 && <DuePanel apps={apps} />}
+        {apps.length === 0 ? (
+          <div className="empty">
+            <p>No roles yet. Add the first job you're interested in, with its deadline, and we'll remind you before it closes.</p>
+            <Link className="button primary" to="/applications/new">
+              Add your first role
+            </Link>
+          </div>
+        ) : view === 'board' ? (
+          <Board apps={apps} onMove={moveTo} showClosed={showClosed} onShowClosed={setShowClosed} />
+        ) : (
+          <ListView apps={apps} />
+        )}
+      </div>
     </div>
   )
 }
@@ -189,9 +188,13 @@ function DuePanel({ apps }: { apps: Application[] }) {
 function Board({
   apps,
   onMove,
+  showClosed,
+  onShowClosed,
 }: {
   apps: Application[]
   onMove: (id: string, stage: Stage, from: Stage, byKeyboard?: boolean) => void
+  showClosed: boolean
+  onShowClosed: (show: boolean) => void
 }) {
   const [over, setOver] = useState<Stage | null>(null)
   const byStage = useMemo(() => {
@@ -209,58 +212,63 @@ function Board({
   }
 
   return (
-    <div className="board" aria-label="Applications by stage">
-      {STAGES.map((stage) => (
-        <section
-          key={stage}
-          className={`column${over === stage ? ' drop-target' : ''}`}
-          aria-labelledby={`col-${stage}`}
-          onDragOver={(e) => {
-            e.preventDefault()
-            setOver(stage)
-          }}
-          onDragLeave={() => setOver((s) => (s === stage ? null : s))}
-          onDrop={(e) => drop(stage, e)}
-        >
-          <h2 id={`col-${stage}`}>
-            {STAGE_LABELS[stage]} <span className="count">{byStage[stage].length}</span>
-          </h2>
-          <ul>
-            {byStage[stage].map((a) => (
-              <li
-                key={a.id}
-                className="card"
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData('text/plain', a.id)
-                  e.dataTransfer.effectAllowed = 'move'
-                }}
-              >
-                <Link to={`/applications/${a.id}`} className="card-title">
-                  {a.role_title}
-                </Link>
-                <span className="card-company">{a.company_name}</span>
-                {a.deadline && <span className="due">{dueLabel(a.deadline)}</span>}
-                <JobLink url={a.job_url} />
-                <label className="move">
-                  <span className="visually-hidden">Move {a.role_title} to</span>
-                  <select
-                    id={`move-${a.id}`}
-                    value={a.stage}
-                    onChange={(e) => onMove(a.id, e.target.value as Stage, a.stage, true)}
-                  >
-                    {STAGES.map((s) => (
-                      <option key={s} value={s}>
-                        {STAGE_LABELS[s]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+    <div className="stages">
+      <div className={`board${showClosed ? ' with-closed' : ''}`} role="group" aria-label="Applications by stage">
+        {(showClosed ? STAGES : OPEN).map((stage) => (
+          <section
+            key={stage}
+            className={`column${over === stage ? ' drop-target' : ''}`}
+            aria-labelledby={`col-${stage}`}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setOver(stage)
+            }}
+            onDragLeave={() => setOver((s) => (s === stage ? null : s))}
+            onDrop={(e) => drop(stage, e)}
+          >
+            <h2 id={`col-${stage}`}>
+              {STAGE_LABELS[stage]} <span className="count">{byStage[stage].length}</span>
+            </h2>
+            <ul>
+              {byStage[stage].map((a) => (
+                <li
+                  key={a.id}
+                  className="card"
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', a.id)
+                    e.dataTransfer.effectAllowed = 'move'
+                  }}
+                >
+                  <Link to={`/applications/${a.id}`} className="card-title">
+                    {a.role_title}
+                  </Link>
+                  <span className="card-company">{a.company_name}</span>
+                  {a.deadline && <span className="due">{dueLabel(a.deadline)}</span>}
+                  <JobLink url={a.job_url} />
+                  <label className="move">
+                    <span className="visually-hidden">Move {a.role_title} to</span>
+                    <select
+                      id={`move-${a.id}`}
+                      value={a.stage}
+                      onChange={(e) => onMove(a.id, e.target.value as Stage, a.stage, true)}
+                    >
+                      {STAGES.map((s) => (
+                        <option key={s} value={s}>
+                          {STAGE_LABELS[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <button type="button" className="link closed-toggle" aria-expanded={showClosed} onClick={() => onShowClosed(!showClosed)}>
+        {showClosed ? 'Hide' : 'Show'} rejected and withdrawn ({byStage.rejected.length + byStage.withdrawn.length})
+      </button>
     </div>
   )
 }

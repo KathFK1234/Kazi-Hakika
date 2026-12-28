@@ -288,3 +288,46 @@ describe('the pane', () => {
     expect(menu).toHaveAttribute('aria-expanded', 'false')
   })
 })
+
+const APP = app()
+
+describe('the tracker, less at once', () => {
+  it('keeps closed stages out of the way until asked, or until a card goes there', async () => {
+    const role = { ...APP, stage: 'applied' }
+    mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': ME,
+      'GET /api/applications': { items: [role], total: 1, next_offset: null },
+      [`PATCH /api/applications/${APP.id}`]: { ...role, stage: 'withdrawn' },
+    })
+    renderAt('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Board' }))
+    await screen.findByRole('heading', { name: /^Applied/ })
+    expect(screen.queryByRole('heading', { name: /^Withdrawn/ })).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Move/ }), 'withdrawn')
+    expect(await screen.findByRole('heading', { name: 'Withdrawn 1' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^Move/ })).toHaveFocus())
+    await userEvent.click(screen.getByRole('button', { name: 'Hide rejected and withdrawn (1)' }))
+    expect(screen.queryByRole('heading', { name: /^Withdrawn/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('the role form', () => {
+  it('keeps the rarer fields folded, but not when one is filled in or wrong', async () => {
+    mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': ME,
+      [`GET /api/applications/${APP.id}`]: { ...APP, applied_on: null, salary_note: null, tags: [], notes: '', events: [] },
+      [`PATCH /api/applications/${APP.id}`]: () => ({
+        status: 422,
+        body: { detail: [{ loc: ['body', 'tags'], msg: '5 at most.' }] },
+      }),
+    })
+    renderAt(`/applications/${APP.id}`)
+    const more = (await screen.findByText('Applied date, salary and tags')).closest('details')
+    expect(more).not.toHaveAttribute('open')
+    await userEvent.type(screen.getByLabelText('Company'), 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(more).toHaveAttribute('open'))
+  })
+})

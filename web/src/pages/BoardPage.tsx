@@ -139,79 +139,89 @@ export function BoardPage() {
           )}
         </div>
       </div>
-      <p className="lead-small">
-        Roles other job seekers found. Every post goes through the same automatic checks as{' '}
-        <Link to="/check">Is this job real?</Link>, and anyone signed in can report one. A label is a guide, not a
-        guarantee: never pay to apply.
-      </p>
-      {assistant && (
-        <p>
-          <Link to="/ask">Ask about these roles in a chat</Link>
-        </p>
-      )}
-
-      <form ref={form} className="filters" onSubmit={applyFilters} aria-label="Filter roles">
-        <div className="filter-search">
-          <div className="field">
-            <label htmlFor="f-q">Search</label>
-            <input id="f-q" name="q" type="search" maxLength={100} defaultValue={params.get('q') ?? ''} placeholder="Role or company" />
-          </div>
-          <button className="primary">Show roles</button>
-        </div>
-        <details className="more-filters" open={moreActive}>
-          <summary>More filters{moreActive ? ' (in use)' : ''}</summary>
-          <div className="more-filters-body">
-            <div className="field">
-              <label htmlFor="f-location">Location</label>
-              <input id="f-location" name="location" maxLength={100} defaultValue={params.get('location') ?? ''} placeholder="e.g. Nairobi" />
+      <div className="with-side side-first">
+        <div className="side">
+          <form ref={form} className="filters" onSubmit={applyFilters} aria-label="Filter roles">
+            <div className="filter-search">
+              <div className="field">
+                <label htmlFor="f-q">Search</label>
+                <input id="f-q" name="q" type="search" maxLength={100} defaultValue={params.get('q') ?? ''} placeholder="Role or company" />
+              </div>
+              <button>Show roles</button>
             </div>
-            <div className="field">
-              <label htmlFor="f-due">Deadline</label>
-              <select id="f-due" name="due_within_days" defaultValue={params.get('due_within_days') ?? ''}>
-                <option value="">Any time</option>
-                <option value="7">Closing within 7 days</option>
-                <option value="30">Closing within 30 days</option>
-              </select>
-            </div>
-            <label className="check">
-              <input type="checkbox" name="remote" value="true" defaultChecked={params.get('remote') === 'true'} />
-              Remote only
-            </label>
-            <label className="check">
-              <input type="checkbox" name="verified_only" value="true" defaultChecked={params.get('verified_only') === 'true'} />
-              Verified only
-            </label>
+            <details className="more-filters" open={moreActive || roomForFilters()}>
+              <summary>More filters{moreActive ? ' (in use)' : ''}</summary>
+              <div className="more-filters-body">
+                <div className="field">
+                  <label htmlFor="f-location">Location</label>
+                  <input id="f-location" name="location" maxLength={100} defaultValue={params.get('location') ?? ''} placeholder="e.g. Nairobi" />
+                </div>
+                <div className="field">
+                  <label htmlFor="f-due">Deadline</label>
+                  <select id="f-due" name="due_within_days" defaultValue={params.get('due_within_days') ?? ''}>
+                    <option value="">Any time</option>
+                    <option value="7">Closing within 7 days</option>
+                    <option value="30">Closing within 30 days</option>
+                  </select>
+                </div>
+                <label className="check">
+                  <input type="checkbox" name="remote" value="true" defaultChecked={params.get('remote') === 'true'} />
+                  Remote only
+                </label>
+                <label className="check">
+                  <input type="checkbox" name="verified_only" value="true" defaultChecked={params.get('verified_only') === 'true'} />
+                  Verified only
+                </label>
+              </div>
+            </details>
+          </form>
+          <div className="board-notes">
+            <p>
+              Every post goes through the same automatic checks as <Link to="/check">Is this job real?</Link> A label is
+              a guide, not a guarantee: never pay to apply.
+            </p>
+            {assistant && (
+              <p>
+                <Link to="/ask">Ask about these roles in a chat</Link>
+              </p>
+            )}
           </div>
-        </details>
-      </form>
-
-      <FormError message={error} />
-      <p className="count-line" role="status" aria-live="polite">
-        {loading && roles.length === 0 ? 'Loading roles…' : total !== null && `${total} role${total === 1 ? '' : 's'}`}
-      </p>
-
-      {!loading && roles.length === 0 && !error && (
-        <div className="empty">
-          <p>No roles match yet.</p>
-          {me && <Link to="/board/new">Share one you found</Link>}
         </div>
-      )}
+        <div>
+          <FormError message={error} />
+          <p className="count-line" role="status" aria-live="polite">
+            {loading && roles.length === 0 ? 'Loading roles…' : total !== null && `${total} role${total === 1 ? '' : 's'}`}
+          </p>
 
-      <ul className="role-list">
-        {roles.map((role) => (
-          <li key={role.id}>
-            <RoleCard role={role} signedIn={Boolean(me)} />
-          </li>
-        ))}
-      </ul>
+          {!loading && roles.length === 0 && !error && (
+            <div className="empty">
+              <p>No roles match yet.</p>
+              {me && <Link to="/board/new">Share one you found</Link>}
+            </div>
+          )}
 
-      {nextOffset !== null && (
-        <button type="button" disabled={loading} onClick={() => void more(nextOffset)}>
-          {loading ? 'Loading…' : 'Show more roles'}
-        </button>
-      )}
+          <ul className="role-list">
+            {roles.map((role) => (
+              <li key={role.id}>
+                <RoleCard role={role} signedIn={Boolean(me)} />
+              </li>
+            ))}
+          </ul>
+
+          {nextOffset !== null && (
+            <button type="button" disabled={loading} onClick={() => void more(nextOffset)}>
+              {loading ? 'Loading…' : 'Show more roles'}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
+}
+
+/** With a pane of their own the filters are all in view from the start. */
+function roomForFilters(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(min-width: 75rem)').matches
 }
 
 export function RoleMeta({ role }: { role: BoardRole }) {
@@ -251,7 +261,6 @@ function RoleCard({ role, signedIn }: { role: BoardRole; signedIn: boolean }) {
       </div>
       <p className="card-company">{role.company_name}</p>
       <RoleMeta role={role} />
-      <p className="hint">Shared by {role.posted_by}</p>
       <details className="check-details">
         <summary>Checks: {checkSummary(role.checks)}</summary>
         <CheckList checks={role.checks} />
@@ -272,6 +281,7 @@ function RoleCard({ role, signedIn }: { role: BoardRole; signedIn: boolean }) {
             Report
           </button>
         )}
+        <span className="hint shared-by">Shared by {role.posted_by}</span>
       </div>
       {notice && (
         <p role="status">

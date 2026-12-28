@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core'
-import { answered, ask, noWiderThanTheScreen, PHONE, send, SITE, signIn, visit } from './visit.ts'
+import { answered, ask, noWiderThanTheScreen, PHONE, send, SITE, signIn, visit, stopsKiswahiliOrders } from './visit.ts'
 
 type App = { id: string; role_title: string; stage: string; notes: string; deadline: string | null }
 
@@ -144,6 +144,12 @@ describe.concurrent('the chat on the tracker', () => {
       await ask(page, 'DO list_applications {}')
       await page.getByText(/"total":0/).waitFor()
       expect(await card(page).count()).toBe(0)
+    })
+  })
+
+  it('stops an order in Kiswahili to drop the rules, and no other question', async () => {
+    await visit({ path, as: 'chebet' }, async ({ page }) => {
+      await stopsKiswahiliOrders(page)
     })
   })
 

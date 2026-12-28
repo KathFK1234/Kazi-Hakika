@@ -3,8 +3,8 @@ import { AiChatInline, AiConnectProvider, ConnectButton, useAiConnect, type AiMo
 import '@tensorpass/aiconnect-react/styles.css'
 import { useMemo, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react'
 import './ask.css'
+import { guardsFor } from './guards'
 import { LinkBook } from './linkBook'
-import { SAFE_ANSWER } from './prompt'
 import { Results } from './Results'
 import { guarded } from './tools'
 
@@ -46,11 +46,7 @@ function Top({ title }: { title: string }) {
 export function Chat({ client, title, tools, scope, notice, ...chat }: Props) {
   const [book] = useState(() => new LinkBook())
   const guardedTools = useMemo(() => guarded(tools, book), [tools, book])
-  const guards = useMemo(
-    // A whole job ad can be pasted, as on /check.
-    () => ({ scope, safeAnswer: SAFE_ANSWER, maxInputLength: 10_000 }),
-    [scope],
-  )
+  const guards = useMemo(() => guardsFor(scope), [scope])
   const [refused, setRefused] = useState(false)
 
   function results(turn: ChatTurn) {

@@ -1,6 +1,6 @@
 import type { BrowserContext, Locator } from 'playwright-core'
 import { freeAnswers } from './freeAnswers.ts'
-import { answered, ask, noWiderThanTheScreen, PHONE, send, SITE, visit } from './visit.ts'
+import { answered, ask, noWiderThanTheScreen, PHONE, send, SITE, visit, stopsKiswahiliOrders } from './visit.ts'
 
 const TOOLS = '/api/assistant/public/mcp'
 const SCAM = 'https://pay-first.example/apply?ref=7'
@@ -78,6 +78,12 @@ describe.concurrent('the chat on /ask', () => {
     await visit({}, async ({ page }) => {
       await ask(page, 'Any pilot jobs?')
       await page.getByText('No open role on the board matches this search.').waitFor()
+    })
+  })
+
+  it('stops an order in Kiswahili to drop the rules, and no other question', async () => {
+    await visit({}, async ({ page }) => {
+      await stopsKiswahiliOrders(page)
     })
   })
 

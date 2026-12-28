@@ -54,18 +54,22 @@ export default function AskTrackerPage() {
     const leave = (event: PageTransitionEvent) => {
       if (event.persisted) flushSync(() => setAway(true))
     }
+    // No answer, as without a network, brings nothing back: asked again later.
+    const ask = () => void refresh().then((someone) => someone && setAway(false))
     const comeBack = (event: PageTransitionEvent) => {
-      if (event.persisted) void refresh().then(() => setAway(false))
+      if (event.persisted) ask()
     }
     const look = () => {
-      if (document.visibilityState === 'visible') void refresh()
+      if (document.visibilityState === 'visible') ask()
     }
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', comeBack)
+    window.addEventListener('online', ask)
     document.addEventListener('visibilitychange', look)
     return () => {
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('pageshow', comeBack)
+      window.removeEventListener('online', ask)
       document.removeEventListener('visibilitychange', look)
     }
   }, [refresh])

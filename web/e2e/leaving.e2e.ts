@@ -140,6 +140,23 @@ describe.concurrent('leaving the chat on the tracker', () => {
     })
   })
 
+  it('stays away after Back until the server has said who is signed in', async () => {
+    await visit({ path, as: 'otieno' }, async ({ page }) => {
+      await send(page, SAID)
+      await answered(page)
+      await page.context().setOffline(true)
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
+      const asked = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/api/auth/me'))
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+      await asked
+      await page.waitForTimeout(300)
+      expect(await page.evaluate(() => document.body.innerText)).not.toContain('4711')
+      // The network is back, and it is still them.
+      await page.context().setOffline(false)
+      await page.waitForFunction(() => document.body.innerText.includes('4711'))
+    })
+  })
+
   it('and the page about the board starts empty too', async () => {
     await visit({ path: '/ask', as: 'hamisi' }, async ({ page }) => {
       await send(page, SAID)

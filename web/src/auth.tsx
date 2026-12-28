@@ -22,15 +22,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Answers can overtake each other, and a sign-out too: one older than what is
   // known would bring back someone who has left.
   const order = useRef({ last: 0, known: 0 })
+  const latest = useRef<Me | null>(null)
 
   const heard = useCallback((mine: number, current: Me | null | undefined, tell: boolean) => {
-    if (mine < order.current.known) return null
+    if (mine < order.current.known) return latest.current
     // A hiccup (waking up, no signal) signs nobody out.
     if (current !== undefined) {
       order.current.known = mine
       const token = current?.csrf_token ?? ''
       if (tell && token !== known.current) tellTabs(token ? 'changed' : 'ended')
       known.current = token
+      latest.current = current
       setCsrfToken(token)
       setMe(current)
     }
@@ -50,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const forget = useCallback(() => {
     if (known.current) tellTabs('ended')
     known.current = ''
+    latest.current = null
     order.current.known = order.current.last += 1
     setCsrfToken('')
     setMe(null)

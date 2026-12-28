@@ -2483,6 +2483,13 @@ dialog.ask button {
   margin-inline: 10% -2%;
 }
 
+/* Very large text on a phone: the sign goes above its words. */
+@container (max-width: 14rem) {
+  .picture-verdict {
+    flex-wrap: wrap;
+  }
+}
+
 .picture-sign {
   display: grid;
   place-items: center;
@@ -2745,6 +2752,7 @@ dialog.ask button {
   margin: 0 0 1.5rem;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
 }
 
@@ -2752,7 +2760,8 @@ dialog.ask button {
   background: var(--surface);
   border-radius: 20px;
   box-shadow: var(--shadow);
-  padding: 1.35rem 1.5rem 1rem;
+  /* Its sides give way to very large text on a phone. */
+  padding: 1.35rem min(1.5rem, 8cqi) 1rem;
   display: grid;
   gap: 0.3rem;
   min-width: 0;

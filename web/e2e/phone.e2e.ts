@@ -1,0 +1,54 @@
+// What a phone needs of every page: fields an iPhone doesn't zoom in on, links a
+// thumb can hit, room for very large text, and nothing under the notch.
+import { chromium, type Browser, type Page } from 'playwright-core'
+import { PHONE, SITE, signIn } from './visit.ts'
+
+const VISITOR = ['/', '/signup', '/login', '/forgot-password', '/reset-password?token=x', '/board', '/check', '/ask', '/privacy']
+const MEMBER = ['/', '/applications', '/applications/new', '/board/new', '/board/mine', '/check', '/ask', '/profile', '/settings', '/settings/data']
+const SMALLEST = { ...PHONE, viewport: { width: 320, height: 568 } }
+
+let browser: Browser | undefined
+beforeAll(async () => {
+  browser = await chromium.launch({ channel: 'chrome', timeout: 90_000 })
+}, 100_000)
+afterAll(() => browser?.close())
+
+/** Opens each page on the smallest phone and gathers what `faults` finds there. */
+async function onEach(paths: string[], as: string | undefined, faults: (page: Page) => Promise<string[]>) {
+  const tab = await browser!.newContext(SMALLEST)
+  const found: string[] = []
+  try {
+    await tab.route((url) => url.origin !== SITE, (route) => route.abort())
+    if (as) {
+      await signIn(tab.request, as)
+      const { csrf_token } = (await (await tab.request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
+      const answer = await tab.request.post(`${SITE}/api/applications`, {
+        data: { role_title: 'Data Analyst', company_name: 'Twiga Foods' },
+        headers: { origin: SITE, 'x-csrf-token': csrf_token },
+      })
+      expect(answer.ok()).toBe(true)
+    }
+    const page = await tab.newPage()
+    for (const path of paths) {
+      await page.goto(`${SITE}${path}`)
+      await page.getByRole('heading', { level: 1 }).first().waitFor()
+      await page.locator('[aria-busy="true"]').first().waitFor({ state: 'detached' })
+      for (const fault of await faults(page)) found.push(`${path}: ${fault}`)
+    }
+  } finally {
+    await tab.close()
+  }
+  return found
+}
+
+const tooWide = (page: Page) =>
+  page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+    const { scrollWidth, clientWidth } = document.documentElement
+    return scrollWidth > clientWidth ? [`${scrollWidth - clientWidth}px too wide`] : []
+  })
+
+it('never scrolls sideways with text twice as large', async () => {
+  expect(await onEach(VISITOR, undefined, tooWide)).toEqual([])
+  expect(await onEach(MEMBER, 'yusuf', tooWide)).toEqual([])
+})

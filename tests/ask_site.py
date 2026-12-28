@@ -64,7 +64,7 @@ EVAL_ROLES = (
 PEOPLE = (
     *("asha", "brian", "chebet", "dalmas", "esther", "fatuma", "gakii", "hamisi"),
     *("imani", "juma", "kamau", "lulu", "mumbi", "njeri", "otieno"),
-    *("pendo", "rehema", "subira", "tatu", "umi", "wambui", "zawadi"),
+    *("pendo", "rehema", "subira", "tatu", "umi", "wambui", "yusuf", "zawadi"),
 )
 
 

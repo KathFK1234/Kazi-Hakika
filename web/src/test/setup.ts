@@ -6,3 +6,14 @@ afterEach(() => cleanup())
 
 // find* and waitFor give up after 1 s by default: too soon on a busy machine.
 configure({ asyncUtilTimeout: 8000 })
+
+// jsdom has <dialog> but not what opens and closes it.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '')
+  this.querySelector('button')?.focus()
+}
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement, value?: string) {
+  if (value !== undefined) this.returnValue = value
+  this.removeAttribute('open')
+  this.dispatchEvent(new Event('close'))
+}

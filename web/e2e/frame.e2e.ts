@@ -16,7 +16,7 @@ it('folds the side menu to icons that keep their names, and stays folded', async
       expect(await fold.getAttribute('aria-expanded')).toBe('false')
       for (const name of PLACES) expect(await page.getByRole('link', { name, exact: true }).first().isVisible()).toBe(true)
       expect(await page.getByRole('button', { name: 'Sign out' }).isVisible()).toBe(true)
-      expect(await page.getByRole('combobox', { name: 'Colour theme' }).isVisible()).toBe(true)
+      expect(await page.getByRole('button', { name: /^Switch to / }).isVisible()).toBe(true)
     }
     await check()
 

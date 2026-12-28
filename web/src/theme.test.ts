@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
 import source from '../public/theme.js?raw'
-import { applyTheme, readTheme, setTheme, THEME_KEY } from './theme'
+import { applyTheme, readTheme, setTheme, THEME_KEY, useDark } from './theme'
 
 afterEach(() => {
   localStorage.clear()
@@ -47,6 +48,29 @@ describe('theme', () => {
     expect(readTheme()).toBe('system')
     setTheme('dark')
     expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+})
+
+describe('following the device', () => {
+  it('offers what the device does not show, also after it changes', async () => {
+    let matches = true
+    let tell = () => {}
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() {
+        return matches
+      },
+      addEventListener: (_: string, listener: () => void) => (tell = listener),
+      removeEventListener: () => {},
+    }))
+    const { result } = renderHook(useDark)
+    expect(result.current).toBe(true)
+    matches = false
+    act(() => tell())
+    expect(result.current).toBe(false)
+    // A choice goes before what the device says.
+    act(() => setTheme('dark'))
+    expect(result.current).toBe(true)
+    vi.unstubAllGlobals()
   })
 })
 

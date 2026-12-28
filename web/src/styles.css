@@ -36,6 +36,8 @@
   --hill-2: #dd8a56;
   --hill-3: #a8532c;
   --hill-4: #5a2a17;
+  /* Over the page while a question waits, in both themes. */
+  --veil: rgb(24 12 4 / 0.5);
   --radius: 14px;
   color-scheme: light dark;
   font-family: 'Plus Jakarta Sans Variable', 'Jakarta Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -233,11 +235,11 @@ main:focus {
   min-width: 0;
   max-width: 88rem;
   min-height: 100vh;
+  margin: 0 auto;
   padding: 2.25rem clamp(1.5rem, 3.4vw, 3rem) 1.5rem;
 }
 
 .shell[data-frame='bar'] .page {
-  margin: 0 auto;
   min-height: calc(100vh - 4.5rem);
 }
 
@@ -294,11 +296,6 @@ main {
   stroke-linejoin: round;
 }
 
-.icon-theme path {
-  fill: currentColor;
-  fill-rule: evenodd;
-}
-
 :is(.pane, .visitor-bar) nav {
   display: flex;
 }
@@ -327,39 +324,18 @@ main {
   font-weight: 650;
 }
 
-/* An icon with the browser's own list lying over it. */
+/* One press changes the colours. */
 .theme-switch {
-  position: relative;
-  display: flex;
-  align-items: center;
-  border-radius: 999px;
+  gap: 0.75rem;
+  justify-content: flex-start;
+  padding: 0.5rem 0.8rem;
+  border-color: transparent;
+  background: none;
   color: var(--muted);
+  font-weight: 500;
 }
 
 .theme-switch:hover {
-  color: var(--text);
-  background: var(--surface-2);
-}
-
-.theme-switch .icon {
-  position: absolute;
-  left: 0.8rem;
-  pointer-events: none;
-}
-
-.theme-switch select {
-  min-height: 46px;
-  padding: 0.5rem 0.8rem 0.5rem 2.85rem;
-  border-color: transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.theme-switch select option {
-  background: var(--surface);
   color: var(--text);
 }
 
@@ -382,10 +358,40 @@ main {
   margin-left: auto;
 }
 
-.visitor-bar .theme-switch select {
+.visitor-bar .theme-switch {
+  position: relative;
+  flex: none;
+  justify-content: center;
   width: 46px;
   padding: 0;
-  color: transparent;
+}
+
+/* An icon alone in its button: its name is a label beside it while it is
+   pointed at or has the focus. Not hidden otherwise, or screen readers would
+   lose the name too. */
+.visitor-bar .theme-switch .label {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.visitor-bar .theme-switch:focus-visible .label {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .visitor-bar .theme-switch:hover .label {
+    opacity: 1;
+  }
 }
 
 @media (min-width: 60rem) {
@@ -423,7 +429,6 @@ main {
   .shell[data-frame='pane'] {
     display: grid;
     grid-template-columns: 15.5rem minmax(0, 1fr);
-    transition: grid-template-columns 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .pane {
@@ -499,16 +504,10 @@ main {
     transform: scaleX(-1);
   }
 
-  :root[data-pane='slim'] .pane :is(nav a, nav button.link, .brand) {
+  :root[data-pane='slim'] .pane :is(nav a, nav button.link, .brand, .theme-switch) {
     width: 46px;
     padding: 0;
     justify-content: center;
-  }
-
-  :root[data-pane='slim'] .theme-switch select {
-    width: 46px;
-    padding: 0;
-    color: transparent;
   }
 
   /* Folded, each word is a label beside its icon while it is pointed at or
@@ -536,23 +535,7 @@ main {
     left: 16rem;
   }
 
-  /* The theme's name is for screen readers until its icon stands alone. */
-  :root[data-pane='slim'] .pane[data-hushed='false'] .theme-switch:is(:hover, :focus-within) > .visually-hidden {
-    position: fixed;
-    z-index: 12;
-    left: 4.4rem;
-    width: auto;
-    height: auto;
-    padding: 0.4rem 0.75rem;
-    border-radius: 10px;
-    background: var(--text);
-    color: var(--bg);
-    clip-path: none;
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-
-  .pane[data-hushed='false'] :is(.pane-fold, a, button.link):is(:hover, :focus-visible) > .label {
+  .pane[data-hushed='false'] :is(.pane-fold, .theme-switch, a, button.link):is(:hover, :focus-visible) > .label {
     opacity: 1;
     pointer-events: auto;
   }
@@ -668,6 +651,7 @@ main {
 
 .site-footer {
   margin-top: 4rem;
+  text-align: center;
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -725,6 +709,46 @@ main {
   .with-side.even {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   }
+}
+
+/* A form beside its notes: both keep a width that reads well, together in the
+   middle, rather than each adrift in half a wide window. */
+.with-side:has(> .form-page) {
+  max-width: 64rem;
+  margin-inline: auto;
+}
+
+.with-side > .form-page {
+  max-width: none;
+  margin: 0;
+}
+
+.lost {
+  max-width: 30rem;
+  margin: clamp(2rem, 16vh, 10rem) auto 0;
+  text-align: center;
+}
+
+.lost p {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+}
+
+.board-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.5rem;
+  padding: 1.1rem 1.5rem;
+  border: 1px dashed var(--control-border);
+  border-radius: 20px;
+}
+
+.board-end p {
+  margin: 0;
+  color: var(--muted);
 }
 
 .banner {
@@ -889,6 +913,7 @@ input[type='radio'] {
 .auth-card,
 .form-page {
   max-width: 36rem;
+  margin-inline: auto;
 }
 
 .auth-card {
@@ -1269,9 +1294,13 @@ input[type='radio'] {
   width: fit-content;
 }
 
-/* Settings */
+/* Settings: what a part is about on the left, what to do about it beside it. */
+.settings {
+  max-width: 60rem;
+  margin: 0 auto;
+}
+
 .settings section {
-  max-width: 40rem;
   padding: 2rem 0;
 }
 
@@ -1279,11 +1308,41 @@ input[type='radio'] {
   border-top: 1px solid var(--border);
 }
 
+.settings section > :last-child {
+  margin-bottom: 0;
+}
+
+@container (min-width: 46rem) {
+  .settings section {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    column-gap: 3rem;
+    justify-items: start;
+  }
+
+  .settings section > * {
+    grid-column: 2;
+  }
+
+  .settings section > h2 {
+    grid-area: 1 / 1;
+  }
+
+  .settings section > h2 + * {
+    grid-row: 1;
+    margin-top: 0;
+  }
+
+  .settings section > form {
+    justify-self: stretch;
+    max-width: 30rem;
+  }
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.5rem;
-  max-width: 40rem;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1422,14 +1481,87 @@ input[type='radio'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
     scroll-behavior: auto !important;
     transition: none !important;
+    animation: none !important;
   }
 }
 
+/* What appears comes in softly: a page, what is unfolded, a message, a card in
+   its new place. Only how it is painted changes, so nothing moves around it. */
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+main > *,
+details[open] > :not(summary),
+.report-form,
+.pane-more[data-open='true'],
+:is(.form-error, .notice, .banner) {
+  animation: appear 0.2s ease-out;
+}
+
+/* Asking before something that can't be undone */
+dialog.ask {
+  width: min(26rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 64px var(--veil);
+  animation: appear 0.2s ease-out;
+}
+
+dialog.ask::backdrop {
+  background: var(--veil);
+  animation: fade 0.2s ease-out;
+}
+
+dialog.ask > div {
+  padding: 1.75rem;
+}
+
+dialog.ask h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+dialog.ask p {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+dialog.ask .form-actions {
+  margin-top: 1.5rem;
+}
+
+dialog.ask button {
+  flex: 1 1 8rem;
+}
+
 .prose {
-  max-width: 44rem;
+  max-width: 46rem;
+  margin: 0 auto;
 }
 
 .prose li {
@@ -2680,12 +2812,4 @@ button.link.inline {
     outline-offset: -2px;
   }
 
-  /* The word stays away where only the icon shows. */
-  .theme-switch select {
-    forced-color-adjust: none;
-  }
-
-  .theme-switch select option {
-    forced-color-adjust: auto;
-  }
 }

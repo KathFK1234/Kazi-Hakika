@@ -4,6 +4,7 @@ import { Link, NavLink, useNavigate } from 'react-router'
 import { api, type CheckinInterval, type DigestPreview, type DiraSettings } from '../api'
 import { useAuth } from '../auth-context'
 import { Field, FormError } from '../components/Field'
+import { ThemeChoice } from '../components/ThemeSwitch'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { dueLabel, formatDate } from '../dates'
 import { useFeatures } from '../features'
@@ -129,6 +130,10 @@ export function SettingsPage({ part = 'account' }: { part?: SettingsPart }) {
                 Send a new confirmation link
               </button>
             )}
+          </section>
+          <section aria-labelledby="colours-h">
+            <h2 id="colours-h">Colours</h2>
+            <ThemeChoice />
           </section>
         </>
       )}

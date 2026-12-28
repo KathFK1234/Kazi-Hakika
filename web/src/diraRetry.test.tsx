@@ -1,9 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
+import { answer } from './test/answer'
 import { ME, META, mockApi } from './test/mockApi'
 
 it('clears the error once deleting a check-in works', async () => {
@@ -21,7 +21,6 @@ it('clears the error once deleting a check-in works', async () => {
     'GET /api/dira/entries': () => ({ body: [] }),
     'DELETE /api/dira/checkins/c1': () => (tries++ ? { status: 204 } : { status: 500, body: { detail: 'Try again.' } }),
   })
-  vi.stubGlobal('confirm', () => true)
   render(
     <MemoryRouter initialEntries={['/dira']}>
       <AuthProvider>
@@ -31,7 +30,9 @@ it('clears the error once deleting a check-in works', async () => {
   )
   const remove = await screen.findByRole('button', { name: 'Delete this check-in', hidden: true })
   await userEvent.click(remove)
+  await answer('Delete')
   expect(await screen.findByText('Try again.')).toBeInTheDocument()
   await userEvent.click(remove)
+  await answer('Delete')
   await waitFor(() => expect(screen.queryByText('Try again.')).toBeNull())
 })

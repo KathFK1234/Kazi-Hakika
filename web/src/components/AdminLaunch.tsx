@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import { askFirst } from '../askFirst'
 import { api, type DailyCount, type Invite, type Invites } from '../api'
 import { formatDate, todayIso } from '../dates'
 import { errorMessage } from '../errors'
@@ -39,7 +40,7 @@ export function InvitesPanel() {
   }
 
   async function revoke(invite: Invite) {
-    if (!window.confirm('Stop this code working? Accounts it let in stay.')) return
+    if (!(await askFirst({ title: 'Stop this code working?', text: 'Accounts it let in stay.', yes: 'Stop it' }))) return
     setError(null)
     try {
       await api.revokeInvite(invite.id)

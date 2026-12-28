@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { askFirst } from '../askFirst'
 import { api, NODE_KINDS, type MapContents, type MapNode, type MapOverview, type MapRole, type NodeKind } from '../api'
 import { FormError } from '../components/Field'
 import { formatDate } from '../dates'
@@ -128,14 +129,23 @@ function Editor({
   // Closing the tab would lose what isn't saved.
   useEffect(() => {
     if (!changed) return
+    // Set while the link is followed after all.
+    let sure = false
     const ask = (event: BeforeUnloadEvent) => event.preventDefault()
     // So would following a link inside the app, which closes nothing.
     const leave = (event: MouseEvent) => {
       const to = event.target instanceof Element ? event.target.closest('a[href]') : null
       if (!to || to.getAttribute('target') === '_blank' || to.getAttribute('href')?.startsWith('#')) return
-      if (window.confirm("Leave without saving your map? What you changed won't be kept.")) return
+      if (sure) return
       event.preventDefault()
       event.stopPropagation()
+      const text = "What you changed won't be kept."
+      void askFirst({ title: 'Leave without saving your map?', text, yes: 'Leave', no: 'Stay' }).then((yes) => {
+        if (!yes) return
+        sure = true
+        ;(to as HTMLElement).click()
+        sure = false
+      })
     }
     window.addEventListener('beforeunload', ask)
     document.addEventListener('click', leave, true)
@@ -174,7 +184,8 @@ function Editor({
   }
 
   async function remove() {
-    if (!window.confirm("Delete your map, and everything suggested for it? This can't be undone. Copies kept at check-ins stay until you delete them.")) return
+    const text = "Everything suggested for it goes too, and this can't be undone. Copies kept at check-ins stay until you delete them."
+    if (!(await askFirst({ title: 'Delete your map?', text, yes: 'Delete' }))) return
     setError(null)
     try {
       await api.deleteMap()
@@ -511,7 +522,7 @@ function Snapshots({ data, onDeleted }: { data: MapOverview; onDeleted: (id: str
   }, [older, newer, loaded, choices.length])
 
   async function remove(snapshot: { id: string; taken_on: string }) {
-    if (!window.confirm(`Delete the copy from ${formatDate(snapshot.taken_on)}? This can't be undone.`)) return
+    if (!(await askFirst({ title: `Delete the copy from ${formatDate(snapshot.taken_on)}?`, text: "This can't be undone.", yes: 'Delete' }))) return
     setError(null)
     try {
       await api.deleteSnapshot(snapshot.id)

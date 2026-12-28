@@ -118,7 +118,7 @@ function NotFound() {
   useTitle('Page not found')
   const { me } = useAuth()
   return (
-    <section>
+    <section className="lost">
       <h1>Page not found</h1>
       <p>That link may be old or mistyped.</p>
       <Link className="button primary" to="/">

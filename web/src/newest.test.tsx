@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
 import { heldBack } from './test/heldBack'
+import { answer } from './test/answer'
 import { app, ME, META, mockApi } from './test/mockApi'
 
 // A slow, older reply never replaces a newer one, wherever a page loads
@@ -78,11 +78,12 @@ it('a deleted check-in does not come back', async () => {
     'DELETE /api/dira/checkins/c1': drop('c1'),
     'DELETE /api/dira/checkins/c2': drop('c2'),
   })
-  vi.stubGlobal('confirm', () => true)
   const [first, second] = await screen.findAllByRole('button', { name: 'Delete this check-in', hidden: true })
   fireEvent.click(first)
+  await answer('Delete')
   await waitFor(() => expect(overview.asked()).toBe(2))
   fireEvent.click(second)
+  await answer('Delete')
   await screen.findByText(/No check-ins yet/)
   await overview.late({ ...DIRA, checkins: [checkin('c2', 'Data engineer')] })
   expect(screen.getByText(/No check-ins yet/)).toBeInTheDocument()

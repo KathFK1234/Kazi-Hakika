@@ -1,9 +1,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
+import { answer } from './test/answer'
 import { app, ME, META, mockApi } from './test/mockApi'
 
 function renderAt(path: string) {
@@ -17,6 +17,11 @@ function renderAt(path: string) {
 }
 
 const signedOut = () => ({ status: 401, body: { detail: 'Please sign in.' } })
+
+afterEach(() => {
+  localStorage.clear()
+  delete document.documentElement.dataset.theme
+})
 
 describe('sign-up', () => {
   it('shows "check your email" after signing up', async () => {
@@ -144,14 +149,15 @@ describe('editing an application', () => {
       'DELETE /api/applications/a1': () => ({ status: 204 }),
       'GET /api/applications': { items: [], total: 0, next_offset: null },
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     renderAt('/applications/a1')
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await answer('Cancel')
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await answer('Delete')
     await screen.findByRole('heading', { name: 'My applications' })
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
-    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('shows not found for a missing application', async () => {
@@ -387,12 +393,25 @@ describe('account', () => {
   it('offers a light/dark choice in the header, signed in or not', async () => {
     mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut })
     renderAt('/login')
-    const theme = await screen.findByRole('combobox', { name: 'Colour theme' })
-    expect(theme).toHaveValue('system')
-    await userEvent.selectOptions(theme, 'dark')
+    // Nothing is kept until someone presses it.
+    const theme = await screen.findByRole('button', { name: 'Switch to dark' })
+    expect(localStorage.getItem('kh-theme')).toBeNull()
+    await userEvent.click(theme)
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem('kh-theme')).toBe('dark')
-    await userEvent.selectOptions(theme, 'system')
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to light' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(theme).toHaveFocus()
+  })
+
+  it('goes back to following the device in Settings', async () => {
+    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME })
+    renderAt('/settings')
+    const colours = within(await screen.findByRole('group', { name: 'Colours' }))
+    expect(colours.getByRole('button', { name: 'Follow this device' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to dark' }))
+    expect(colours.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(colours.getByRole('button', { name: 'Follow this device' }))
     expect(document.documentElement.dataset.theme).toBeUndefined()
     expect(localStorage.getItem('kh-theme')).toBeNull()
   })

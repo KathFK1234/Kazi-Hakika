@@ -2,6 +2,7 @@ import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { askFirst } from '../askFirst'
 import { api, STAGE_LABELS, STAGES, type ApplicationDetail, type ApplicationInput, type Entry, type Stage } from '../api'
 import { ContextPackButton } from '../components/ContextPack'
 import { Field, FormError } from '../components/Field'
@@ -123,7 +124,8 @@ export function ApplicationPage() {
   }
 
   async function remove() {
-    if (isNew || !window.confirm('Delete this application and its history? This cannot be undone.')) return
+    if (isNew) return
+    if (!(await askFirst({ title: 'Delete this application?', text: 'Its history goes too. This cannot be undone.', yes: 'Delete' }))) return
     try {
       await api.deleteApplication(id)
       navigate('/')

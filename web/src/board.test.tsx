@@ -1,10 +1,10 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
 import { chunkCsv } from './csv'
+import { answer } from './test/answer'
 import { app, ME, META, mockApi } from './test/mockApi'
 
 function renderAt(path: string) {
@@ -192,11 +192,11 @@ describe('sharing a role', () => {
       'GET /api/board/mine': page([role({ mine: true, status: 'flagged' })]),
       'DELETE /api/board/r1': () => ({ status: 204 }),
     })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderAt('/board/mine')
     const card = await screen.findByRole('article', { name: 'Data Analyst' })
     expect(within(card).getByText(/isn't on the board/)).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: 'Delete post' }))
+    await answer('Delete')
     expect(await screen.findByText('Deleted "Data Analyst".')).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/board/r1')).toBe(true)
   })
@@ -339,9 +339,9 @@ it('reaches every post of mine, also after deleting one', async () => {
         : { body: page([role({ id: 'r3', title: 'Oldest post' })]) },
     'DELETE /api/board/r1': () => ({ status: 204 }),
   })
-  vi.stubGlobal('confirm', () => true)
   renderAt('/board/mine')
   await userEvent.click((await screen.findAllByRole('button', { name: 'Delete post' }))[0])
+  await answer('Delete')
   await screen.findByText(/Deleted/)
   await userEvent.click(screen.getByRole('button', { name: 'Show more posts' }))
   expect(await screen.findByRole('article', { name: 'Oldest post' })).toBeInTheDocument()

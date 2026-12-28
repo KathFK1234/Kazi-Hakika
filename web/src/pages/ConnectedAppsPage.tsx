@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { askFirst } from '../askFirst'
 import { api, SCOPE_LABELS, type ConnectedApp } from '../api'
 import { FormError } from '../components/Field'
 import { errorMessage } from '../errors'
@@ -24,7 +25,7 @@ export function ConnectedAppsPage() {
   }, [])
 
   async function disconnect(app: ConnectedApp) {
-    if (!window.confirm(`Disconnect ${app.client_name}? It loses access straight away.`)) return
+    if (!(await askFirst({ title: `Disconnect ${app.client_name}?`, text: 'It loses access straight away.', yes: 'Disconnect' }))) return
     setError(null)
     try {
       await api.disconnect(app.id)

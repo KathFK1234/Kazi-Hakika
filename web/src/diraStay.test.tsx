@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
 import { DiraPage } from './pages/DiraPage'
+import { answer } from './test/answer'
 import { mockApi } from './test/mockApi'
 
 const entry = (i: number) => ({
@@ -48,12 +48,12 @@ it('keeps older entries on the page when one of them changes', async () => {
 }, 20_000)
 
 it('still compares two check-ins after one of them is deleted', async () => {
-  vi.stubGlobal('confirm', () => true)
   renderPage([checkin('c3', '2026-11-01'), checkin('c2', '2026-09-01'), checkin('c1', '2026-07-01')], [])
   const region = () => screen.queryByRole('region', { name: 'Two check-ins side by side' })
   await waitFor(() => expect(region()).toHaveTextContent('Role c1'))
   const remove = screen.getAllByText('Delete this check-in')
   await userEvent.click(remove[remove.length - 1])
+  await answer('Delete')
   await waitFor(() => expect(screen.getAllByText('Delete this check-in')).toHaveLength(2))
   expect(region()).toHaveTextContent('Role c2')
 })

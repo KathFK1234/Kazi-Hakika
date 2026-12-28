@@ -26,7 +26,7 @@ ROLES = (
 )
 
 # <handle>@example.com, with tests.helpers.PASSWORD; one per test that writes.
-PEOPLE = ("asha", "brian", "chebet", "dalmas", "esther", "fatuma")
+PEOPLE = ("asha", "brian", "chebet", "dalmas", "esther", "fatuma", "gakii")
 
 
 def main(port: int) -> None:

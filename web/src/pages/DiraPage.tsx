@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
+import { askFirst } from '../askFirst'
 import { api, type Checkin, type DiraOverview, type Entry, type EntryKind } from '../api'
 import { ConfidenceChart } from '../components/ConfidenceChart'
 import { FormError } from '../components/Field'
@@ -30,7 +31,7 @@ export function DiraPage() {
   useEffect(load, [load])
 
   async function remove(c: Checkin) {
-    if (!window.confirm(`Delete your check-in from ${formatDate(c.on_date)}? This can't be undone.`)) return
+    if (!(await askFirst({ title: `Delete your check-in from ${formatDate(c.on_date)}?`, text: "This can't be undone.", yes: 'Delete' }))) return
     setError(null)
     try {
       await api.deleteCheckin(c.id)

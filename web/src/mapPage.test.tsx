@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
+import { answer } from './test/answer'
 import { ME, META, mockApi } from './test/mockApi'
 
 vi.mock('./components/MapCanvas', () => ({
@@ -169,8 +170,8 @@ it('marks new, removed and unchanged items between two copies', async () => {
 
 it('deletes a copy', async () => {
   const { user } = open({ 'DELETE /api/dira/map/snapshots/n1': () => ({ status: 204 }) })
-  vi.stubGlobal('confirm', () => true)
   await user.click(await screen.findByRole('button', { name: /Delete the copy from .*Oct/, hidden: true }))
+  await answer('Delete')
   await waitFor(() => expect(screen.queryByRole('button', { name: /Delete the copy from .*Oct/, hidden: true })).toBeNull())
   expect(screen.getByRole('heading', { name: 'How it has changed' })).toHaveFocus()
 })
@@ -202,8 +203,8 @@ it('shows the picture of the list, and stops at 120 items', async () => {
 
 it('deletes the map, keeping the copies', async () => {
   const { user } = open({ 'DELETE /api/dira/map': () => ({ status: 204 }) })
-  vi.stubGlobal('confirm', () => true)
   await user.click(await screen.findByRole('button', { name: 'Delete map' }))
+  await answer('Delete')
   expect(await screen.findByRole('button', { name: 'Start my map' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'How it has changed' })).toBeInTheDocument()
 })
@@ -213,17 +214,16 @@ it('asks before a link would lose what is not saved, and only then', async () =>
     'GET /api/board': { items: [], total: 0, next_offset: null },
     'PUT /api/dira/map': saved,
   })
-  const ask = vi.fn(() => false)
-  vi.stubGlobal('confirm', ask)
   await user.type(await screen.findByLabelText('What to add'), 'Rust{enter}')
   await user.click(screen.getByRole('link', { name: 'Board' }))
-  expect(ask).toHaveBeenCalledOnce()
+  await answer('Stay')
   expect(screen.getByText('Rust', { selector: 'summary' })).toBeInTheDocument()
-  ask.mockReturnValue(true)
   await user.click(screen.getByRole('link', { name: 'Board' }))
+  await answer('Leave')
   expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument()
   await user.click(screen.getByRole('link', { name: 'Check a job' }))
-  expect(ask).toHaveBeenCalledTimes(2)
+  expect(await screen.findByRole('heading', { name: 'Is this job real?' })).toBeInTheDocument()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
 })
 
 it('clears a failed comparison when another copy is chosen', async () => {

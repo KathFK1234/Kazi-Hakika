@@ -208,6 +208,15 @@ export function BoardPage() {
             ))}
           </ul>
 
+          {roles.length > 0 && nextOffset === null && (
+            <div className="board-end">
+              <p>Seen another good one? Share it, and others can find it too.</p>
+              <Link className="button" to={me ? '/board/new' : '/login'}>
+                Share another role
+              </Link>
+            </div>
+          )}
+
           {nextOffset !== null && (
             <button type="button" disabled={loading} onClick={() => void more(nextOffset)}>
               {loading ? 'Loading…' : 'Show more roles'}

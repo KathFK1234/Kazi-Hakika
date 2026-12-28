@@ -1,34 +1,30 @@
-import { useState } from 'react'
+import { setTheme, useDark, useTheme, type Theme } from '../theme'
 import { Icon } from './Icon'
-import { readTheme, setTheme, THEMES, type Theme } from '../theme'
 
-const LABELS: Record<Theme, string> = {
-  system: 'Device theme',
-  light: 'Light',
-  dark: 'Dark',
+/** One press changes light to dark and back. Its picture and its name are what
+ *  a press gives. Until the first one, the site follows the device. */
+export function ThemeSwitch() {
+  const next = useDark() ? 'light' : 'dark'
+  return (
+    <button type="button" className="theme-switch" onClick={() => setTheme(next)}>
+      <Icon name={next} />
+      <span className="label">Switch to {next}</span>
+    </button>
+  )
 }
 
-/** System / Light / Dark, for everyone, signed in or not. */
-export function ThemeSwitch() {
-  const [theme, setChoice] = useState<Theme>(readTheme)
+const CHOICES: Record<Theme, string> = { system: 'Follow this device', light: 'Light', dark: 'Dark' }
+
+/** In Settings: the only place that also goes back to following the device. */
+export function ThemeChoice() {
+  const theme = useTheme()
   return (
-    <label className="theme-switch">
-      <Icon name="theme" />
-      <span className="visually-hidden">Colour theme</span>
-      <select
-        value={theme}
-        onChange={(event) => {
-          const next = event.target.value as Theme
-          setTheme(next)
-          setChoice(next)
-        }}
-      >
-        {THEMES.map((value) => (
-          <option key={value} value={value}>
-            {LABELS[value]}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="segmented" role="group" aria-label="Colours">
+      {(Object.keys(CHOICES) as Theme[]).map((value) => (
+        <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>
+          {CHOICES[value]}
+        </button>
+      ))}
+    </div>
   )
 }

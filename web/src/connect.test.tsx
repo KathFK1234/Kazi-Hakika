@@ -5,6 +5,7 @@ import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
 import { comeBackTo } from './comeBack'
+import { answer } from './test/answer'
 import { ME, META, mockApi } from './test/mockApi'
 
 vi.mock('./leave', () => ({ leaveTo: vi.fn() }))
@@ -324,11 +325,11 @@ describe('connected apps', () => {
       'GET /api/connections': [APP],
       'DELETE /api/connections/g1': () => ({ status: 204 }),
     })
-    vi.stubGlobal('confirm', () => true)
     renderAt('/connected-apps')
     expect(await screen.findByRole('heading', { name: 'Assistant' })).toBeInTheDocument()
     expect(screen.getByText(/read your applications; share roles/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Disconnect Assistant/ }))
+    await answer('Disconnect')
     expect(await screen.findByRole('status')).toHaveTextContent('Assistant is disconnected.')
     expect(screen.queryByRole('heading', { name: 'Assistant' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Connected apps' })).toHaveFocus()

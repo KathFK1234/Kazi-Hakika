@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { askFirst } from '../askFirst'
 import { api, type BoardPostInput, type BoardRole, type PostResult } from '../api'
 import { useAuth } from '../auth-context'
 import { CheckList, StatusBadge } from '../components/Checks'
@@ -225,7 +226,7 @@ export function MyPostsPage() {
   }
 
   async function remove(role: BoardRole) {
-    if (!window.confirm(`Delete your post "${role.title}" from the board?`)) return
+    if (!(await askFirst({ title: 'Delete this post?', text: `"${role.title}" goes from the board.`, yes: 'Delete' }))) return
     setError(null)
     try {
       await api.deletePost(role.id)

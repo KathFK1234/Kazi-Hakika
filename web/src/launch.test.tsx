@@ -1,9 +1,9 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
+import { answer } from './test/answer'
 import { ME, META, mockApi } from './test/mockApi'
 
 const signedOut = () => ({ status: 401, body: { detail: 'Please sign in.' } })
@@ -98,13 +98,12 @@ describe('the admin page', () => {
 
   it('stops a code only after asking', async () => {
     const { calls, user } = open('/admin', { ...routes, 'POST /api/admin/invites/i1/revoke': { id: 'i1' } })
-    const ask = vi.fn(() => false)
-    vi.stubGlobal('confirm', ask)
     const stop = await screen.findByRole('button', { name: /Stop the code/ })
     await user.click(stop)
+    await answer('Cancel')
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
-    ask.mockReturnValue(true)
     await user.click(stop)
+    await answer('Stop it')
     await waitFor(() => expect(calls.some((c) => c.path === '/api/admin/invites/i1/revoke')).toBe(true))
   })
 

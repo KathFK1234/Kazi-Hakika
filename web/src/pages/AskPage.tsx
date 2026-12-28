@@ -24,8 +24,8 @@ export default function AskPage() {
       <h1>Ask Kazi Hakika</h1>
       <p className="lead-small">
         Ask about roles on the <Link to="/board">board</Link>, or paste a job ad to have it checked. The answers come
-        from your own AI account, using our board and our checks. AI can be wrong, so read the check results yourself,
-        and never pay to apply.
+        from your own AI account{SITE_KEY && ', or from outside AI models for a few free ones a day'}. They use our
+        board and our checks, but AI can be wrong, so read the check results yourself, and never pay to apply.
       </p>
       <Chat
         client={visitorsAi()}

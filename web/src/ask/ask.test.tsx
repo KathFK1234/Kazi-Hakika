@@ -57,6 +57,8 @@ describe('while the chat is on', () => {
     }
     const notice = screen.getByText(/Don't paste personal details/)
     expect(notice).toHaveTextContent(SITE_KEY ? /outside AI models that may learn/ : /goes to the AI account you connect/)
+    // Free answers don't come from the visitor's own account.
+    if (SITE_KEY) expect(screen.getByText(/The answers come from your own AI account/)).toHaveTextContent(/or from outside AI models/)
     // Without the key there are no free answers, so nothing offers any.
     if (!SITE_KEY) expect(document.body).not.toHaveTextContent(/free/i)
   })

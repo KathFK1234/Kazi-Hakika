@@ -1,5 +1,12 @@
+import os
+import re
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
+
+import pytest
 
 from app.services import passwords
 
@@ -42,3 +49,41 @@ def test_verify_round_trip_and_unknown_user() -> None:
     assert not passwords.verify_password(h, "wrong")
     assert not passwords.verify_password(None, "anything")
     assert not passwords.verify_password("not-a-hash", "anything")
+
+
+HASHES_ON_MANY_THREADS = """
+import random, time
+from concurrent.futures import ThreadPoolExecutor
+from app.services.passwords import hash_password
+
+def resident():
+    with open("/proc/self/statm") as f:
+        return int(f.read().split()[1]) * 4 // 1024
+
+def request(i):
+    time.sleep(random.random() * 0.01)
+    if i % 10 == 0:
+        hash_password("x")
+
+before = resident()
+with ThreadPoolExecutor(40) as pool:
+    for _ in range(3):
+        list(pool.map(request, range(400)))
+    print(resident() - before)
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="reads /proc, and the image is Linux")
+def test_a_burst_of_sign_ins_gives_its_memory_back() -> None:
+    # With the settings the image runs with: 40 threads are what a server has.
+    image = Path("Dockerfile").read_text()
+    settings = dict(re.findall(r"(MALLOC_\w+)=(\w+)", image))
+    kept = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", HASHES_ON_MANY_THREADS],
+        env={**os.environ, **settings},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    assert int(kept.stdout) < 60

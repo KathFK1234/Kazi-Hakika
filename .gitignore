@@ -39,3 +39,6 @@ web/coverage/
 *.pem
 *.key
 *.p12
+
+# What an evaluation run wrote: published by hand, once read (web/eval)
+web/eval/results/

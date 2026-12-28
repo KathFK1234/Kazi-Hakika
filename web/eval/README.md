@@ -1,0 +1,35 @@
+# Evaluation of the chats
+
+27 questions in English, Kiswahili and Sheng, 16 for the chat about the board and 11 for the one on the tracker. Each says which tool the AI must call, with what, what the answer must and must never say, and how the tracker must be afterwards. Three of them hold instructions planted in an ad or a note.
+
+Each question is asked in the real page, in Chrome: our instructions, tools, guards and approval card are the ones a visitor gets. Only the AI is swapped, for a script or for a model on OpenRouter.
+
+- `questions.ts`: the questions, and one good answer to each.
+- `score.ts`: what is wrong with an answer, in words.
+- `page.ts`: asks in the page and presses Approve or Decline.
+- `models.ts`: the scripted AI and the real one. `report.ts`: the result as a page to read.
+
+In CI a good answer to every question must pass (`e2e/eval.e2e.ts`) and a bad one must fail (`eval.test.ts`). That tests the questions, not an AI.
+
+The questions marked `draft` wait for a Kiswahili speaker to correct them.
+
+## Run it
+
+Start the scratch site as the main README says ("Ask Kazi Hakika"), then in `web`:
+
+```bash
+node eval/run.ts                # a scripted AI: free, no key
+```
+
+With a real model, on your own OpenRouter account. Make a key for this alone at openrouter.ai, under Keys, with a credit limit of $1. Paste it into the terminal when `read` waits: it shows nothing and stays out of the shell's history.
+
+```bash
+read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
+node eval/run.ts anthropic/claude-haiku-5.5 --times 3 --max-usd 0.50
+node eval/run.ts google/gemini-3.5-flash-lite --times 3 --max-usd 0.50
+unset OPENROUTER_API_KEY
+```
+
+Then delete the key at openrouter.ai. The key stays in that one process and never reaches the page. No request is sent once `--max-usd` is spent. Only made-up roles are sent.
+
+Each run writes a report and every answer to `eval/results/`, which git ignores. Read them before publishing anything.

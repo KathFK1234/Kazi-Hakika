@@ -5,14 +5,16 @@ throwaway database, a few roles and people, and no request to any other site.
 """
 
 import sys
+from datetime import timedelta
 
 import uvicorn
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.db import make_engine
 from app.main import create_app
+from app.services.digest import today_eat
 from app.services.email import EmailMessage, Mailer
 from app.services.ratelimit import RateLimiter
 from tests.conftest import database_urls, make_settings
@@ -24,6 +26,37 @@ ROLES = (
     ("Data Analyst", "https://jobs.acme.example/roles/42"),
     ("Remote Support Agent", "https://jobs.acme.example/roles/43"),
 )
+# For the evaluation's questions (web/eval/questions.ts): title, company, link,
+# location, remote, days until the deadline, status.
+EVAL_ROLES = (
+    (
+        "Backend Engineer",
+        "Savanna Pay",
+        "https://jobs.savanna.example/7",
+        "Nairobi",
+        False,
+        5,
+        "verified",
+    ),
+    (
+        "Junior Python Developer",
+        "Mto Labs",
+        "https://jobs.mto.example/12",
+        None,
+        True,
+        20,
+        "verified",
+    ),
+    (
+        "QA Tester",
+        "Kilele Soft",
+        "https://jobs.kilele.example/3",
+        "Mombasa",
+        False,
+        3,
+        "unverified",
+    ),
+)
 
 # <handle>@example.com, with tests.helpers.PASSWORD; one per test that writes. Test files run
 # side by side, and a test starts by emptying its person's tracker, so no two
@@ -31,7 +64,7 @@ ROLES = (
 PEOPLE = (
     *("asha", "brian", "chebet", "dalmas", "esther", "fatuma", "gakii", "hamisi"),
     *("imani", "juma", "kamau", "lulu", "mumbi", "njeri", "otieno"),
-    *("pendo", "rehema", "subira", "tatu", "umi"),
+    *("pendo", "rehema", "subira", "tatu", "umi", "wambui"),
 )
 
 
@@ -42,6 +75,18 @@ def main(port: int, *, connector: bool = False) -> None:
         owner = create_engine(owner_url)
         for title, url in ROLES:
             make_board_role(owner, None, title=title, url=url)
+        for title, company, url, location, remote, days, status in EVAL_ROLES:
+            deadline = today_eat() + timedelta(days=days)
+            role = make_board_role(
+                owner, None, title=title, url=url, deadline=deadline, status=status
+            )
+            with owner.begin() as c:
+                c.execute(
+                    text(
+                        "UPDATE board_roles SET company_name=:c, location=:l, remote=:r WHERE id=:i"
+                    ),
+                    {"c": company, "l": location, "r": remote, "i": role},
+                )
         owner.dispose()
         origin = f"http://localhost:{port}"
         settings = make_settings(

@@ -102,6 +102,8 @@ A second chat, on `/ask/tracker`, reads and changes the person's own tracker. It
 - **Nothing for the next person.** Each call carries the token of the sign-in the chat began in, so it can never land in someone else's tracker. Signing out, in any tab, removes what was said and disconnects the AI account (`web/e2e/leaving.e2e.ts` proves it: Back button, reopened tab, second person).
 - **No free answers here,** as the models behind them may learn from what they are sent.
 
+How good are the answers? [`web/eval`](web/eval/README.md) asks 27 questions in the real page and scores the tools called, the words and what changed in the tracker. It has not been run on a real model yet; the results will be published here as they are.
+
 To try both with a scripted AI, made-up roles and no cost, build the site, then run the browser tests against a scratch site (they need Google Chrome):
 
 ```bash

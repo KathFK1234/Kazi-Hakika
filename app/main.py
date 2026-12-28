@@ -2,6 +2,8 @@
 
 import html
 import logging
+import mimetypes
+import re
 import sys
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -16,6 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm.exc import StaleDataError
+from starlette.datastructures import Headers
 from starlette.requests import ClientDisconnect
 from starlette.types import Scope
 
@@ -157,12 +160,42 @@ def _allowed_origins(settings: Settings) -> frozenset[str]:
     return frozenset(origins)
 
 
-class HashedAssets(StaticFiles):
+# As web/vite.config.ts packs them, smallest first: what a browser calls it,
+# and how the file's name ends.
+PACKED = (("br", ".br"), ("gzip", ".gz"))
+
+
+def _accepts(header: str, encoding: str) -> bool:
+    """Whether Accept-Encoding allows it: "br", or "br;q=0.5", but not "br;q=0"."""
+    for part in header.lower().split(","):
+        name, _, weight = part.partition(";")
+        if name.strip() == encoding:
+            return re.fullmatch(r"\s*q\s*=\s*0(\.0*)?\s*", weight) is None
+    return False
+
+
+class PackedAssets(StaticFiles):
     """Vite names every file in /assets after its content, so a URL never
-    changes meaning: browsers may keep it for a year without asking again."""
+    changes meaning: browsers may keep it for a year without asking again.
+
+    The build leaves packed copies beside the scripts and styles. Only these
+    public files are sent packed, never an answer of the API: the size of a
+    packed page can give away a secret in it (BREACH)."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
-        response = await super().get_response(path, scope)
+        accepted = Headers(scope=scope).get("accept-encoding", "")
+        for encoding, ending in PACKED:
+            if _accepts(accepted, encoding) and self.lookup_path(path + ending)[1]:
+                response = await super().get_response(path + ending, scope)
+                if response.status_code != 304:
+                    response.headers["Content-Encoding"] = encoding
+                    media_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+                    charset = "; charset=utf-8" if media_type.startswith("text/") else ""
+                    response.headers["Content-Type"] = media_type + charset
+                break
+        else:
+            response = await super().get_response(path, scope)
+        response.headers.add_vary_header("Accept-Encoding")
         if response.status_code in (200, 304):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
@@ -172,7 +205,7 @@ def _mount_frontend(app: FastAPI, settings: Settings, static_dir: Path) -> None:
     """Serve the Vite build from app/static, with index.html for client-side routes."""
     assets = static_dir / "assets"
     if assets.is_dir():
-        app.mount("/assets", HashedAssets(directory=assets), name="assets")
+        app.mount("/assets", PackedAssets(directory=assets), name="assets")
 
     index_path = static_dir / "index.html"
     index_html = (

@@ -1,3 +1,4 @@
+import gzip
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,63 @@ def test_hashed_assets_are_cached_for_a_year(site: TestClient) -> None:
     missing = site.get("/assets/nope.js")
     assert missing.status_code == 404
     assert "immutable" not in missing.headers.get("cache-control", "")
+
+
+@pytest.fixture
+def packed(site: TestClient, tmp_path: Path) -> TestClient:
+    assets = tmp_path / "static" / "assets"
+    script = (assets / "app.js").read_bytes()
+    (assets / "app.js.gz").write_bytes(gzip.compress(script))
+    (assets / "app.js.br").write_bytes(b"as brotli")
+    (assets / "font.woff2").write_bytes(b"packed already")
+    return site
+
+
+@pytest.mark.parametrize(
+    ("accepts", "sent"),
+    [
+        ("gzip, deflate, br, zstd", "br"),
+        ("gzip, deflate", "gzip"),
+        ("GZIP;q=0.5, br;q=0", "gzip"),
+        ("br; q=0.0, gzip;q=0", None),
+        ("identity", None),
+        ("", None),
+        ("xbr, gzipped", None),
+    ],
+)
+def test_scripts_are_sent_packed_as_the_browser_can_read(
+    packed: TestClient, accepts: str, sent: str | None
+) -> None:
+    with packed.stream("GET", "/assets/app.js", headers={"accept-encoding": accepts}) as r:
+        body = b"".join(r.iter_raw())
+    plain = b"console.log('hi')"
+    unpacked = gzip.decompress(body) if sent == "gzip" else body
+    assert unpacked == (b"as brotli" if sent == "br" else plain)
+    assert r.headers.get("content-encoding") == sent
+    assert r.headers["content-type"] == "text/javascript; charset=utf-8"
+    assert int(r.headers["content-length"]) == len(body)
+    assert r.headers["cache-control"] == "public, max-age=31536000, immutable"
+    # A cache in between mustn't hand one browser's copy to another.
+    assert "accept-encoding" in r.headers["vary"].lower()
+
+
+def test_packed_files_are_not_sent_twice(packed: TestClient) -> None:
+    first = packed.get("/assets/app.js", headers={"accept-encoding": "gzip"})
+    again = packed.get(
+        "/assets/app.js",
+        headers={"accept-encoding": "gzip", "if-none-match": first.headers["etag"]},
+    )
+    assert again.status_code == 304
+    plain = packed.get("/assets/app.js", headers={"accept-encoding": "identity"})
+    assert plain.headers["etag"] != first.headers["etag"]
+
+
+def test_only_public_files_are_packed(packed: TestClient) -> None:
+    font = packed.get("/assets/font.woff2", headers={"accept-encoding": "br, gzip"})
+    assert font.content == b"packed already"
+    for path in ("/api/meta", "/", "/assets/nope.js"):
+        r = packed.get(path, headers={"accept-encoding": "br, gzip"})
+        assert "content-encoding" not in r.headers
 
 
 def test_unhashed_root_files_are_revalidated(site: TestClient) -> None:

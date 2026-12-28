@@ -1,4 +1,8 @@
 /// <reference types="vitest/config" />
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { brotliCompress, gzip } from 'node:zlib'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -29,9 +33,30 @@ function devCallback(): Plugin {
   }
 }
 
+// Scripts and styles are packed once, here, as hard as it goes: the server only
+// picks the file a browser can read (PackedAssets in app/main.py).
+function packAssets(): Plugin {
+  const pack = { br: promisify(brotliCompress), gz: promisify(gzip) }
+  return {
+    name: 'kazi-pack-assets',
+    apply: 'build',
+    async writeBundle({ dir }) {
+      const assets = join(dir ?? '', 'assets')
+      const names = (await readdir(assets)).filter((name) => /\.(js|css|svg)$/.test(name))
+      await Promise.all(
+        names.map(async (name) => {
+          const file = await readFile(join(assets, name))
+          await writeFile(join(assets, `${name}.br`), await pack.br(file))
+          await writeFile(join(assets, `${name}.gz`), await pack.gz(file))
+        }),
+      )
+    },
+  }
+}
+
 // The build goes straight into the FastAPI package, which serves it.
 export default defineConfig({
-  plugins: [react(), devPlaceholders(), devCallback()],
+  plugins: [react(), devPlaceholders(), devCallback(), packAssets()],
   build: {
     outDir: '../app/static',
     emptyOutDir: true,

@@ -37,11 +37,19 @@ it('shows that it is loading only after a moment, and then in the same place', a
       await held
       await route.continue()
     })
+    // Looked at in the page as it appears: from here, a busy computer is too late.
+    await page.addInitScript(() => {
+      new MutationObserver((_, watch) => {
+        const waiting = document.querySelector('.waiting')
+        if (!waiting) return
+        watch.disconnect()
+        document.documentElement.dataset.atFirst = getComputedStyle(waiting).opacity
+      }).observe(document, { childList: true, subtree: true })
+    })
     await page.goto(`${SITE}/board`)
     const waiting = page.locator('.waiting')
     await waiting.waitFor({ state: 'attached' })
-    const seen = () => waiting.evaluate((e) => Number(getComputedStyle(e).opacity))
-    expect(await seen()).toBeLessThan(0.5)
+    expect(await page.evaluate(() => document.documentElement.dataset.atFirst)).toBe('0')
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.waiting')!).opacity === '1')
     answer()
     await page.getByRole('heading', { name: 'Data Analyst' }).waitFor()

@@ -4,7 +4,7 @@
 
 A free job-application tracker with a community board of verified roles, built first for tech job seekers in Kenya. *Kazi hakika* means "verified work" in Kiswahili. The platform never promises anyone a job: it helps you keep track of your applications and spot fake ads.
 
-> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot, and the chat about the board (`ASSISTANT_ENABLED`). Built but switched off: Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
+> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot, and the chat about the board (`ASSISTANT_ENABLED`). Built but switched off: the chat on your own tracker (`ASSISTANT_TRACKER_ENABLED`), Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
 
 ## See it
 
@@ -93,12 +93,19 @@ What keeps it safe, as the AI can be wrong or misled by a planted ad:
 
 The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answers a day, before the visitor connects an account, and TensorPass's sign-in. The models behind the free answers may learn from the questions, and the page says so.
 
-A second chat, on the person's own tracker, is built but in no production build yet: the conversation has to go when someone signs out first. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role. Those two show a card with the old and the new value and wait for the person's approval; the server refuses such a call without its key, and a repeated copy of one changes nothing. Free answers are off in it, always, because their models may learn from what they are sent.
+### Ask about my applications
 
-To try both with a scripted AI, made-up roles and no cost, make a trial build, then run the browser tests against a scratch site (they need Google Chrome):
+A second chat, on `/ask/tracker`, reads and changes the person's own tracker. It is built, and closed until `ASSISTANT_TRACKER_ENABLED=true` (which counts only while the first chat is on): it has privacy wording of its own. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role.
+
+- **You approve every change.** A card shows what is there now and what would replace it, looked up by the page, not told by the AI. Nothing can be deleted or shared from the chat.
+- **One approval, one change.** Every call carries a key, stored with the write in one transaction, so the copies a browser sends by itself, or a retry after a lost connection, change nothing twice. The same change approved again is a new call and goes through.
+- **Nothing for the next person.** Each call carries the token of the sign-in the chat began in, so it can never land in someone else's tracker. Signing out, in any tab, removes what was said and disconnects the AI account (`web/e2e/leaving.e2e.ts` proves it: Back button, reopened tab, second person).
+- **No free answers here,** as the models behind them may learn from what they are sent.
+
+To try both with a scripted AI, made-up roles and no cost, build the site, then run the browser tests against a scratch site (they need Google Chrome):
 
 ```bash
-(cd web && npm run build -- --mode trial)
+(cd web && npm run build)
 TEST_ADMIN_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres python -m tests.ask_site 8123 &
 (cd web && npm run test:e2e)
 (cd web && npm run build)   # back to the usual build

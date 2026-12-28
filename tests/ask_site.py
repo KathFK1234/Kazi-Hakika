@@ -25,8 +25,14 @@ ROLES = (
     ("Remote Support Agent", "https://jobs.acme.example/roles/43"),
 )
 
-# <handle>@example.com, with tests.helpers.PASSWORD; one per test that writes.
-PEOPLE = ("asha", "brian", "chebet", "dalmas", "esther", "fatuma", "gakii", "hamisi")
+# <handle>@example.com, with tests.helpers.PASSWORD; one per test that writes. Test files run
+# side by side, and a test starts by emptying its person's tracker, so no two
+# files may share one (web/src/test/e2ePeople.test.ts checks).
+PEOPLE = (
+    *("asha", "brian", "chebet", "dalmas", "esther", "fatuma", "gakii", "hamisi"),
+    *("imani", "juma", "kamau", "lulu", "mumbi", "njeri", "otieno"),
+    *("pendo", "rehema", "subira", "tatu", "umi"),
+)
 
 
 def main(port: int, *, connector: bool = False) -> None:
@@ -42,6 +48,7 @@ def main(port: int, *, connector: bool = False) -> None:
             database_url=app_url,
             base_url=origin,
             assistant_enabled=True,
+            assistant_tracker_enabled=True,
             connector_enabled=connector,
         )
         app = create_app(settings)

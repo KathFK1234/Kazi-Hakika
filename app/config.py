@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     # The chat at /ask (SPEC Phase 5), answered by each visitor's own AI account.
     # Off: no page, no endpoint, and browsers may reach no other service.
     assistant_enabled: bool = False
+    # A second chat, at /ask/tracker, that reads the person's own applications
+    # and changes them after they approve. Counts only while the chat above is on.
+    assistant_tracker_enabled: bool = False
     # Browser pages that may call /mcp, besides our own (comma-separated).
     # Claude and ChatGPT call from their servers, which send no Origin.
     mcp_allowed_origins: str = "https://claude.ai,https://chatgpt.com"
@@ -137,6 +140,7 @@ class Settings(BaseSettings):
         "dira_enabled",
         "connector_enabled",
         "assistant_enabled",
+        "assistant_tracker_enabled",
         "invite_only",
         "terms_published",
         "daily_counts_enabled",
@@ -157,6 +161,10 @@ class Settings(BaseSettings):
         if not parts.netloc or parts.path not in ("", "/") or parts.query or parts.fragment:
             raise ValueError("BASE_URL is a scheme and host only, like https://example.com")
         return value
+
+    @property
+    def tracker_chat(self) -> bool:
+        return self.assistant_enabled and self.assistant_tracker_enabled
 
     @property
     def issuer(self) -> str:

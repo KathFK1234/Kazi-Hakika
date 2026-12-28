@@ -1,10 +1,10 @@
 import { visit } from './visit.ts'
 
 const WIDE = { viewport: { width: 1280, height: 800 } }
-const PLACES = ['Home', 'Applications', 'Board', 'Check a job', 'Profile: fatuma']
+const PLACES = ['Home', 'Applications', 'Board', 'Check a job', 'Profile: pendo']
 
 it('folds the side menu to icons that keep their names, and stays folded', async () => {
-  await visit({ ...WIDE, as: 'fatuma', ai: false }, async ({ page }) => {
+  await visit({ ...WIDE, as: 'pendo', ai: false }, async ({ page }) => {
     const fold = page.getByRole('button', { name: 'Side menu' })
     const width = () => page.locator('.pane').evaluate((pane) => pane.getBoundingClientRect().width)
     expect(await width()).toBeGreaterThan(200)

@@ -4,7 +4,7 @@ it.each([
   ['a laptop', { viewport: { width: 1280, height: 800 } }],
   ['a phone', PHONE],
 ])('asks in the middle of the window on %s, keeps the focus, and Escape means no', async (_, size) => {
-  await visit({ ...size, as: 'gakii', ai: false }, async ({ page }) => {
+  await visit({ ...size, as: 'subira', ai: false }, async ({ page }) => {
     await page.goto(`${SITE}/applications/new`)
     await page.getByLabel('Role title').fill('Data Analyst')
     await page.getByLabel('Company').fill('Acme')

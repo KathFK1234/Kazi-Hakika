@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, setCsrfToken, type Me } from './api'
 import { AuthContext } from './auth-context'
+import { onTabWord, tellTabs } from './tabs'
 
 /** Who is signed in; null if nobody; undefined if the server couldn't say. */
 async function fetchMe(): Promise<Me | null | undefined> {
@@ -20,16 +21,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
 
-  const refresh = useCallback(async () => {
+  // The sign-in this tab knows of: a new one has another token.
+  const known = useRef('')
+
+  const look = useCallback(async (tell: boolean) => {
     const current = await fetchMe()
+    if (current !== undefined) {
+      const token = current?.csrf_token ?? ''
+      if (tell && token !== known.current) tellTabs(token ? 'changed' : 'ended')
+      known.current = token
+    }
     // A hiccup (waking up, no signal) signs nobody out.
     if (current !== undefined) setMe(current)
     setFailed(current === undefined)
     setLoading(false)
     return current ?? null
   }, [])
+  const refresh = useCallback(() => look(true), [look])
 
   const forget = useCallback(() => {
+    if (known.current) tellTabs('ended')
+    known.current = ''
     setCsrfToken('')
     setMe(null)
     setFailed(false)
@@ -53,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
     fetchMe().then((current) => {
       if (!active) return
+      known.current = current?.csrf_token ?? ''
       setMe(current ?? null)
       setFailed(current === undefined)
       setLoading(false)
@@ -61,6 +74,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false
     }
   }, [])
+
+  // At once when someone has left: their pages go before the server is asked.
+  useEffect(
+    () =>
+      onTabWord((word) => {
+        // Told by another tab, so not passed on.
+        if (word === 'ended') {
+          known.current = ''
+          forget()
+        } else void look(false)
+      }),
+    [forget, look],
+  )
 
   const unsure = failed && me === null
   const value = useMemo(

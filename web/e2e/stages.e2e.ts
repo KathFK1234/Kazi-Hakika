@@ -1,7 +1,7 @@
 import { SITE, visit } from './visit.ts'
 
 it('keeps a role in its column, moves it from the list, and leaves the choice in the address', async () => {
-  await visit({ viewport: { width: 1280, height: 800 }, as: 'hamisi', ai: false }, async ({ page }) => {
+  await visit({ viewport: { width: 1280, height: 800 }, as: 'rehema', ai: false }, async ({ page }) => {
     await page.goto(`${SITE}/applications/new`)
     await page.getByLabel('Role title').fill('Data Analyst')
     await page.getByLabel('Company').fill('Acme')

@@ -2,12 +2,13 @@ import { render, screen } from '@testing-library/react'
 import { toolError } from '@tensorpass/aiconnect'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
-import { setCsrfToken } from '../api'
+import { AppRoutes } from '../App'
+import { AuthProvider } from '../auth'
 import { app, META, mockApi, ME } from '../test/mockApi'
 import { ChangeCard } from './ChangeCard'
 import { LinkBook } from './linkBook'
 import { Results } from './Results'
-import { asThisPerson, TRACKER_ENDPOINT } from './tools'
+import { asPerson, TRACKER_ENDPOINT } from './tools'
 import { APPROVAL, TRACKER_AI, TRACKER_LABELS, TRACKER_PROMPT } from './trackerChat'
 
 const change = (name: string, args: Record<string, unknown>) =>
@@ -18,15 +19,13 @@ describe('where tracker data may go', () => {
     expect(TRACKER_AI.freeAnswers).toBe(false)
   })
 
-  it("to our server as the site's own pages send it", async () => {
+  it("to our server as the site's own pages send it, in the name of who began the chat", async () => {
     const calls = mockApi({ [`POST ${TRACKER_ENDPOINT}`]: {} })
-    setCsrfToken('csrf-1')
-    await asThisPerson(TRACKER_ENDPOINT, { method: 'POST', body: '{}', headers: { accept: 'application/json' } })
+    const send = asPerson('csrf-1', () => {})
+    await send(TRACKER_ENDPOINT, { method: 'POST', body: '{}', headers: { accept: 'application/json' } })
     const sent = new Headers(calls[0].headers)
     expect([sent.get('x-csrf-token'), sent.get('accept')]).toEqual(['csrf-1', 'application/json'])
-    const init = vi.mocked(fetch).mock.calls[0][1]
-    expect(init?.credentials).toBe('same-origin')
-    setCsrfToken('')
+    expect(vi.mocked(fetch).mock.calls[0][1]?.credentials).toBe('same-origin')
   })
 
   it("and a check may open a link from the person's own tracker", () => {
@@ -74,12 +73,49 @@ describe('the approval card', () => {
   })
 })
 
-it('no production build has the page', async () => {
-  vi.stubEnv('MODE', 'production')
-  vi.resetModules()
-  const { AppRoutes } = await import('../App')
-  const { AuthProvider } = await import('../auth')
-  mockApi({ 'GET /api/auth/me': ME, 'GET /api/meta': { ...META, features: { dira: false, connector: false, assistant: true } } })
+describe('a call whose answer is lost', () => {
+  const post = { method: 'POST', body: '{}' }
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'))
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('is sent again as it was, with the key it carries', async () => {
+    const cut = () => Promise.resolve(new Response(new ReadableStream({ start: (c) => c.error(new TypeError('cut')) })))
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('ok'))).mockImplementationOnce(lost).mockImplementationOnce(cut))
+    const answer = asPerson('t', () => {})('/x', post)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(await (await answer).text()).toBe('ok')
+    expect(vi.mocked(fetch).mock.calls.map(([, init]) => init?.body)).toEqual(['{}', '{}', '{}'])
+  })
+
+  it('gives up after three tries, and at once when stopped', async () => {
+    vi.stubGlobal('fetch', vi.fn(lost))
+    const send = asPerson('t', () => {})
+    const failed = expect(send('/x', post)).rejects.toThrow('Failed to fetch')
+    await vi.advanceTimersByTimeAsync(5000)
+    await failed
+    expect(fetch).toHaveBeenCalledTimes(3)
+    const stop = new AbortController()
+    const stopped = expect(send('/x', { ...post, signal: stop.signal })).rejects.toThrow()
+    stop.abort()
+    await vi.advanceTimersByTimeAsync(5000)
+    await stopped
+    expect(fetch).toHaveBeenCalledTimes(4)
+  })
+
+  it.each([[401, 1], [403, 1], [200, 0], [503, 0]])('a %i says %i time(s) that the sign-in is over', async (status, times) => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status }))))
+    const refused = vi.fn()
+    expect((await asPerson('t', refused)('/x', post)).status).toBe(status)
+    expect(refused).toHaveBeenCalledTimes(times)
+  })
+})
+
+it.each([
+  ['without its own switch', { assistant: true }, false],
+  ['with it', { assistant: true, assistant_tracker: true }, true],
+])('the page is there only %s', async (_, on, there) => {
+  mockApi({ 'GET /api/auth/me': ME, 'GET /api/meta': { ...META, features: { dira: false, connector: false, ...on } } })
   render(
     <MemoryRouter initialEntries={['/ask/tracker']}>
       <AuthProvider>
@@ -87,8 +123,8 @@ it('no production build has the page', async () => {
       </AuthProvider>
     </MemoryRouter>,
   )
-  expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
-  vi.unstubAllEnvs()
+  const name = there ? 'Ask about my applications' : 'Page not found'
+  expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
 })
 
 it.each([

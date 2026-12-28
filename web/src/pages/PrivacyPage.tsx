@@ -9,7 +9,7 @@ const ChatPrivacy = lazy(() => import('../ask/ChatPrivacy'))
 
 export function PrivacyPage() {
   useTitle('Your data')
-  const { dira, connector, assistant, terms, invite_only, counts, email } = useFeatures()
+  const { dira, connector, assistant, assistant_tracker, terms, invite_only, counts, email } = useFeatures()
   // True whatever is switched on, so it is there even if the rest can't be.
   const responsible = (
     <>
@@ -130,7 +130,7 @@ export function PrivacyPage() {
 
         {assistant && (
           <Part name="The part about the chat" heading="h2">
-            <ChatPrivacy />
+            <ChatPrivacy tracker={assistant_tracker} />
           </Part>
         )}
 

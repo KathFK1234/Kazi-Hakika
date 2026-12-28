@@ -49,6 +49,7 @@ export const META = {
     dira: false,
     connector: false,
     assistant: false,
+    assistant_tracker: false,
     invite_only: false,
     terms: false,
     counts: false,

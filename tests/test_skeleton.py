@@ -92,6 +92,7 @@ def test_meta_uses_settings() -> None:
             "dira": False,
             "connector": False,
             "assistant": False,
+            "assistant_tracker": False,
             "invite_only": False,
             "terms": False,
             "counts": False,

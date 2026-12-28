@@ -1,4 +1,4 @@
-export type Features = { dira: boolean; connector?: boolean; assistant?: boolean; invite_only?: boolean; terms?: boolean; counts?: boolean; email?: 'resend' | 'brevo' | null }
+export type Features = { dira: boolean; connector?: boolean; assistant?: boolean; assistant_tracker?: boolean; invite_only?: boolean; terms?: boolean; counts?: boolean; email?: 'resend' | 'brevo' | null }
 /** What the owner has set; nothing is shown for the rest. */
 export type Links = { feedback: string | null; tip_kenya: string | null; tip_international: string | null }
 export type Meta = { name: string; tagline: string; features?: Features; links?: Links }

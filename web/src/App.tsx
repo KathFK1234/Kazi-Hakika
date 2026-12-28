@@ -1,6 +1,7 @@
-import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { api, type Meta } from './api'
+import { useLeaveAi } from './ask/useLeaveAi'
 import { AuthProvider } from './auth'
 import { Pane, VisitorBar } from './components/Frame'
 import { Unsure } from './components/Unsure'
@@ -37,11 +38,7 @@ import { Loading, Sunrise } from './components/Loading'
 // The chat and what it needs load only on /ask.
 const AskPage = lazy(() => import('./pages/AskPage'))
 
-// The chat on the tracker is in no build but a trial one (`vite build --mode
-// trial`, for its browser tests): so far a conversation stays in the tab after
-// signing out, for whoever signs in next.
-const AskTrackerPage =
-  import.meta.env.MODE === 'production' ? null : lazy(() => import('./pages/AskTrackerPage'))
+const AskTrackerPage = lazy(() => import('./pages/AskTrackerPage'))
 
 const FALLBACK: Meta = { name: 'Kazi Hakika', tagline: 'verified roles, tracked your way.' }
 
@@ -87,7 +84,8 @@ function RequireAuth({ children, comeBack = false }: { children: ReactNode; come
   if (loading) return <Loading />
   if (unsure) return <Unsure />
   if (!me) return <Navigate to="/login" replace state={comeBack ? { from: pathname + search } : null} />
-  return children
+  // Someone else signed in, maybe in another tab: nothing on the page stays.
+  return <Fragment key={me.id}>{children}</Fragment>
 }
 
 /** "/" is their own Home when signed in, and the landing page otherwise. */
@@ -95,7 +93,7 @@ function Home() {
   const { me, loading, unsure } = useAuth()
   if (loading) return <Loading />
   if (unsure) return <Unsure />
-  return me ? <HomePage /> : <LandingPage />
+  return me ? <HomePage key={me.id} /> : <LandingPage />
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
@@ -151,6 +149,7 @@ export function AppRoutes() {
   const dira = meta.features?.dira ?? false
   const connector = meta.features?.connector ?? false
   const assistant = meta.features?.assistant ?? false
+  const assistant_tracker = meta.features?.assistant_tracker ?? false
   const invite_only = meta.features?.invite_only ?? false
   const terms = meta.features?.terms ?? false
   const counts = meta.features?.counts ?? false
@@ -159,13 +158,14 @@ export function AppRoutes() {
   const tips = Boolean(links.tip_kenya || links.tip_international)
   const { me, loading } = useAuth()
   const front = useLocation().pathname === '/' && !me
+  useLeaveAi(assistant_tracker)
   useFocusMainOnNavigate()
   // Until it is known who is here, neither frame is right: showing one and
   // then the other would move the whole page. The page loads meanwhile.
   const frame = loading ? 'wait' : me ? 'pane' : 'bar'
   return (
     <MetaStateContext.Provider value={metaState}>
-    <FeaturesContext.Provider value={{ dira, connector, assistant, invite_only, terms, counts, email }}>
+    <FeaturesContext.Provider value={{ dira, connector, assistant, assistant_tracker, invite_only, terms, counts, email }}>
     <LinksContext.Provider value={links}>
     <div className={`shell${front ? ' front' : ''}`} data-frame={frame}>
       <a className="skip-link" href="#main">
@@ -201,7 +201,7 @@ export function AppRoutes() {
             <Route path="/board/mine" element={<RequireAuth><MyPostsPage /></RequireAuth>} />
             <Route path="/check" element={<CheckerPage />} />
             {assistant && <Route path="/ask" element={<Part name="The chat"><AskPage /></Part>} />}
-            {assistant && AskTrackerPage && (
+            {assistant_tracker && (
               <Route path="/ask/tracker" element={<RequireAuth><Part name="The chat"><AskTrackerPage /></Part></RequireAuth>} />
             )}
             <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />

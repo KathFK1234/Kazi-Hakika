@@ -10,6 +10,9 @@ import { guarded } from './tools'
 
 type Props = {
   client: AiConnect
+  /** Who is signed in to the site: null for nobody, undefined while that isn't
+   *  known. A conversation kept for someone else is not shown, but dropped. */
+  visitor?: string | null
   /** The page's title. */
   title: string
   tools: ToolSource

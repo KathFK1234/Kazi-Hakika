@@ -39,3 +39,17 @@ it('speaks of free answers and the fingerprint only once the site has its key', 
   expect(document.body).toHaveTextContent('a fingerprint of your device')
   expect(document.body).toHaveTextContent('may bring it back if you reopen the tab')
 })
+
+it("speaks of the chat on the tracker only while that one is on, and changes nothing else until then", () => {
+  const { rerender } = render(<ChatPrivacy free />)
+  expect(document.body).not.toHaveTextContent(/your tracker|of Kazi Hakika/)
+  expect(document.body).toHaveTextContent("and the chat can't read your Kazi Hakika account.")
+  expect(document.body).toHaveTextContent('until you press New chat, sign out in the chat or close the tab.')
+  expect(document.body).toHaveTextContent('on a shared computer, sign out there.')
+  rerender(<ChatPrivacy free tracker />)
+  expect(document.body).toHaveTextContent("and this chat can't read your Kazi Hakika account.")
+  expect(document.body).toHaveTextContent('until you press New chat, sign out in the chat or of Kazi Hakika, or close the tab.')
+  expect(document.body).toHaveTextContent('until you sign out in the chat or of Kazi Hakika, even after you close the tab: on a shared computer, sign out when you are done.')
+  expect(document.body).toHaveTextContent('and your private notes')
+  expect(document.body).toHaveTextContent('It never uses the free answers')
+})

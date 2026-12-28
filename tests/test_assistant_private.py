@@ -23,6 +23,7 @@ from app.mcp.tools import CALLS_PER_USER
 from app.services.digest import today_eat
 from app.services.email import EmailMessage, Mailer
 from app.services.ratelimit import Limit
+from tests.conftest import make_settings
 from tests.factories import make_board_role
 from tests.helpers import signed_in
 from tests.test_assistant import HEADERS
@@ -78,7 +79,7 @@ class Tab:
 def site(
     settings: Settings, app_sessions: sessionmaker[Session], outbox: list[EmailMessage]
 ) -> Any:
-    on = settings.model_copy(update={"assistant_enabled": True})
+    on = settings.model_copy(update={"assistant_enabled": True, "assistant_tracker_enabled": True})
     app = create_app(on)
     app.state.mailer = Mailer(app_sessions, on, outbox.append)
     app.state.sessionmaker = app_sessions
@@ -111,6 +112,16 @@ def test_it_does_not_exist_while_the_chat_is_off(
 ) -> None:
     signed_in(client, outbox, "asha")
     assert client.post(PRIVATE_PATH, json={}).status_code in (404, 405)
+
+
+@pytest.mark.parametrize(("chat", "tracker"), [(True, False), (True, ""), (False, True)])
+def test_it_has_a_switch_of_its_own(settings: Settings, chat: bool, tracker: bool | str) -> None:
+    assert make_settings().assistant_tracker_enabled is False
+    given = make_settings(assistant_enabled=chat, assistant_tracker_enabled=tracker)
+    with TestClient(create_app(given), base_url="http://localhost:8000") as http:
+        features = http.get("/api/meta").json()["features"]
+        assert (features["assistant"], features["assistant_tracker"]) == (chat, False)
+        assert http.post(PRIVATE_PATH, json={}).status_code in (404, 405)
 
 
 def test_only_someone_signed_in(anon: TestClient) -> None:

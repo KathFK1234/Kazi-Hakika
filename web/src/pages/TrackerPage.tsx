@@ -65,7 +65,7 @@ export function TrackerPage() {
   // Just moved: it settles where it went, and that stage's mark fills.
   const [moved, setMoved] = useState<string | null>(null)
   const [folded, setFolded] = useState<ReadonlySet<Stage>>(() => new Set(CLOSED))
-  const { dira } = useFeatures()
+  const { dira, assistant_tracker } = useFeatures()
   // A role just moved to Rejected (Dira on): offer one optional learning prompt.
   const [rejected, setRejected] = useState<{ id: string; title: string } | null>(null)
   // The card's menu to refocus once it re-renders in its new column.
@@ -143,6 +143,11 @@ export function TrackerPage() {
             List
           </button>
         </div>
+        {assistant_tracker && (
+          <Link className="button quiet" to="/ask/tracker">
+            Ask about these
+          </Link>
+        )}
         <Link className="button primary" to="/applications/new">
           + Add role
         </Link>

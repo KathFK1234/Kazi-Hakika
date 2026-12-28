@@ -85,7 +85,8 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
         from app.mcp import assistant
 
         endpoints[assistant.PUBLIC_PATH] = assistant.PublicAssistant(settings)
-        endpoints[assistant.PRIVATE_PATH] = assistant.PrivateAssistant(settings)
+        if settings.tracker_chat:
+            endpoints[assistant.PRIVATE_PATH] = assistant.PrivateAssistant(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

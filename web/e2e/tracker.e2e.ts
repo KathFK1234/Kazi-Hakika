@@ -29,6 +29,13 @@ async function repeated(page: Page) {
 }
 
 const card = (page: Page) => page.getByRole('group').filter({ has: page.getByRole('button', { name: 'Approve' }) })
+/** Presses Approve, and waits until the page has heard from the server and the AI has answered. */
+async function approve(page: Page) {
+  const heard = page.waitForResponse((r) => Boolean(r.request().postData()?.includes('_application"')))
+  await card(page).getByRole('button', { name: 'Approve' }).click()
+  await heard
+  await answered(page)
+}
 const path = '/ask/tracker'
 
 describe.concurrent('the chat on the tracker', () => {
@@ -49,8 +56,7 @@ describe.concurrent('the chat on the tracker', () => {
       expect(called.map((c) => c.name)).toEqual(['list_applications'])
       expect(await full(page, app.id)).toEqual(app)
 
-      await shown.getByRole('button', { name: 'Approve' }).click()
-      await answered(page)
+      await approve(page)
       const after = await full(page, app.id)
       expect({ ...after, updated_at: 0, events: 0 }).toEqual({
         ...app, stage: 'interview', notes: 'Call at 10', updated_at: 0, events: 0,
@@ -66,20 +72,29 @@ describe.concurrent('the chat on the tracker', () => {
       await repeated(page)
       await send(page, 'DO add_application {"role_title":"Nurse","company_name":"Afya","deadline":"2027-02-01"}')
       expect(await card(page).innerText()).toMatch(/Role\s+Nurse\s+Company\s+Afya\s+Stage\s+Saved\s+Deadline\s+.*2027/)
-      await card(page).getByRole('button', { name: 'Approve' }).click()
-      await answered(page)
+      await approve(page)
       expect(await tracked(page)).toMatchObject([{ role_title: 'Nurse', deadline: '2027-02-01', stage: 'saved' }])
     })
   })
 
-  it('makes the same change again when it is approved again', async () => {
+  it('makes a change once when its answer is lost, and again when it is approved again', async () => {
     await visit({ path, as: 'fatuma' }, async ({ page }) => {
-      for (const roles of [1, 2]) {
-        await send(page, 'DO add_application {"role_title":"Nurse","company_name":"Afya"}')
-        await card(page).getByRole('button', { name: 'Approve' }).click()
-        await answered(page)
-        expect(await tracked(page)).toHaveLength(roles)
-      }
+      // The server does it; the phone's connection is gone before it hears.
+      let lost = 0
+      await page.route(`${SITE}/api/assistant/mcp`, async (route) => {
+        if (lost > 1 || !route.request().postData()?.includes('_application"')) return route.fallback()
+        lost += 1
+        await route.fetch()
+        await route.abort('connectionreset')
+      })
+      const order = 'DO add_application {"role_title":"Nurse","company_name":"Afya"}'
+      await send(page, order)
+      await approve(page)
+      expect(lost).toBe(2)
+      expect(await tracked(page)).toHaveLength(1)
+      await send(page, order)
+      await approve(page)
+      expect(await tracked(page)).toHaveLength(2)
     })
   })
 
@@ -109,13 +124,13 @@ describe.concurrent('the chat on the tracker', () => {
     })
   })
 
-  it('does nothing for someone who has signed out elsewhere', async () => {
+  it('ends for someone whose sign-in has ended', async () => {
     await visit({ path, as: 'dalmas' }, async ({ page }) => {
       await track(page, {})
       const { csrf_token } = (await (await page.request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
       await page.request.post(`${SITE}/api/auth/logout`, { headers: { origin: SITE, 'x-csrf-token': csrf_token } })
       await send(page, 'DO list_applications {}')
-      await page.getByRole('alert').filter({ hasText: /\w/ }).waitFor()
+      await page.waitForURL('**/login')
       expect(await page.getByText(/"total"/).count()).toBe(0)
       await signIn(page.request, 'dalmas')
     })

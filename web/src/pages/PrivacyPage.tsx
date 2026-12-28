@@ -1,10 +1,14 @@
-import { useTitle } from '../useTitle'
+import { lazy } from 'react'
 import { Link } from 'react-router'
+import { Part } from '../components/Part'
 import { useFeatures } from '../features'
+import { useTitle } from '../useTitle'
+
+const ChatPrivacy = lazy(() => import('../ask/ChatPrivacy'))
 
 export function PrivacyPage() {
   useTitle('Your data')
-  const { dira, connector, terms, invite_only, counts, email } = useFeatures()
+  const { dira, connector, assistant, terms, invite_only, counts, email } = useFeatures()
   return (
     <article className="prose">
       <h1>Your data, in plain words</h1>
@@ -35,7 +39,9 @@ export function PrivacyPage() {
         <li>Reports you file about board roles: the reason and your note, seen only by you and the moderators.</li>
         <li>
           In your browser: one cookie that keeps you signed in (removed when you sign out or after 14 days) and, only if
-          you pick one, your light or dark theme. Nothing is used for tracking.
+          you pick one, your light or dark theme. {assistant
+            ? 'We use nothing to track you. The chat keeps more there, if you use it (see below).'
+            : 'Nothing is used for tracking.'}
         </li>
       </ul>
 
@@ -59,7 +65,7 @@ export function PrivacyPage() {
       <h2>What we don't store</h2>
       <ul>
         <li>No CVs, phone numbers, dates of birth or ID numbers. Please don't paste them into notes.</li>
-        <li>No tracking or advertising scripts. The app holds your IP address only in memory, for a short time, to stop password guessing, and never saves it (our host&apos;s own request logs are described below).</li>
+        <li>No tracking or advertising scripts. The app holds your IP address only in memory, for a short time, to stop password guessing{assistant && ' and overuse'}, and never saves it (our host&apos;s own request logs are described below).</li>
         <li>No AI model runs on our side.</li>
         <li>
           Nothing you paste into <Link to="/check">Is this job real?</Link>. We only keep, for 7 days (a daily clean-up removes it), when each
@@ -81,7 +87,7 @@ export function PrivacyPage() {
           {email === 'brevo' &&
             ' Brevo also keeps copies of the emails. It counts how often they are opened and their links are pressed; we have set it not to link those counts to you.'}
         </li>
-        <li>So your data is stored and processed outside Kenya, by these two providers only (and any AI app you choose to use with it).</li>
+        <li>So your data is stored and processed outside Kenya, by these two providers only (and any AI app{assistant && ', or AI account in the chat,'} you choose to use with it).</li>
         <li>
           To check a job link, our server visits it and asks rdap.org and the domain&apos;s registry when the
           domain was registered. While a role is on the board, the server visits its link again about once a day to
@@ -110,6 +116,12 @@ export function PrivacyPage() {
             <li>It is in your data download, and deleting a check-in, an entry, your map, a copy of it or your account removes it for good.</li>
           </ul>
         </>
+      )}
+
+      {assistant && (
+        <Part name="The part about the chat" heading="h2">
+          <ChatPrivacy />
+        </Part>
       )}
 
       <h2>Using your own AI</h2>

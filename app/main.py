@@ -79,9 +79,10 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
 
         endpoints["/mcp"] = MCPEndpoint(settings)
     if settings.assistant_enabled:
-        from app.mcp.assistant import PUBLIC_PATH, PublicAssistant
+        from app.mcp import assistant
 
-        endpoints[PUBLIC_PATH] = PublicAssistant(settings)
+        endpoints[assistant.PUBLIC_PATH] = assistant.PublicAssistant(settings)
+        endpoints[assistant.PRIVATE_PATH] = assistant.PrivateAssistant(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

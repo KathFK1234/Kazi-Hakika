@@ -179,7 +179,9 @@ def test_every_field_is_described_and_bounded(page: Page) -> None:
 
 def test_the_connectors_own_tools_are_untouched() -> None:
     schema = tools.SearchArgs.model_json_schema()["properties"]
-    assert all("description" not in schema[f] for f in assistant.DESCRIPTIONS)
+    shared = assistant.DESCRIPTIONS.keys() & schema.keys()
+    assert shared == {"location", "remote", "due_within_days", "verified_only"}
+    assert all("description" not in schema[f] for f in shared)
     assert tools.TOOLS["search_board"].run is tools.search_board
     assert tools.TOOLS["check_job"].run is tools.check_job
 

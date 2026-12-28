@@ -327,7 +327,7 @@ def list_applications(ctx: ToolContext, args: ListArgs) -> dict[str, Any]:
 
 def get_application(ctx: ToolContext, args: GetArgs) -> dict[str, Any]:
     with ctx.user_db() as db:
-        return {"application": _full(applications.detail(db, ctx.user_id, args.application_id))}
+        return application(db, ctx.user_id, args.application_id)
 
 
 def upcoming_deadlines(ctx: ToolContext, args: UpcomingArgs) -> dict[str, Any]:
@@ -343,16 +343,17 @@ def upcoming_deadlines(ctx: ToolContext, args: UpcomingArgs) -> dict[str, Any]:
     }
 
 
-def add_application(ctx: ToolContext, args: AddArgs) -> dict[str, Any]:
+# A write, not committed: the id of the application it made or changed.
+Write = Callable[[Session], uuid.UUID]
+
+
+def adding(ctx: ToolContext, args: AddArgs) -> Write:
     # The same model the web form posts: same trimming, link and date rules.
     fields = applications.ApplicationIn(**args.model_dump()).model_dump()
-    with ctx.user_db() as db:
-        app = applications.add_application(db, ctx.user_id, fields)
-        db.commit()
-        return {"application": _full(applications.detail(db, ctx.user_id, app.id))}
+    return lambda db: applications.add_application(db, ctx.user_id, fields).id
 
 
-def update_application(ctx: ToolContext, args: UpdateArgs) -> dict[str, Any]:
+def updating(ctx: ToolContext, args: UpdateArgs) -> Write:
     changes = args.model_dump(exclude_unset=True, exclude={"application_id"})
     if not changes:
         raise HTTPException(
@@ -360,9 +361,31 @@ def update_application(ctx: ToolContext, args: UpdateArgs) -> dict[str, Any]:
             detail="Send at least one of stage, deadline, salary_note or notes.",
         )
     changes = applications.ApplicationPatch(**changes).model_dump(exclude_unset=True)
+
+    def write(db: Session) -> uuid.UUID:
+        applications.change_application(db, ctx.user_id, args.application_id, changes)
+        return args.application_id
+
+    return write
+
+
+def application(db: Session, user_id: uuid.UUID, app_id: uuid.UUID) -> dict[str, Any]:
+    return {"application": _full(applications.detail(db, user_id, app_id))}
+
+
+def _written(ctx: ToolContext, write: Write) -> dict[str, Any]:
     with ctx.user_db() as db:
-        app = applications.change_application(db, ctx.user_id, args.application_id, changes)
-    return {"application": _full(app)}
+        app_id = write(db)
+        db.commit()
+        return application(db, ctx.user_id, app_id)
+
+
+def add_application(ctx: ToolContext, args: AddArgs) -> dict[str, Any]:
+    return _written(ctx, adding(ctx, args))
+
+
+def update_application(ctx: ToolContext, args: UpdateArgs) -> dict[str, Any]:
+    return _written(ctx, updating(ctx, args))
 
 
 def search_board(ctx: CallContext, args: SearchArgs) -> dict[str, Any]:

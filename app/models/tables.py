@@ -340,6 +340,34 @@ class Entry(UUIDPk, Timestamps, Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AssistantWrite(Base):
+    """One change made from the chat on the tracker (forced RLS). A browser can
+    send an approved call more than once; the copies find it here and change
+    nothing. Hashes and an id only, never what was asked. Kept for a day."""
+
+    __tablename__ = "assistant_writes"
+    __table_args__ = (
+        # Clears only application_id when the application goes (Postgres 15+).
+        ForeignKeyConstraint(
+            ["application_id", "user_id"],
+            ["applications.id", "applications.user_id"],
+            ondelete="SET NULL (application_id)",
+            name="fk_assistant_writes_application_owner",
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # The tool and its arguments: a key is good for the one call it came with.
+    call_hash: Mapped[str] = mapped_column(String(64))
+    application_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
 class Invite(UUIDPk, Timestamps, Base):
     """An invite code (hashed, forced RLS): how many it lets in and until when,
     and nothing about whom."""

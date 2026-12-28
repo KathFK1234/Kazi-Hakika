@@ -312,13 +312,18 @@ def get_application(app_id: uuid.UUID, auth: AuthDep, db: UserDb) -> Application
 def update_application(
     app_id: uuid.UUID, body: ApplicationPatch, auth: AuthDep, db: UserDb
 ) -> ApplicationDetail:
-    return change_application(db, auth.user_id, app_id, body.model_dump(exclude_unset=True))
+    change_application(db, auth.user_id, app_id, body.model_dump(exclude_unset=True))
+    db.commit()
+    return detail(db, auth.user_id, app_id)
 
 
 def change_application(
     db: Session, user_id: uuid.UUID, app_id: uuid.UUID, changes: dict[str, Any]
-) -> ApplicationDetail:
-    """Apply validated changes and record a stage change. Also used by the connector."""
+) -> None:
+    """Apply validated changes and record a stage change (not committed).
+
+    The one way applications change: by hand, by the connector and by the chat.
+    """
     app = _owned(db, user_id, app_id)
     for required in ("role_title", "company_name", "stage", "notes", "tags"):
         if required in changes and changes[required] is None:
@@ -331,8 +336,6 @@ def change_application(
     if app.stage != old_stage:
         # Respect an applied_on the user set (or cleared) in this same request.
         _record_stage(db, app, user_id, old_stage, fill_applied_on="applied_on" not in changes)
-    db.commit()
-    return detail(db, user_id, app_id)
 
 
 @router.delete("/{app_id}", status_code=status.HTTP_204_NO_CONTENT)

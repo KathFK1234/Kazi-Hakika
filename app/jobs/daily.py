@@ -8,7 +8,8 @@ expired sessions and tokens, deletes accounts still unconfirmed and empty
 30 days after sign-up, looks after the board (re-checks up to 200 links,
 archives roles past their deadline or 60 days old without one, deletes
 archived roles after 180 days), clears expired connections to AI apps and
-registrations nobody uses, logs counts and exits. No loops, no
+registrations nobody uses and day-old records of changes made from the chat,
+logs counts and exits. No loops, no
 scheduler.
 """
 
@@ -30,6 +31,7 @@ from app.errors import describe_db_error
 from app.models import (
     VISIBLE_STATUSES,
     Application,
+    AssistantWrite,
     AuthToken,
     BoardRole,
     CareerMap,
@@ -55,6 +57,7 @@ log = logging.getLogger("app.jobs.daily")
 
 MAX_USERS_SCANNED = 10_000
 MAX_CONSECUTIVE_FAILURES = 3
+ASSISTANT_WRITES_KEPT = timedelta(days=1)
 MAX_RUNTIME_SECONDS = 600
 # Unconfirmed accounts with nothing tracked are removed after this long.
 UNCONFIRMED_EMPTY_ACCOUNT_DAYS = 30
@@ -88,6 +91,7 @@ class Counts:
     roles_purged: int = 0
     domain_cache_purged: int = 0
     oauth_rows_purged: int = 0
+    assistant_writes_purged: int = 0
     daily_counts_purged: int = 0
     # Sending stopped after MAX_CONSECUTIVE_FAILURES in a row: the provider
     # is likely down. The run still tidies up, then exits 1 so it shows failed.
@@ -272,6 +276,16 @@ def purge_connector(sessions: sessionmaker[Session], counts: Counts) -> None:
     counts.oauth_rows_purged = purged.codes + purged.tokens + purged.grants + purged.clients
 
 
+def purge_assistant(sessions: sessionmaker[Session], counts: Counts) -> None:
+    """A browser repeats a call within seconds; a day is plenty."""
+    with _job_session(sessions) as db, db.begin():
+        counts.assistant_writes_purged = db.execute(
+            delete(AssistantWrite).where(
+                AssistantWrite.created_at <= datetime.now(UTC) - ASSISTANT_WRITES_KEPT
+            )
+        ).rowcount  # type: ignore[attr-defined]
+
+
 def purge_unconfirmed_empty_accounts(sessions: sessionmaker[Session], counts: Counts) -> None:
     """Delete accounts never confirmed and never used, 30 days after sign-up.
 
@@ -418,6 +432,7 @@ def run(
         send_checkin_reminders(sessions, mailer, brand, today, counts, deadline)
     purge_expired(sessions, counts)
     purge_connector(sessions, counts)
+    purge_assistant(sessions, counts)
     purge_unconfirmed_empty_accounts(sessions, counts)
     tidy_board(sessions, today, counts)
     recheck_board_links(sessions, fetcher or Fetcher(), counts, started + MAX_RUNTIME_SECONDS)

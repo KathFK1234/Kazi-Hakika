@@ -60,11 +60,25 @@ class User(UUIDPk, Timestamps, Base):
     # Set only by the owner from ADMIN_EMAILS (app.admins); the app role has no
     # INSERT/UPDATE privilege on this column, so no Python default is sent.
     is_admin: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # A post of theirs has been up on the board, with this handle. Set only by
+    # a trigger there; the app role can't write it.
+    handle_shown: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Dira check-ins: all off (NULL) by default.
     checkin_interval_weeks: Mapped[int | None] = mapped_column(SmallInteger)
     next_checkin_on: Mapped[date | None] = mapped_column(Date)
     last_checkin_email_on: Mapped[date | None] = mapped_column(Date)
     weekly_target: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class HandleBlock(Base):
+    """A deleted account's handle nobody may choose yet (forced RLS): a keyed
+    code of the handle and the day it ends, and nothing about who it was."""
+
+    __tablename__ = "handle_blocks"
+    __table_args__ = (CheckConstraint("code ~ '^[0-9a-f]{64}$'", name="code_format"),)
+
+    code: Mapped[str] = mapped_column(String(64), primary_key=True)
+    until: Mapped[date] = mapped_column(Date, index=True)
 
 
 class Application(UUIDPk, Timestamps, Base):

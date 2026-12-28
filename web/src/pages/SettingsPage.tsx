@@ -158,6 +158,10 @@ export function SettingsPage() {
           This permanently deletes your account, every application and its history. It can't be undone, so download your data first.
           Roles you shared on the board stay up, shown as posted by deleted-user, unless you tick the box below.
         </p>
+        <p>
+          If a role you shared was ever up on the board, nobody can choose your handle for 12 months, you included, so
+          no one can pass as you. For that we keep only a scrambled code of the handle and the day it ends.
+        </p>
         <form onSubmit={deleteAccount}>
           <Field
             label={
@@ -188,7 +192,7 @@ export function GoodbyePage() {
   return (
     <section className="auth-card">
       <h1>Your account is deleted</h1>
-      <p>Everything we held about you is gone. Thank you for trying us, and good luck with your search.</p>
+      <p>Your account and everything in your tracker are gone. Thank you for trying us, and good luck with your search.</p>
     </section>
   )
 }

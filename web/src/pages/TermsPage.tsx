@@ -52,7 +52,7 @@ export function TermsPage() {
 
       <h2>How long things are kept</h2>
       <ul>
-        <li>Your account and applications stay until you delete them. Deleting is immediate and can&apos;t be undone.</li>
+        <li>Your account and applications stay until you delete them. Deleting is immediate and can&apos;t be undone. If a role you shared was ever up on the board, nobody can choose your handle for 12 months after that.</li>
         <li>
           Board roles leave the board after their deadline (or 60 days after posting if they have none) and are deleted
           180 days after that.

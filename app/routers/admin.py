@@ -125,7 +125,11 @@ def queue(auth: AdminDep, db: UserDb) -> Queue:
 
 def _role(db: Session, role_id: uuid.UUID) -> BoardRole:
     """To moderate: locked until the commit, so the daily job can't replace
-    the checks between reading and labelling."""
+    the checks between reading and labelling. The poster first, as when an
+    account is deleted: a first approval also marks their handle as seen, and
+    two orders could leave each waiting for the other."""
+    poster = select(BoardRole.posted_by).where(BoardRole.id == role_id).scalar_subquery()
+    db.execute(select(User.id).where(User.id == poster).with_for_update())
     role = db.get(BoardRole, role_id, with_for_update=True)
     if role is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Role not found.")

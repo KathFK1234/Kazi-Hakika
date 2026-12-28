@@ -8,8 +8,8 @@ expired sessions and tokens, deletes accounts still unconfirmed and empty
 30 days after sign-up, looks after the board (re-checks up to 200 links,
 archives roles past their deadline or 60 days old without one, deletes
 archived roles after 180 days), clears expired connections to AI apps and
-registrations nobody uses and day-old records of changes made from the chat,
-logs counts and exits. No loops, no
+registrations nobody uses and day-old records of changes made from the chat, frees
+the handles of accounts deleted 12 months ago, logs counts and exits. No loops, no
 scheduler.
 """
 
@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+from pydantic import SecretStr
 from sqlalchemy import ColumnElement, Row, and_, delete, or_, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
@@ -44,10 +45,11 @@ from app.models import (
     User,
     UserSession,
 )
-from app.services import metrics
+from app.services import handle_blocks, metrics
 from app.services.digest import digest_message, today_eat, upcoming
 from app.services.email import Mailer, email_transport
 from app.services.email_templates import CHECKIN_REMINDER_KIND, Brand, checkin_reminder
+from app.services.handle_blocks import remove_account
 from app.services.lookups import Fetcher
 from app.services.oauth import purge as purge_oauth
 from app.services.verify import verdict
@@ -92,6 +94,7 @@ class Counts:
     domain_cache_purged: int = 0
     oauth_rows_purged: int = 0
     assistant_writes_purged: int = 0
+    handle_blocks_purged: int = 0
     daily_counts_purged: int = 0
     # Sending stopped after MAX_CONSECUTIVE_FAILURES in a row: the provider
     # is likely down. The run still tidies up, then exits 1 so it shows failed.
@@ -286,7 +289,9 @@ def purge_assistant(sessions: sessionmaker[Session], counts: Counts) -> None:
         ).rowcount  # type: ignore[attr-defined]
 
 
-def purge_unconfirmed_empty_accounts(sessions: sessionmaker[Session], counts: Counts) -> None:
+def purge_unconfirmed_empty_accounts(
+    sessions: sessionmaker[Session], counts: Counts, key: SecretStr
+) -> None:
     """Delete accounts never confirmed and never used, 30 days after sign-up.
 
     The job's session has no RLS identity, so it can't see anyone's
@@ -317,10 +322,14 @@ def purge_unconfirmed_empty_accounts(sessions: sessionmaker[Session], counts: Co
         if used:
             continue
         with sessions() as db, db.begin():
-            deleted = db.execute(
-                delete(User).where(User.id == user_id, User.email_verified_at.is_(None))
-            ).rowcount  # type: ignore[attr-defined]
-        counts.unconfirmed_accounts_deleted += deleted
+            deleted = remove_account(db, user_id, key, only_unconfirmed=True)
+        counts.unconfirmed_accounts_deleted += int(deleted)
+
+
+def purge_handle_blocks(sessions: sessionmaker[Session], counts: Counts) -> None:
+    """Handles of deleted accounts, free again after 12 months."""
+    with _job_session(sessions) as db, db.begin():
+        counts.handle_blocks_purged = handle_blocks.purge(db)
 
 
 def _job_session(sessions: sessionmaker[Session]) -> Session:
@@ -433,7 +442,8 @@ def run(
     purge_expired(sessions, counts)
     purge_connector(sessions, counts)
     purge_assistant(sessions, counts)
-    purge_unconfirmed_empty_accounts(sessions, counts)
+    purge_handle_blocks(sessions, counts)
+    purge_unconfirmed_empty_accounts(sessions, counts, settings.secret_key)
     tidy_board(sessions, today, counts)
     recheck_board_links(sessions, fetcher or Fetcher(), counts, started + MAX_RUNTIME_SECONDS)
     log.info("daily job done for %s: %s", today.isoformat(), counts)

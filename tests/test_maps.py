@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -563,7 +564,7 @@ def test_the_daily_job_counts_a_map_as_used(me: TestClient, owner_engine: Engine
                 "UPDATE users SET email_verified_at = NULL, created_at = now() - interval '60 days'"
             )
         )
-    purge_unconfirmed_empty_accounts(me.app.state.sessionmaker, Counts())  # type: ignore[attr-defined]
+    purge_unconfirmed_empty_accounts(me.app.state.sessionmaker, Counts(), SecretStr("k"))  # type: ignore[attr-defined]
     assert _map(me)["map"] is not None
 
 
@@ -670,7 +671,7 @@ def test_the_daily_job_counts_a_suggestion_as_used(
                 "UPDATE users SET email_verified_at = NULL, created_at = now() - interval '60 days'"
             )
         )
-    purge_unconfirmed_empty_accounts(me.app.state.sessionmaker, Counts())  # type: ignore[attr-defined]
+    purge_unconfirmed_empty_accounts(me.app.state.sessionmaker, Counts(), SecretStr("k"))  # type: ignore[attr-defined]
     assert len(_map(me)["suggestions"]) == 1
 
 

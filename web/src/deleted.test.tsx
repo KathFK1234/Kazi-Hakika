@@ -52,3 +52,20 @@ it('asks someone with no handle yet for the temporary name the page shows', asyn
   expect(await screen.findByRole('heading', { name: 'Your account is deleted' })).toBeInTheDocument()
   expect(sent).toMatchObject({ confirm_handle: 'new-0a1b2c3d4e' })
 })
+
+it('says before deleting, and on the privacy page, that the handle stays blocked and what is kept for it', async () => {
+  mockApi({
+    'GET /api/meta': META,
+    'GET /api/auth/me': ME,
+    'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
+  })
+  const settings = renderAt('/settings')
+  const section = await screen.findByRole('region', { name: 'Delete account' })
+  expect(section).toHaveTextContent(/nobody can choose your handle for 12 months, you included/)
+  expect(section).toHaveTextContent(/keep only a scrambled code of the handle and the day it ends/)
+  settings.unmount()
+  renderAt('/privacy')
+  expect(await screen.findByText(/keep your handle from being chosen again for 12 months/)).toHaveTextContent(
+    /no email and nothing that links it to your posts/,
+  )
+})

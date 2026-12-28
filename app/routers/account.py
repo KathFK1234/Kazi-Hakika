@@ -27,6 +27,7 @@ from app.models import (
 )
 from app.services import oauth
 from app.services.digest import MAX_ITEMS, today_eat, upcoming
+from app.services.handle_blocks import is_blocked, remove_account
 from app.services.handles import check_handle, is_placeholder
 from app.services.ratelimit import Limit
 from app.services.sessions import clear_session_cookie
@@ -63,7 +64,7 @@ class HandleIn(BaseModel):
 
 @router.put("/handle")
 def choose_handle(
-    body: HandleIn, request: Request, auth: VerifiedDep, db: SystemDb
+    body: HandleIn, request: Request, auth: VerifiedDep, db: SystemDb, settings: SettingsDep
 ) -> dict[str, str]:
     """Once, after the email is confirmed: a handle is public and others may
     know someone by it, so it doesn't change after that."""
@@ -82,10 +83,20 @@ def choose_handle(
             .values(handle=body.handle)
             .returning(User.id)
         )
-        db.commit()
+        # Asked after the handle is ours: an account being deleted at this
+        # moment gives up the handle and blocks it in one step. Not asked for
+        # someone who has a handle: their answer must not tell the two apart.
+        blocked = changed is not None and is_blocked(db, body.handle, settings.secret_key)
+        if blocked:
+            db.rollback()
+        else:
+            db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="That handle is taken.") from None
+        blocked = True
+    if blocked:
+        # The same words for both: a block would say that someone left.
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="That handle is taken.")
     if changed is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Your handle is already chosen.")
     return {"handle": body.handle}
@@ -149,6 +160,8 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
         "account": {
             "email": user.email,
             "handle": user.handle,
+            # Whether others have seen it, beside a role on the board.
+            "handle_shown_on_board": user.handle_shown,
             "created_at": user.created_at.isoformat(),
             "email_verified_at": _iso(user.email_verified_at),
             "reminder_opt_in": user.reminder_opt_in,
@@ -315,9 +328,7 @@ def delete_account(
     if body.remove_posts:
         user_db.execute(delete(BoardRole).where(BoardRole.posted_by == auth.user_id))
         user_db.commit()
-    # Foreign keys cascade to applications, stage events, reports, sessions,
-    # tokens and connected apps; board posts left up lose their poster (SET NULL).
-    db.execute(delete(User).where(User.id == auth.user_id))
+    remove_account(db, auth.user_id, settings.secret_key)
     db.commit()
     log.info("account deleted")
     clear_session_cookie(response, settings)

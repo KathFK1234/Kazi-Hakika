@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -262,7 +263,7 @@ def test_an_unconfirmed_account_that_was_used_in_any_way_is_kept(
         make_connection(owner_engine, user, make_client_row(owner_engine), "x")
     with owner_engine.begin() as c:
         c.execute(text("UPDATE users SET created_at = now() - interval '40 days'"))
-    purge_unconfirmed_empty_accounts(app_sessions, Counts())
+    purge_unconfirmed_empty_accounts(app_sessions, Counts(), SecretStr("k"))
     with owner_engine.connect() as c:
         left = c.execute(text("SELECT count(*) FROM users")).scalar_one()
     assert left == (0 if kind == "nothing" else 1)

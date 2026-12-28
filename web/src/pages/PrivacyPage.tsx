@@ -172,6 +172,12 @@ export function PrivacyPage() {
             without use. The app&apos;s own registration, which holds nothing about you, goes about a week after the last person disconnects (Claude&apos;s and ChatGPT&apos;s stay).
           </li>
         )}
+        <li>
+          If a role you shared was ever up on the board and you delete your account, we keep your handle from being
+          chosen again for 12 months, by you or anyone else, so no one can pass as you. We keep only a scrambled code
+          made from the handle with a secret key, and the day it ends: no email and nothing that links it to your
+          posts. A daily clean-up then removes it.
+        </li>
         <li>Sign-ins expire after 14 days; confirmation and reset links after 20 minutes and 1 hour.</li>
       </ul>
 
@@ -179,7 +185,7 @@ export function PrivacyPage() {
       <ul>
         <li>Turn reminder emails off at any time in Settings.</li>
         <li>Download everything we hold about you as a file from Settings.</li>
-        <li>Delete your account in Settings. That permanently removes your account and every application from our database straight away.</li>
+        <li>Delete your account in Settings. That permanently removes your account and every application from our database straight away. The one thing that can stay is the scrambled code of your handle described above.</li>
         <li>
           Delete any role you shared, at any time, from My posts. When you delete your account, your board posts stay
           up as posted by deleted-user unless you choose to delete them too.

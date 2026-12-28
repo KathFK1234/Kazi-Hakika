@@ -8,6 +8,15 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 CONSENT_PATH = "/oauth/authorize"
 
+# What the chat on /ask connects to from the visitor's browser: OpenRouter and
+# TensorPass (sign-in and answers), and the TensorPass app on the same phone.
+# web/src/ask/connectSources.test.ts keeps this in step with the package.
+ASSISTANT_SOURCES = (
+    "https://openrouter.ai",
+    "https://plan.tensorpass.app",
+    *(f"ws://127.0.0.1:{port}" for port in range(47760, 47770)),
+)
+
 CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
@@ -22,10 +31,19 @@ CSP = (
 )
 
 
+def page_policy(*, assistant: bool) -> str:
+    """The same for every page: the site is one page to the browser, so the
+    policy of the first one opened is the one /ask gets."""
+    if not assistant:
+        return CSP
+    return CSP.replace("connect-src 'self'", " ".join(["connect-src 'self'", *ASSISTANT_SOURCES]))
+
+
 class SecurityHeadersMiddleware:
-    def __init__(self, app: ASGIApp, *, hsts: bool) -> None:
+    def __init__(self, app: ASGIApp, *, hsts: bool, assistant: bool = False) -> None:
         self.app = app
         self.hsts = hsts
+        self.policy = page_policy(assistant=assistant).encode()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -37,7 +55,7 @@ class SecurityHeadersMiddleware:
                 headers = list(message.get("headers", []))
                 present = {k.lower() for k, _ in headers}
                 extra: list[tuple[bytes, bytes]] = [
-                    (b"content-security-policy", CSP.encode()),
+                    (b"content-security-policy", self.policy),
                     (b"x-content-type-options", b"nosniff"),
                     (b"referrer-policy", b"strict-origin-when-cross-origin"),
                     (b"x-frame-options", b"DENY"),

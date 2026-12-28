@@ -408,3 +408,18 @@ def test_a_check_is_counted_like_one_on_the_site_and_the_chat_is_not(
     with owner_engine.connect() as conn:
         rows = conn.execute(text("SELECT * FROM daily_counts")).mappings().all()
     assert len(rows) == 1 and "check" in str(dict(rows[0]))
+
+
+# --- what a page may connect to -------------------------------------------------
+
+
+def test_pages_may_reach_the_ai_services_only_while_on(page: Page, client: TestClient) -> None:
+    for path in ("/", "/board", "/ask", "/api/meta"):
+        off = client.get(path).headers["content-security-policy"]
+        on = page.http.get(path).headers["content-security-policy"]
+        assert "connect-src 'self';" in off
+        allowed = on.split("connect-src ")[1].split(";")[0].split()
+        assert allowed[:3] == ["'self'", "https://openrouter.ai", "https://plan.tensorpass.app"]
+        assert allowed[3:] == [f"ws://127.0.0.1:{p}" for p in range(47760, 47770)]
+        # Nothing else is loosened: no script, style or frame from elsewhere.
+        assert on.replace(" ".join(allowed), "'self'") == off

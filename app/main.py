@@ -138,7 +138,11 @@ def create_app(settings: Settings | None = None, static_dir: Path = STATIC_DIR) 
         app.add_middleware(MCPRoute, endpoints=endpoints)
     # Outermost last: the size cap runs before anything reads the body.
     app.add_middleware(SameOriginMiddleware, allowed_origins=_allowed_origins(settings))
-    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts=settings.is_production,
+        assistant=settings.assistant_enabled,
+    )
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
     return app
 

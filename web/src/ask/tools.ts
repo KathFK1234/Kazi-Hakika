@@ -26,7 +26,7 @@ function siteTools(endpoint: string, send?: typeof asThisPerson): ToolSource {
   const connected = () =>
     (source ??= import('@tensorpass/aiconnect/mcp').then(
       // announce: false keeps this address from TensorPass's own connector.
-      ({ McpToolSource }) => 
+      ({ McpToolSource }) =>
         new McpToolSource(endpoint, 'kazi-hakika-ask', { announce: false, ...(send && { fetch: send }) }),
       (error: unknown) => {
         source = null

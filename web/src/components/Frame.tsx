@@ -88,6 +88,8 @@ export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: 
     const by = from.current - (main()?.getBoundingClientRect().left ?? 0)
     from.current = null
     move(main(), [{ transform: `translateX(${by}px)` }, { transform: 'none' }])
+    // Past the window's edge meanwhile, without a scrollbar coming and going.
+    move(document.documentElement, [{ overflowX: 'clip' }, { overflowX: 'clip' }])
   }, [slim])
 
   function onKeyDown(event: KeyboardEvent) {

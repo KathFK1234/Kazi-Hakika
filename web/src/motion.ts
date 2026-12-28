@@ -6,8 +6,10 @@ import { useEffect, type RefObject } from 'react'
 export function move(element: Element | null | undefined, frames: Keyframe[]) {
   if (!element?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
   const style = getComputedStyle(document.documentElement)
+  // The build writes 220ms as .22s.
+  const soft = style.getPropertyValue('--soft').trim()
   element.animate(frames, {
-    duration: parseFloat(style.getPropertyValue('--soft')) || 220,
+    duration: parseFloat(soft) * (soft.endsWith('ms') ? 1 : 1000) || 220,
     easing: style.getPropertyValue('--ease').trim() || 'ease-out',
   })
 }

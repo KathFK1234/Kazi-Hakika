@@ -66,3 +66,25 @@ it('waits a moment before the loading mark too', async () => {
     await page.getByRole('heading', { name: 'Page not found' }).waitFor()
   })
 })
+
+it('slides the page long enough to be seen when the side menu folds', async () => {
+  await visit({ ...WIDE, as: 'gakii', ai: false }, async ({ page }) => {
+    await page.goto(`${SITE}/applications`)
+    await page.getByRole('heading', { level: 1 }).waitFor()
+    const durations = await page.evaluate(() => {
+      document.querySelector<HTMLElement>('.pane-fold')?.click()
+      return new Promise((done) =>
+        requestAnimationFrame(() =>
+          done([
+            document.getElementById('main')?.getAnimations().map((a) => a.effect?.getTiming().duration),
+            getComputedStyle(document.documentElement).overflowX,
+          ]),
+        ),
+      )
+    })
+    // Clipped only meanwhile: no scrollbar comes and goes.
+    expect(durations).toEqual([[220], 'clip'])
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowX)).toBe('visible')
+  })
+})

@@ -78,6 +78,8 @@ export function PrivacyPage() {
           {email === 'brevo' ? 'Brevo, a service based in France (EU),' : 'Resend, a service based in the United States,'}{' '}
           sends our emails (confirmation, password reset and the daily reminder), so it sees your email address and the
           email&apos;s content, and keeps its own delivery logs.
+          {email === 'brevo' &&
+            ' Brevo also keeps copies of the emails. It counts how often they are opened and their links are pressed; we have set it not to link those counts to you.'}
         </li>
         <li>So your data is stored and processed outside Kenya, by these two providers only (and any AI app you choose to use with it).</li>
         <li>

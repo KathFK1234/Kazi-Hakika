@@ -317,6 +317,7 @@ describe('account', () => {
     [null, /Resend, a service based in the United States/],
     ['resend', /Resend, a service based in the United States/],
     ['brevo', /Brevo, a service based in France \(EU\)/],
+    ['brevo', /Brevo also keeps copies of the emails\. It counts how often.*not to link those counts to you/],
   ])('names the email provider in use on the privacy notice (%s)', async (email, said) => {
     mockApi({ 'GET /api/meta': { ...META, features: { dira: false, connector: false, email } }, 'GET /api/auth/me': signedOut })
     renderAt('/privacy')

@@ -42,24 +42,31 @@ const AskTrackerPage =
 
 const FALLBACK: Meta = { name: 'Kazi Hakika', tagline: 'verified roles, tracked your way.' }
 
+// Long enough for the server to wake up. An answer that comes later still counts.
+const META_WAIT_MS = 15_000
+
 function useMeta(): { meta: Meta } & MetaState {
   const [meta, setMeta] = useState<Meta>(FALLBACK)
   const [state, setState] = useState<MetaState['state']>('loading')
   const [tries, setTries] = useState(0)
   useEffect(() => {
     let active = true
+    const waited = window.setTimeout(() => setState('failed'), META_WAIT_MS)
     api.meta().then(
       (m) => {
+        window.clearTimeout(waited)
         if (!active) return
         setMeta(m)
         setState(m.features ? 'ready' : 'failed')
       },
       () => {
+        window.clearTimeout(waited)
         // The fallback name stays; what is optional stays away.
         if (active) setState('failed')
       },
     )
     return () => {
+      window.clearTimeout(waited)
       active = false
     }
   }, [tries])

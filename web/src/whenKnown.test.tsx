@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
+import { vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth'
 import { ME, META, mockApi } from './test/mockApi'
@@ -82,4 +83,19 @@ it('says nothing on the front page about what is coming until it is known', asyn
   open('/', false, () => ({ status: 503, body: {} }))
   await screen.findByText('What does it cost?')
   expect(screen.queryByText('What is coming next?')).toBeNull()
+})
+
+it('says so when no answer ever comes, and still takes a late one', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const meta = heldBack(1)
+    open('/signup', false, meta.answer)
+    await screen.findByText('Loading…')
+    await act(() => vi.advanceTimersByTimeAsync(15_000))
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    await meta.late({ body: ALL_ON })
+    expect(await screen.findByLabelText(/Invite code/)).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
 })

@@ -110,3 +110,23 @@ it('leaves alone what someone says who signs out and straight in again', async (
   await new Promise((done) => setTimeout(done, 2200))
   expect(Object.keys(sessionStorage)).toEqual(['aiconnect:chat:inline:new'])
 })
+
+it('brings nobody back with an answer that was on its way when they left', async () => {
+  const now = open(true)
+  await screen.findByText("Asha's role")
+  const real = vi.mocked(fetch).getMockImplementation()!
+  let arrive: (() => void) | undefined
+  vi.mocked(fetch).mockImplementation(async (...asked) => {
+    const answer = await real(...asked)
+    if (String(asked[0]).includes('/auth/me')) await new Promise<void>((done) => (arrive = done))
+    return answer
+  })
+  act(() => other.postMessage('changed'))
+  await waitFor(() => expect(arrive).toBeDefined())
+  now(null)
+  act(() => other.postMessage('ended'))
+  await screen.findByRole('heading', { name: /sign in/i })
+  await act(async () => arrive?.())
+  expect(screen.queryByText("Asha's role")).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /sign in/i })).toBeInTheDocument()
+})

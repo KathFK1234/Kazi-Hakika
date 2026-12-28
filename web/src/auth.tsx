@@ -6,13 +6,9 @@ import { onTabWord, tellTabs } from './tabs'
 /** Who is signed in; null if nobody; undefined if the server couldn't say. */
 async function fetchMe(): Promise<Me | null | undefined> {
   try {
-    const current = await api.me()
-    setCsrfToken(current.csrf_token)
-    return current
+    return await api.me()
   } catch (error) {
-    if (!(error instanceof ApiError && error.status === 401)) return undefined
-    setCsrfToken('')
-    return null
+    return error instanceof ApiError && error.status === 401 ? null : undefined
   }
 }
 
@@ -23,28 +19,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // The sign-in this tab knows of: a new one has another token.
   const known = useRef('')
+  // Answers can overtake each other, and a sign-out too: one older than what is
+  // known would bring back someone who has left.
+  const order = useRef({ last: 0, known: 0 })
 
-  const look = useCallback(async (tell: boolean) => {
-    const current = await fetchMe()
+  const heard = useCallback((mine: number, current: Me | null | undefined, tell: boolean) => {
+    if (mine < order.current.known) return null
+    // A hiccup (waking up, no signal) signs nobody out.
     if (current !== undefined) {
+      order.current.known = mine
       const token = current?.csrf_token ?? ''
       if (tell && token !== known.current) tellTabs(token ? 'changed' : 'ended')
       known.current = token
+      setCsrfToken(token)
+      setMe(current)
     }
-    // A hiccup (waking up, no signal) signs nobody out.
-    if (current !== undefined) setMe(current)
     setFailed(current === undefined)
     setLoading(false)
     return current ?? null
   }, [])
+  const look = useCallback(
+    async (tell: boolean) => {
+      const mine = (order.current.last += 1)
+      return heard(mine, await fetchMe(), tell)
+    },
+    [heard],
+  )
   const refresh = useCallback(() => look(true), [look])
 
   const forget = useCallback(() => {
     if (known.current) tellTabs('ended')
     known.current = ''
+    order.current.known = order.current.last += 1
     setCsrfToken('')
     setMe(null)
     setFailed(false)
+    setLoading(false)
   }, [])
 
   const logout = useCallback(async () => {
@@ -55,25 +65,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // and on a shared computer they need to know.
       const status = error instanceof ApiError ? error.status : 0
       // 403: they signed in again in another tab, so our token is the old one.
-      if (status === 403 && (await fetchMe())) await api.logout()
-      else if (status !== 401 && status !== 403) throw error
+      const again = status === 403 ? await fetchMe() : null
+      if (again) {
+        setCsrfToken(again.csrf_token)
+        await api.logout()
+      } else if (status !== 401 && status !== 403) throw error
     }
     forget()
   }, [forget])
 
   useEffect(() => {
-    let active = true
-    fetchMe().then((current) => {
-      if (!active) return
-      known.current = current?.csrf_token ?? ''
-      setMe(current ?? null)
-      setFailed(current === undefined)
-      setLoading(false)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
+    const mine = (order.current.last += 1)
+    void fetchMe().then((current) => heard(mine, current, false))
+  }, [heard])
 
   // At once when someone has left: their pages go before the server is asked.
   useEffect(

@@ -99,3 +99,10 @@ it('says so when no answer ever comes, and still takes a late one', async () => 
     vi.useRealTimers()
   }
 })
+
+it('names the tab when the whole page is missing', async () => {
+  document.title = 'Board · Kazi Hakika'
+  open('/ask', false, () => ({ status: 503, body: {} }))
+  await screen.findByRole('button', { name: 'Try again' })
+  expect(document.title).toBe("This page didn't load · Kazi Hakika")
+})

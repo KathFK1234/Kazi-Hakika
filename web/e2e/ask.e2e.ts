@@ -191,6 +191,14 @@ describe.concurrent('the chat on /ask', () => {
       })
       expect(await page.locator('.aic-turn:last-of-type p').last().innerText()).toBe('A free answer.')
 
+      // Pointed at, its filled button stays filled: white on beige can't be read.
+      const button = page.getByRole('button', { name: 'Continue with TensorPass' })
+      const fill = () => button.evaluate((e) => getComputedStyle(e).backgroundColor)
+      const before = await fill()
+      await button.hover()
+      await page.waitForTimeout(300)
+      expect(await fill()).toBe(before)
+
       // Someone with none left still gets it: in this chat, and in a new one.
       await page.getByRole('button', { name: 'New chat' }).click()
       await card.waitFor()

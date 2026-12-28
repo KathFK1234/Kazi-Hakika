@@ -804,7 +804,8 @@ button,
   overflow-wrap: break-word;
 }
 
-:is(button, .button):not(:disabled, .primary, .link):hover {
+/* The chat's buttons have hover colours of their own. */
+:is(button, .button):not(:disabled, .primary, .link, [class*='aic-']):hover {
   background: var(--surface-2);
 }
 

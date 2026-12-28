@@ -4,6 +4,7 @@ import { api, ApiError, SCOPE_LABELS, type ConsentInfo, type ConsentParams, type
 import { useAuth } from '../auth-context'
 import { FormError } from '../components/Field'
 import { errorMessage } from '../errors'
+import { useFeatures } from '../features'
 import { leaveTo } from '../leave'
 import { useSettled } from '../useSettled'
 import { useTitle } from '../useTitle'
@@ -104,6 +105,7 @@ function CantConnect({ problem }: { problem: Problem }) {
 
 function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams }) {
   const { me, logout } = useAuth()
+  const { dira } = useFeatures()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   // Only reading starts ticked: anything that writes is the person's to add.
@@ -200,7 +202,7 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
           It can never apply for you, email employers, delete anything, or see your email or password.{' '}
           {info.scopes.includes('compass:read')
             ? 'It sees your Dira check-ins and entries only if you tick that.'
-            : "It can't see your Dira check-ins or entries."}{' '}
+            : dira && "It can't see your Dira check-ins or entries."}{' '}
           What it reads goes to that app&apos;s company, which may be outside Kenya, under its own terms, not ours (
           <a href="/privacy" target="_blank" rel="noopener">
             how your data is used, in a new tab

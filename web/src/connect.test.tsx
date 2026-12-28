@@ -275,10 +275,11 @@ describe('Dira permissions', () => {
     expect(screen.queryByText(warning)).toBeNull()
   })
 
-  it('are not mentioned as possible when the app did not ask', async () => {
-    mockApi(BASE)
+  it.each([[true], [false]])('are said to be out of reach only where there is a Dira (%s)', async (dira) => {
+    mockApi({ ...BASE, 'GET /api/meta': { ...META, features: { dira, connector: true } } })
     renderAt('/oauth/authorize' + QUERY)
-    expect(await screen.findByText(/can't see your Dira check-ins/)).toBeInTheDocument()
+    await screen.findByText(/It can never apply for you/)
+    await waitFor(() => expect(screen.queryAllByText(/can't see your Dira check-ins/)).toHaveLength(dira ? 1 : 0))
   })
 
   it.each([[true], [false]])('the guide and the privacy notice match the switch (%s)', async (dira) => {
@@ -291,7 +292,8 @@ describe('Dira permissions', () => {
     await screen.findByText(/If you connect an AI app/)
     const text = screen.getByRole('main').textContent ?? ''
     expect(text.includes('start unticked too')).toBe(dira)
-    expect(text.includes("It can't read your Dira check-ins")).toBe(!dira)
+    // Nobody is told about a part of the site they can't see.
+    expect(text.includes('Dira')).toBe(dira)
   })
 })
 

@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@tensorpass/aiconnect": "0.1.27",
+    "@tensorpass/aiconnect-react": "0.1.27",
     "@xyflow/react": "^13.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

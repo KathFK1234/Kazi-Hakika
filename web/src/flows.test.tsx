@@ -165,6 +165,14 @@ describe('editing an application', () => {
   })
 })
 
+async function saveHandle(handle: string) {
+  const field = screen.getByLabelText('Choose your handle')
+  await userEvent.clear(field)
+  await userEvent.type(field, handle)
+  await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Yes, save it' }))
+}
+
 describe('account', () => {
   it('chooses the handle once the email is confirmed', async () => {
     let me = { ...ME, handle: 'new-0123456789', handle_chosen: false }
@@ -183,12 +191,11 @@ describe('account', () => {
     expect(await screen.findByText('Not chosen yet')).toBeInTheDocument()
     expect(screen.queryByText('new-0123456789')).not.toBeInTheDocument()
     const field = screen.getByLabelText('Choose your handle')
-    await userEvent.type(field, 'taken')
-    await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
+    // Read out with the field, before anything is saved.
+    expect(field).toHaveAccessibleDescription(/is permanent.*Everyone sees it.*bad record.*full name.*3 to 30 letters/)
+    await saveHandle('taken')
     expect(await screen.findByRole('alert')).toHaveTextContent('That handle is taken.')
-    await userEvent.clear(field)
-    await userEvent.type(field, 'amina')
-    await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
+    await saveHandle('amina')
     expect(await screen.findByText('amina')).toBeInTheDocument()
     expect(screen.queryByLabelText('Choose your handle')).not.toBeInTheDocument()
     // Said where focus lands, as the form it was in has gone.
@@ -209,14 +216,41 @@ describe('account', () => {
       },
     })
     renderAt('/settings')
-    await userEvent.type(await screen.findByLabelText('Choose your handle'), 'amina')
-    await userEvent.click(screen.getByRole('button', { name: 'Save handle' }))
+    await screen.findByLabelText('Choose your handle')
+    await saveHandle('amina')
     await waitFor(() => expect(screen.getByText('Your handle is amina.')).toHaveFocus())
     expect(screen.queryByLabelText('Choose your handle')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Saving…' })).not.toBeInTheDocument()
     expect(screen.getByText('amina')).toBeInTheDocument()
     // The delete form asks for the new handle, which is what the server checks.
     expect(screen.getByLabelText('Type your handle (amina) to confirm')).toBeInTheDocument()
+  })
+
+  it('shows the exact handle once more, and saves nothing until it is confirmed', async () => {
+    const calls = mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': { ...ME, handle: 'new-0123456789', handle_chosen: false },
+      'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
+      'PUT /api/account/handle': { handle: 'amina_k' },
+    })
+    renderAt('/settings')
+    await userEvent.type(await screen.findByLabelText('Choose your handle'), 'a b{Enter}')
+    expect(await screen.findByText('Handle: 3 to 30 letters, numbers, - or _.')).toBeInTheDocument()
+
+    await userEvent.clear(screen.getByLabelText('Choose your handle'))
+    await userEvent.type(screen.getByLabelText('Choose your handle'), ' Amina_J{Enter}')
+    // As it will be kept: small letters, no spaces around it.
+    const question = await screen.findByText(/for good\?/)
+    expect(question).toHaveTextContent('Save amina_j as your handle for good?')
+    expect(question).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
+    const field = screen.getByLabelText('Choose your handle')
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue(' Amina_J')
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([])
+
+    await saveHandle('Amina_K')
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ handle: 'amina_k' }]))
   })
 
   it('offers no handle form before the email is confirmed', async () => {

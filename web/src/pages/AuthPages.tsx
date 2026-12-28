@@ -92,7 +92,7 @@ export function SignupPage() {
             sign in
           </Link>{' '}
           straight away, and send a new link from Settings if this one runs out. Once your email is confirmed, reminders start and you can choose your public handle in
-          Settings.
+          Settings. A handle can&apos;t be changed later.
         </p>
       </section>
     )

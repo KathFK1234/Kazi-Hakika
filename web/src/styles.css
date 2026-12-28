@@ -1609,3 +1609,9 @@ button.link.inline {
 .map-canvas .react-flow__edge-path {
   stroke: var(--control-border);
 }
+
+/* The handle someone is about to keep for good: easy to check letter by letter. */
+.chosen-handle {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}

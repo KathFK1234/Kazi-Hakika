@@ -92,7 +92,7 @@ export function BoardPostPage() {
         <h1>Share a role</h1>
         <p>
           Posts are shown with your public handle, so choose one first in <Link to="/settings">Settings</Link>
-          {me.email_verified ? '.' : ', once your email is confirmed.'}
+          {me.email_verified ? '.' : ', once your email is confirmed.'} A handle can&apos;t be changed later.
         </p>
       </section>
     )

@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
 
-type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string }
+type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string; /** The id of more text about this field. */ noteId?: string }
 
-export function Field({ label, hint, error, ...input }: Props) {
+export function Field({ label, hint, error, noteId, ...input }: Props) {
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined
@@ -19,7 +19,7 @@ export function Field({ label, hint, error, ...input }: Props) {
         ref={ref}
         id={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={[errorId, hintId].filter(Boolean).join(' ') || undefined}
+        aria-describedby={[errorId, noteId, hintId].filter(Boolean).join(' ') || undefined}
         {...input}
       />
       {error && (

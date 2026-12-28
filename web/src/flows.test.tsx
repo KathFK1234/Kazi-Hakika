@@ -97,7 +97,7 @@ describe('password reset', () => {
       token: 'resettokenresettokenresettoken',
       password: 'a brand new passphrase',
     })
-    expect(window.location.hash).toBe('')
+    await waitFor(() => expect(window.location.hash).toBe(''))
   })
 
   it('explains a link without a token', async () => {

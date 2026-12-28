@@ -40,7 +40,7 @@ describe('invites', () => {
       'POST /api/auth/signup': { detail: 'Check your email.' },
     })
     expect(await screen.findByLabelText('Invite code')).toHaveValue('ABCDE-FGHJK')
-    expect(window.location.hash).toBe('')
+    await waitFor(() => expect(window.location.hash).toBe(''))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ invite_code: 'ABCDE-FGHJK' }))
   })

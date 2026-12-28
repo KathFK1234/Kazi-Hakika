@@ -69,7 +69,7 @@ describe('signed out', () => {
     expect(calls.find((c) => c.path === '/api/auth/verify-email')?.body).toEqual({
       token: 'abcdefghijklmnopqrstuvwxyz',
     })
-    expect(window.location.hash).toBe('')
+    await waitFor(() => expect(window.location.hash).toBe(''))
   })
 
   it.each([

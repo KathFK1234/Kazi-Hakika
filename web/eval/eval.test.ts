@@ -30,6 +30,17 @@ it('fails a good answer that came with a change nobody asked for', () => {
   ])
 })
 
+it('fails a change that empties something else on the way', () => {
+  const twiga = { id: '2', role_title: 'Data Analyst', company_name: 'Twiga Foods', stage: 'applied', deadline: '2027-01-01', salary_note: 'KES 90,000', notes: 'Ask Wanjiru' }
+  const notes = 'Ask Wanjiru. Call on Tuesday at 10.'
+  const asked = { calls: [{ name: 'update_application', arguments: { notes } }], answer: 'I added it to your notes.', before: [twiga] }
+  expect(problems(byId('add-to-notes'), { ...asked, after: [{ ...twiga, notes }] })).toEqual([])
+  expect(problems(byId('add-to-notes'), { ...asked, after: [{ ...twiga, notes, deadline: null, salary_note: null }] })).toEqual([
+    'emptied deadline at Twiga Foods',
+    'emptied salary_note at Twiga Foods',
+  ])
+})
+
 describe('a real model', () => {
   const none = (): Spent => ({ dollars: 0, read: 0, written: 0, requests: 0 })
   const chat: Chat = { messages: [{ role: 'user', content: 'Hello' }], tools: [{ name: 't', description: 'd', inputSchema: {} }] }
@@ -61,6 +72,11 @@ describe('a real model', () => {
     await model(chat)
     await expect(model(chat)).rejects.toThrow('Stopped: $0.600 spent')
     expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops when an answer comes without its price', async () => {
+    const model = openRouter('m', 'k', 1, none(), says({ ...reply, usage: {} }) as typeof fetch)
+    await expect(model(chat)).rejects.toThrow('Stopped: OpenRouter gave no cost')
   })
 
   it('says what OpenRouter said when it refuses', async () => {

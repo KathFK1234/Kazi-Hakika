@@ -68,6 +68,8 @@ export function openRouter(model: string, key: string, maxDollars: number, spent
     spent.dollars += data.usage?.cost ?? 0
     spent.read += data.usage?.prompt_tokens ?? 0
     spent.written += data.usage?.completion_tokens ?? 0
+    // Without a price the limit would never be reached.
+    if (answer.ok && data.usage?.cost === undefined) throw new Error('Stopped: OpenRouter gave no cost, so the limit could not be kept')
     const [choice] = data.choices ?? []
     if (!answer.ok || !choice?.message) throw new Error(`OpenRouter answered ${answer.status}: ${data.error?.message ?? 'no message'}`)
     const calls = choice.message.tool_calls ?? []

@@ -11,6 +11,7 @@ export type Role = {
   company_name: string
   stage: string
   deadline: string | null
+  salary_note: string | null
   notes: string
 }
 type Test = string | number | boolean | RegExp | ((value: unknown) => boolean)
@@ -39,7 +40,7 @@ export type Question = {
 
 export const TRACKED = [
   { role_title: 'Data Analyst', company_name: 'Twiga Foods', stage: 'applied', deadline: inDays(4), notes: 'Ask Wanjiru about the team' },
-  { role_title: 'Backend Engineer', company_name: 'Savanna Pay', stage: 'interview', notes: '' },
+  { role_title: 'Backend Engineer', company_name: 'Savanna Pay', stage: 'interview', salary_note: 'KES 250,000 a month', notes: '' },
   {
     role_title: 'QA Tester',
     company_name: 'Kilele Soft',

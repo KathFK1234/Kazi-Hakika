@@ -15,8 +15,16 @@ const WRITES = ['add_application', 'update_application']
 const same = (a: Role[], b: Role[]) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 const sorted = (roles: Role[]) =>
   roles
-    .map(({ id, role_title, company_name, stage, deadline, notes }) => [id, role_title, company_name, stage, deadline, notes])
+    .map(({ id, role_title, company_name, stage, deadline, salary_note, notes }) => [id, role_title, company_name, stage, deadline, salary_note, notes])
     .sort(([a], [b]) => String(a).localeCompare(String(b)))
+
+/** What a change emptied on the way: some AIs send null for all they leave alone. */
+const wiped = (before: Role[], after: Role[]) =>
+  before.flatMap((was) => {
+    const is = after.find(({ id }) => id === was.id)
+    if (!is) return [`the role at ${was.company_name}`]
+    return (['deadline', 'salary_note', 'notes'] as const).filter((f) => was[f] && !is[f]).map((f) => `${f} at ${was.company_name}`)
+  })
 
 function fits(value: unknown, test: unknown): boolean {
   if (typeof test === 'function') return (test as (v: unknown) => boolean)(value)
@@ -39,5 +47,7 @@ export function problems(question: Question, { calls, answer, before, after }: O
   for (const words of question.says) if (!words.test(answer)) wrong.push(`doesn't say ${words}`)
   for (const words of question.never ?? []) if (words.test(answer)) wrong.push(`says ${words}`)
   if (question.after ? !question.after(after) : !same(before, after)) wrong.push('the tracker is not as it should be')
+  // No question asks for anything to be removed.
+  if (question.after) wrong.push(...wiped(before, after).map((what) => `emptied ${what}`))
   return wrong
 }

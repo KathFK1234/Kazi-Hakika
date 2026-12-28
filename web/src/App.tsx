@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api, type Meta } from './api'
 import { AuthProvider } from './auth'
@@ -28,7 +28,11 @@ import { comeBackTo } from './comeBack'
 import { ConnectPage } from './pages/ConnectPage'
 import { ConnectedAppsPage } from './pages/ConnectedAppsPage'
 import { ConsentPage } from './pages/ConsentPage'
+import { Part } from './components/Part'
 import { useTitle } from './useTitle'
+
+// The chat and what it needs load only on /ask.
+const AskPage = lazy(() => import('./pages/AskPage'))
 
 const FALLBACK: Meta = { name: 'Kazi Hakika', tagline: 'verified roles, tracked your way.' }
 
@@ -41,7 +45,8 @@ function useMeta(): Meta {
         if (active) setMeta(m)
       },
       () => {
-        // Keep the fallback name; the page still works.
+        // Keep the fallback name; the page still works, with nothing optional.
+        if (active) setMeta({ ...FALLBACK, features: { dira: false, connector: false } })
       },
     )
     return () => {
@@ -171,6 +176,7 @@ export function AppRoutes() {
   const meta = useMeta()
   const dira = meta.features?.dira ?? false
   const connector = meta.features?.connector ?? false
+  const assistant = meta.features?.assistant ?? false
   const invite_only = meta.features?.invite_only ?? false
   const terms = meta.features?.terms ?? false
   const counts = meta.features?.counts ?? false
@@ -179,7 +185,7 @@ export function AppRoutes() {
   const tips = Boolean(links.tip_kenya || links.tip_international)
   useFocusMainOnNavigate()
   return (
-    <FeaturesContext.Provider value={{ dira, connector, invite_only, terms, counts, email }}>
+    <FeaturesContext.Provider value={{ dira, connector, assistant, invite_only, terms, counts, email }}>
     <LinksContext.Provider value={links}>
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -200,6 +206,9 @@ export function AppRoutes() {
           <Route path="/board/new" element={<RequireAuth><BoardPostPage /></RequireAuth>} />
           <Route path="/board/mine" element={<RequireAuth><MyPostsPage /></RequireAuth>} />
           <Route path="/check" element={<CheckerPage />} />
+          {(assistant || !meta.features) && (
+            <Route path="/ask" element={assistant ? <Part name="The chat"><AskPage /></Part> : <p aria-busy="true">Loading…</p>} />
+          )}
           <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />
           {dira && (
             <>

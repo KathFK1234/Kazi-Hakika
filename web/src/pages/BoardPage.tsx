@@ -8,6 +8,7 @@ import { FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
 import { dueLabel } from '../dates'
 import { errorMessage } from '../errors'
+import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
 const REASONS: { value: ReportReason; label: string }[] = [
@@ -22,6 +23,7 @@ const FILTER_KEYS = ['q', 'location', 'remote', 'due_within_days', 'verified_onl
 
 export function BoardPage() {
   useTitle('Board')
+  const { assistant } = useFeatures()
   const { me } = useAuth()
   const [params, setParams] = useSearchParams()
   const [roles, setRoles] = useState<BoardRole[]>([])
@@ -142,6 +144,11 @@ export function BoardPage() {
         <Link to="/check">Is this job real?</Link>, and anyone signed in can report one. A label is a guide, not a
         guarantee: never pay to apply.
       </p>
+      {assistant && (
+        <p>
+          <Link to="/ask">Ask about these roles in a chat</Link>
+        </p>
+      )}
 
       <form ref={form} className="filters" onSubmit={applyFilters} aria-label="Filter roles">
         <div className="filter-search">

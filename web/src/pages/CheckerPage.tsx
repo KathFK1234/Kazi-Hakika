@@ -4,7 +4,8 @@ import { api, type CheckerResult, type CheckInput } from '../api'
 import { CheckList } from '../components/Checks'
 import { Field, FormError } from '../components/Field'
 import { fieldError, formError, toProblem, type Problem } from '../errors'
-import { pausedText } from '../checks'
+import { pausedText, VERDICT_TITLE } from '../checks'
+import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
 const EMPTY: CheckInput = { url: null, text: '', company: '', agency: null }
@@ -12,14 +13,9 @@ const TEXT_MAX = 10_000
 const FIELDS = ['url', 'company', 'agency'] as const
 const orNull = (v: string) => (v.trim() === '' ? null : v)
 
-const VERDICT_TITLE = {
-  flagged: 'Likely a scam',
-  unverified: 'Not confirmed',
-  verified: 'Checks passed',
-} as const
-
 export function CheckerPage() {
   useTitle('Is this job real?')
+  const { assistant } = useFeatures()
   const [form, setForm] = useState<CheckInput>(EMPTY)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
@@ -56,6 +52,11 @@ export function CheckerPage() {
         Paste a job ad, its link, or both. We run the same automatic checks for everyone, with no account needed. We
         don't save what you paste.
       </p>
+      {assistant && (
+        <p>
+          <Link to="/ask">Or ask about it in a chat</Link>
+        </p>
+      )}
       <form onSubmit={submit} noValidate>
         <Field
           label="Link to the ad"

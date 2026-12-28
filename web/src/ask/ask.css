@@ -1,0 +1,38 @@
+/* AI Connect's own colours, set to the site's, so light and dark follow it. */
+.ask-page {
+  --aic-font: inherit;
+  --aic-ink: var(--text);
+  --aic-muted: var(--muted);
+  --aic-surface: var(--surface);
+  --aic-ground: var(--surface-2);
+  --aic-border: var(--border);
+  --aic-accent: var(--accent);
+  --aic-accent-ink: var(--accent-text);
+  --aic-focus: var(--focus);
+  --aic-field-edge: var(--control-border);
+  --aic-danger: var(--danger);
+  --aic-cyan: var(--accent);
+  --aic-cyan-faint: var(--surface-2);
+  --aic-halo: var(--surface-2);
+  --aic-radius: var(--radius);
+  --aic-inline-height: min(44rem, 78vh);
+  max-width: 48rem;
+}
+
+.ask-page a {
+  text-underline-offset: 0.15em;
+}
+
+.ask-notice {
+  margin: 0;
+  text-align: center;
+}
+
+/* Results are the site's own cards, inside the chat. */
+.ask-page .aic-results .verdict {
+  margin-top: 0.75rem;
+}
+
+.ask-page .aic-results .verdict p {
+  margin: 0.25rem 0;
+}

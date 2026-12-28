@@ -1,5 +1,11 @@
 import type { Check } from './api'
 
+export const VERDICT_TITLE = {
+  flagged: 'Likely a scam',
+  unverified: 'Not confirmed',
+  verified: 'Checks passed',
+} as const
+
 /** "3 warnings, 1 red flag", for a collapsed check list's summary. */
 export function checkSummary(checks: Check[]): string {
   const flags = checks.filter((c) => c.result === 'flag').length

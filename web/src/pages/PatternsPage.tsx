@@ -4,6 +4,7 @@ import { api, STAGE_LABELS, type PatternGroup, type Patterns } from '../api'
 import { FormError } from '../components/Field'
 import { errorMessage } from '../errors'
 import { useTitle } from '../useTitle'
+import { Loading } from '../components/Loading'
 
 const SOURCE_LABELS: Record<string, string> = { own: 'Roles you found', board: 'Roles from the board' }
 
@@ -14,7 +15,7 @@ export function PatternsPage() {
   useEffect(() => {
     api.patterns().then(setData, (e: unknown) => setError(errorMessage(e)))
   }, [])
-  if (data === null) return error ? <FormError message={error} /> : <p aria-busy="true">Loading…</p>
+  if (data === null) return error ? <FormError message={error} /> : <Loading />
   const min = data.min_group
 
   return (

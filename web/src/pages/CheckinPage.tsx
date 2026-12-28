@@ -7,6 +7,7 @@ import { formatDate } from '../dates'
 import { useFeatures } from '../features'
 import { errorMessage, fieldError, toProblem, type Problem } from '../errors'
 import { useTitle } from '../useTitle'
+import { Loading } from '../components/Loading'
 
 const PROMPTS = [
   { key: 'excited', label: 'What work excited you since last time?', max: 2000 },
@@ -52,7 +53,7 @@ export function CheckinPage() {
     }
   }
 
-  if (prompt === null) return error ? <FormError message={error} /> : <p aria-busy="true">Loading…</p>
+  if (prompt === null) return error ? <FormError message={error} /> : <Loading />
 
   if (prompt.checked_in_today) {
     return (

@@ -38,6 +38,11 @@
   --hill-4: #5a2a17;
   /* Over the page while a question waits, in both themes. */
   --veil: rgb(24 12 4 / 0.5);
+  /* How things move: a press, what appears, and the landing page's opening. */
+  --quick: 120ms;
+  --soft: 220ms;
+  --slow: 600ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --radius: 14px;
   color-scheme: light dark;
   font-family: 'Plus Jakarta Sans Variable', 'Jakarta Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -252,7 +257,9 @@ main:focus {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
   margin: 0;
   color: var(--muted);
   font-size: 1.35rem;
@@ -797,8 +804,9 @@ button,
   cursor: pointer;
   text-decoration: none;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+    background-color var(--soft) ease,
+    border-color var(--soft) ease,
+    transform var(--quick) ease;
   /* Large text on a narrow phone: a long word breaks rather than spill out. */
   max-width: 100%;
   overflow-wrap: break-word;
@@ -807,6 +815,11 @@ button,
 /* The chat's buttons have hover colours of their own. */
 :is(button, .button):not(:disabled, .primary, .link, [class*='aic-']):hover {
   background: var(--surface-2);
+}
+
+/* A press is felt. */
+:is(button, .button):not(:disabled, [class*='aic-']):active {
+  transform: scale(0.97);
 }
 
 h1,
@@ -1253,7 +1266,7 @@ input[type='radio'] {
   border: solid var(--muted);
   border-width: 0 2px 2px 0;
   transform: rotate(-45deg);
-  transition: transform 0.2s ease-out;
+  transition: transform var(--soft) var(--ease);
 }
 
 .stage-group h2 button[aria-expanded='true']::after {
@@ -1273,7 +1286,7 @@ input[type='radio'] {
 .stage-group ul:not([hidden]) {
   display: grid;
   gap: 0.5rem;
-  animation: appear 0.2s ease-out;
+  animation: appear var(--soft) var(--ease);
 }
 
 .count {
@@ -1640,14 +1653,44 @@ input[type='radio'] {
     transition: none !important;
     animation: none !important;
   }
+
+  /* A sun that stands still says nothing: the words do. */
+  .loading-words {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
 }
 
 /* What appears comes in softly: a page, what is unfolded, a message, a card in
    its new place. Only how it is painted changes, so nothing moves around it. */
+/* From faint, not from nothing: there from the first frame. */
 @keyframes appear {
   from {
-    opacity: 0;
+    opacity: 0.25;
     transform: translateY(6px);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: rotate(-70deg) scale(0.6);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0.4;
+    transform: translateY(-8px) scale(0.98);
   }
 }
 
@@ -1657,11 +1700,11 @@ input[type='radio'] {
   }
 }
 
-main > *,
+main > :not(.landing, .loading),
 details[open] > :not(summary),
 .report-form,
 :is(.form-error, .notice, .banner) {
-  animation: appear 0.2s ease-out;
+  animation: appear var(--soft) var(--ease);
 }
 
 /* The person: a letter or a figure in a circle */
@@ -1814,7 +1857,9 @@ details[open] > :not(summary),
   color: var(--accent);
 }
 
+/* Room for two lines from the start: what is due comes a moment later. */
 .home-top .lead {
+  min-height: 3.3em;
   overflow-wrap: anywhere;
 }
 
@@ -1841,7 +1886,7 @@ details[open] > :not(summary),
 
 .home-more > * {
   min-width: 0;
-  animation: appear 0.2s ease-out;
+  animation: appear var(--soft) var(--ease);
 }
 
 .home-more h2 {
@@ -1995,6 +2040,128 @@ details[open] > :not(summary),
   }
 }
 
+/* A message slides in from above, where it is. */
+p[role='status']:not(.visually-hidden, .count-line, :empty) {
+  animation: settle var(--soft) var(--ease);
+}
+
+.theme-switch.turned .icon {
+  animation: turn var(--soft) var(--ease);
+}
+
+/* A role in its new stage, whose mark fills. */
+.settles {
+  animation: settle var(--soft) var(--ease);
+}
+
+.received h2 .stage-mark {
+  animation: pop var(--soft) var(--ease);
+}
+
+/* Results come one after the other. */
+.verdict .check-result > [aria-hidden] {
+  display: inline-block;
+  animation: pop var(--soft) var(--ease) backwards;
+}
+
+.verdict .check-item:nth-child(2) .check-result > [aria-hidden] {
+  animation-delay: 50ms;
+}
+
+.verdict .check-item:nth-child(3) .check-result > [aria-hidden] {
+  animation-delay: 100ms;
+}
+
+.verdict .check-item:nth-child(n + 4) .check-result > [aria-hidden] {
+  animation-delay: 150ms;
+}
+
+.standing-count {
+  animation: settle var(--soft) var(--ease);
+}
+
+/* On its way. Nothing shows for the first moment, so quick answers don't
+   flicker; the place is kept from the start. */
+.loading {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin: 3rem 0;
+  color: var(--muted);
+  animation: fade var(--soft) var(--ease) 300ms backwards;
+}
+
+.loading-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sunrise {
+  width: 4rem;
+  height: 2.5rem;
+}
+
+.sunrise-sun {
+  fill: var(--hill-1);
+  animation: sun-up 1.1s ease-in-out infinite alternate;
+}
+
+.sunrise-hill {
+  fill: var(--hill-3);
+}
+
+@keyframes sun-up {
+  from {
+    opacity: 0.35;
+    transform: translateY(13px);
+  }
+}
+
+.splash .sunrise {
+  animation: fade var(--soft) var(--ease) 300ms backwards;
+}
+
+.waiting {
+  display: grid;
+  gap: 0.75rem;
+  animation: fade var(--soft) var(--ease) 300ms backwards;
+}
+
+.waiting span {
+  border-radius: 20px;
+  background: var(--surface-2);
+}
+
+.waiting-roles span {
+  height: 9.5rem;
+}
+
+.waiting-stages {
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  margin-top: 1rem;
+}
+
+.waiting-stages span {
+  height: 18rem;
+}
+
+.waiting-stages span:nth-child(n + 3) {
+  opacity: 0.6;
+}
+
+.waiting-counts {
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  margin-top: 2.6rem;
+}
+
+.waiting-counts span {
+  height: 6.25rem;
+}
+
 /* Asking before something that can't be undone */
 dialog.ask {
   width: min(26rem, 100vw - 2rem);
@@ -2007,12 +2174,12 @@ dialog.ask {
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 24px 64px var(--veil);
-  animation: appear 0.2s ease-out;
+  animation: appear var(--soft) var(--ease);
 }
 
 dialog.ask::backdrop {
   background: var(--veil);
-  animation: fade 0.2s ease-out;
+  animation: fade var(--soft) var(--ease);
 }
 
 dialog.ask > div {
@@ -2400,20 +2567,69 @@ dialog.ask button {
   }
 }
 
-/* A slow, small rise as each idea comes into view. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    :is(.idea, .yours) > * {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
-    }
+/* The opening rises once, never from nothing: it can be read from its first
+   frame, and counts as painted then. */
+.hero-text > * {
+  animation: rise var(--slow) var(--ease) backwards;
+}
+
+.hero-text > :nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.hero-text > :nth-child(3) {
+  animation-delay: 120ms;
+}
+
+/* The sun goes down as the page is scrolled, and the hills a little. */
+@supports (animation-timeline: scroll()) {
+  .hills-sun {
+    animation: sink linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 100vh;
+    --sink: 9rem;
   }
+
+  .hills svg {
+    animation: sink linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 100vh;
+    --sink: 1.5rem;
+  }
+}
+
+/* What is scrolled to comes in, once (motion.ts). */
+.arrived {
+  animation: rise var(--slow) var(--ease);
+}
+
+.arrived > :is(.picture-card, .picture-ad, .picture-verdict) {
+  animation: rise var(--slow) var(--ease) backwards;
+}
+
+.arrived > :nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.arrived > :nth-child(3) {
+  animation-delay: 180ms;
+}
+
+/* The example check comes to its verdict. */
+.arrived .picture-sign {
+  animation: pop var(--soft) var(--ease) 400ms backwards;
 }
 
 @keyframes rise {
   from {
-    transform: translateY(3rem);
+    opacity: 0.25;
+    transform: translateY(1.1rem);
+  }
+}
+
+@keyframes sink {
+  to {
+    transform: translateY(var(--sink));
   }
 }
 

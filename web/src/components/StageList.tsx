@@ -8,6 +8,8 @@ import { StageMark } from './StageMark'
 
 type Props = {
   apps: Application[]
+  /** The one just moved, which settles where it went. */
+  moved: string | null
   /** The one stage shown, or null for all of them. */
   only: Stage | null
   onOnly: (stage: Stage | null) => void
@@ -17,7 +19,7 @@ type Props = {
 }
 
 /** The tracker as a list, grouped by how far each role is. */
-export function StageList({ apps, only, onOnly, folded, onFold, onMove }: Props) {
+export function StageList({ apps, moved, only, onOnly, folded, onFold, onMove }: Props) {
   const inStage = (stage: Stage) => apps.filter((a) => a.stage === stage)
   // On a phone the chosen one may be past the edge.
   const filter = useRef<HTMLDivElement>(null)
@@ -45,7 +47,7 @@ export function StageList({ apps, only, onOnly, folded, onFold, onMove }: Props)
           </>
         )
         return (
-          <section key={stage} className="stage-group" aria-labelledby={`group-${stage}`}>
+          <section key={stage} className={group.some((a) => a.id === moved) ? 'stage-group received' : 'stage-group'} aria-labelledby={`group-${stage}`}>
             <h2 id={`group-${stage}`}>
               {only === null && group.length > 0 ? (
                 <button type="button" aria-expanded={open} aria-controls={`rows-${stage}`} onClick={() => onFold(stage)}>
@@ -65,7 +67,7 @@ export function StageList({ apps, only, onOnly, folded, onFold, onMove }: Props)
             )}
             <ul id={`rows-${stage}`} hidden={!open || group.length === 0}>
               {group.map((a) => (
-                <li key={a.id} className="row">
+                <li key={a.id} className={a.id === moved ? 'row settles' : 'row'}>
                   <div className="row-name">
                     <Link to={`/applications/${a.id}`} className="card-title">
                       {a.role_title}

@@ -4,6 +4,7 @@ import { listAll, STAGE_LABELS, STAGES, type Application, type Stage } from '../
 import { useAuth } from '../auth-context'
 import { FormError } from '../components/Field'
 import { Hills } from '../components/Hills'
+import { Waiting } from '../components/Loading'
 import { StageMark } from '../components/StageMark'
 import { daysUntil, dueLabel, dueSoon } from '../dates'
 import { errorMessage } from '../errors'
@@ -84,6 +85,7 @@ export function HomePage() {
             </button>
           </div>
         )}
+        {!apps && !error && <Waiting shape="counts" count={5} />}
         {apps && (apps.length > 0 ? <Standing apps={apps} due={due} /> : <FirstDay />)}
       </div>
     </div>

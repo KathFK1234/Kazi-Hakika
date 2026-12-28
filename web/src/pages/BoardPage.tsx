@@ -10,6 +10,7 @@ import { dueLabel } from '../dates'
 import { errorMessage } from '../errors'
 import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
+import { Waiting } from '../components/Loading'
 
 const REASONS: { value: ReportReason; label: string }[] = [
   { value: 'fee', label: 'It asks for money' },
@@ -193,6 +194,7 @@ export function BoardPage() {
             {loading && roles.length === 0 ? 'Loading roles…' : total !== null && `${total} role${total === 1 ? '' : 's'}`}
           </p>
 
+          {loading && roles.length === 0 && <Waiting shape="roles" count={3} />}
           {!loading && roles.length === 0 && !error && (
             <div className="empty">
               <p>{params.get('q') || moreActive ? 'No roles match your search.' : 'No roles on the board yet.'}</p>

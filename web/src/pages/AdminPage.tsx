@@ -12,6 +12,7 @@ import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
 import { RoleMeta } from './BoardPage'
 import { chunkCsv } from '../csv'
+import { Loading } from '../components/Loading'
 
 type Action = 'approve' | 'hide' | 'restore'
 
@@ -75,7 +76,7 @@ export function AdminPage() {
       <h1>Moderation</h1>
       <FormError message={error} />
       {notice && <p role="status">{notice}</p>}
-      {queue === null && !error && <p aria-busy="true">Loading…</p>}
+      {queue === null && !error && <Loading />}
       {queue && (
         <>
           <QueueSection title="Waiting for review" roles={queue.pending} actions={['approve', 'hide']} onAct={act} />

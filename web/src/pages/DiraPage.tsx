@@ -8,6 +8,7 @@ import { formatDate } from '../dates'
 import { errorMessage } from '../errors'
 import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
+import { Loading } from '../components/Loading'
 
 const FIELDS: { key: keyof Checkin; label: string }[] = [
   { key: 'ideal_role', label: 'Aiming for' },
@@ -41,7 +42,7 @@ export function DiraPage() {
     }
   }
 
-  if (data === null) return error ? <FormError message={error} /> : <p aria-busy="true">Loading…</p>
+  if (data === null) return error ? <FormError message={error} /> : <Loading />
   const { settings, checkins, week } = data
 
   return (

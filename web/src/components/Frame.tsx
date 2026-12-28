@@ -1,7 +1,8 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import type { Meta } from '../api'
 import { useAuth } from '../auth-context'
+import { move } from '../motion'
 import { isSlim, setSlim } from '../pane'
 import { useFeatures } from '../features'
 import { Avatar } from './Avatar'
@@ -73,10 +74,21 @@ export function Pane({ meta, dira, admin }: { meta: Meta; dira: boolean; admin: 
   const [hushed, setHushed] = useState(false)
   const handle = me?.handle_chosen ? me.handle : null
 
+  // Folded or not, the page takes its new width at once and slides there.
+  const from = useRef<number | null>(null)
+  const main = () => document.getElementById('main')
   function fold() {
+    from.current = main()?.getBoundingClientRect().left ?? null
     setSlim(!slim)
     setSlimState(!slim)
   }
+
+  useLayoutEffect(() => {
+    if (from.current === null) return
+    const by = from.current - (main()?.getBoundingClientRect().left ?? 0)
+    from.current = null
+    move(main(), [{ transform: `translateX(${by}px)` }, { transform: 'none' }])
+  }, [slim])
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'Escape') setHushed(true)

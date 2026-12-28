@@ -13,6 +13,7 @@ import { formatDate } from '../dates'
 import { useFeatures } from '../features'
 import { parseTags } from '../tags'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
+import { Loading } from '../components/Loading'
 
 const EMPTY: ApplicationInput = {
   role_title: '',
@@ -143,7 +144,7 @@ export function ApplicationPage() {
     )
   }
 
-  if (!loaded) return <p aria-busy="true">Loading…</p>
+  if (!loaded) return <Loading />
   if (!isNew && !detail) {
     return (
       <section>

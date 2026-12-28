@@ -9,6 +9,7 @@ import { JobLink } from '../components/JobLink'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { useTitle } from '../useTitle'
 import { RoleMeta } from './BoardPage'
+import { Loading } from '../components/Loading'
 
 const EMPTY: BoardPostInput = {
   title: '',
@@ -247,7 +248,7 @@ export function MyPostsPage() {
       <h1>My posts</h1>
       <FormError message={error} />
       {notice && <p role="status">{notice}</p>}
-      {posts === null && !error && <p aria-busy="true">Loading…</p>}
+      {posts === null && !error && <Loading />}
       {posts?.length === 0 && (
         <div className="empty">
           <p>You haven't shared any roles yet.</p>

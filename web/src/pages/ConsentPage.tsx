@@ -7,6 +7,7 @@ import { errorMessage } from '../errors'
 import { leaveTo } from '../leave'
 import { useSettled } from '../useSettled'
 import { useTitle } from '../useTitle'
+import { Loading } from '../components/Loading'
 
 const NAMES = [
   'client_id',
@@ -77,7 +78,7 @@ function Request({ search }: { search: string }) {
 
   if (!params) return <CantConnect problem={{ message: 'The app sent a request we could not read.', returnTo: null }} />
   if (problem) return <CantConnect problem={problem} />
-  if (!info) return <p aria-busy="true">Loading…</p>
+  if (!info) return <Loading />
   return <Consent info={info} params={params} />
 }
 

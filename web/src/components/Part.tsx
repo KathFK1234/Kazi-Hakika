@@ -1,5 +1,6 @@
 import { Component, Suspense, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Loading } from './Loading'
 
 /** A part of the site that loads by itself. If it breaks, the rest still works.
  * `heading`: h1 when it is the whole page. */
@@ -26,6 +27,6 @@ export class Part extends Component<{ name: string; heading?: 'h1' | 'h2'; child
         </section>
       )
     }
-    return <Suspense fallback={<p aria-busy="true">Loading…</p>}>{children}</Suspense>
+    return <Suspense fallback={<Loading />}>{children}</Suspense>
   }
 }

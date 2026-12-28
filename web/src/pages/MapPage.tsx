@@ -7,6 +7,7 @@ import { formatDate } from '../dates'
 import { errorMessage } from '../errors'
 import { addNode, changeNode, compare, KIND_LABELS, LABEL_MAX, link, linked, removeNode, tidy } from '../map'
 import { useTitle } from '../useTitle'
+import { Loading } from '../components/Loading'
 
 // The drawing library is big and only this page needs it, and only if opened.
 const MapCanvas = lazy(() => import('../components/MapCanvas'))
@@ -43,7 +44,7 @@ export function MapPage() {
     }
   }
 
-  if (data === null) return error ? <FormError message={error} /> : <p aria-busy="true">Loading…</p>
+  if (data === null) return error ? <FormError message={error} /> : <Loading />
 
   return (
     <div className="dira career-map">
@@ -263,7 +264,7 @@ function Editor({
       {view === 'map' ? (
         <>
           <p className="hint">A picture of the list. Move it with a finger or the mouse, and zoom with the buttons.</p>
-          <Suspense fallback={<p aria-busy="true">Drawing…</p>}>
+          <Suspense fallback={<Loading>Drawing…</Loading>}>
             <MapCanvas
               map={draft}
               onMove={(id, x, y) => edit(changeNode(draft, id, { x, y }), 'Moved. Save to keep it there.')}
@@ -569,7 +570,7 @@ function Snapshots({ data, onDeleted }: { data: MapOverview; onDeleted: (id: str
               </div>
             ))}
           </div>
-          {before && after ? <Comparison before={before} after={after} /> : !error && <p aria-busy="true">Loading…</p>}
+          {before && after ? <Comparison before={before} after={after} /> : !error && <Loading />}
         </>
       )}
       <details>
@@ -627,7 +628,7 @@ function Comparison({ before, after }: { before: MapContents; after: MapContents
         {drawn ? 'Hide the picture' : 'Show as a picture'}
       </button>
       {drawn && (
-        <Suspense fallback={<p aria-busy="true">Drawing…</p>}>
+        <Suspense fallback={<Loading>Drawing…</Loading>}>
           <MapCanvas map={both} changes={changes} />
         </Suspense>
       )}

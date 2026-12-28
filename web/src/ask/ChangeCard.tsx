@@ -2,6 +2,7 @@ import type { ToolCall } from '@tensorpass/aiconnect'
 import { useEffect, useState } from 'react'
 import { api, STAGE_LABELS, type ApplicationDetail, type Stage } from '../api'
 import { formatDate } from '../dates'
+import { Loading } from '../components/Loading'
 
 // In the order the card shows them. Anything else a call holds is shown by its
 // own name, so nothing is approved unseen.
@@ -68,7 +69,7 @@ function Update({ args }: { args: Record<string, unknown> }) {
     }
   }, [id])
 
-  if (now === undefined) return <p aria-busy="true">Looking up the role…</p>
+  if (now === undefined) return <Loading>Looking up the role…</Loading>
   if (now === null) {
     return <p role="alert">We couldn&apos;t find this role in your tracker, so decline this and check there.</p>
   }

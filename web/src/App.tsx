@@ -32,6 +32,7 @@ import { ConnectedAppsPage } from './pages/ConnectedAppsPage'
 import { ConsentPage } from './pages/ConsentPage'
 import { Part } from './components/Part'
 import { useTitle } from './useTitle'
+import { Loading, Sunrise } from './components/Loading'
 
 // The chat and what it needs load only on /ask.
 const AskPage = lazy(() => import('./pages/AskPage'))
@@ -83,7 +84,7 @@ function useMeta(): { meta: Meta } & MetaState {
 function RequireAuth({ children, comeBack = false }: { children: ReactNode; comeBack?: boolean }) {
   const { me, loading, unsure } = useAuth()
   const { pathname, search } = useLocation()
-  if (loading) return <p aria-busy="true">Loading…</p>
+  if (loading) return <Loading />
   if (unsure) return <Unsure />
   if (!me) return <Navigate to="/login" replace state={comeBack ? { from: pathname + search } : null} />
   return children
@@ -92,7 +93,7 @@ function RequireAuth({ children, comeBack = false }: { children: ReactNode; come
 /** "/" is their own Home when signed in, and the landing page otherwise. */
 function Home() {
   const { me, loading, unsure } = useAuth()
-  if (loading) return <p aria-busy="true">Loading…</p>
+  if (loading) return <Loading />
   if (unsure) return <Unsure />
   return me ? <HomePage /> : <LandingPage />
 }
@@ -100,7 +101,7 @@ function Home() {
 function GuestOnly({ children }: { children: ReactNode }) {
   const { me, loading, unsure } = useAuth()
   const { state } = useLocation()
-  if (loading) return <p aria-busy="true">Loading…</p>
+  if (loading) return <Loading />
   if (unsure) return <Unsure />
   if (me) return <Navigate to={comeBackTo(state)} replace />
   return children
@@ -171,9 +172,10 @@ export function AppRoutes() {
         Skip to content
       </a>
       {loading ? (
-        <p className="splash" aria-hidden="true">
+        <div className="splash" aria-hidden="true">
           {meta.name}
-        </p>
+          <Sunrise />
+        </div>
       ) : me ? (
         <Pane meta={meta} dira={dira} admin={me.is_admin} />
       ) : (

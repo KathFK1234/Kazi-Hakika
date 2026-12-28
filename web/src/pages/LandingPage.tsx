@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { STAGE_LABELS, type Stage } from '../api'
 import { Hills } from '../components/Hills'
 import { StageMark } from '../components/StageMark'
 import { useFeatures, useMetaState } from '../features'
+import { useArrivals } from '../motion'
 import { useTitle } from '../useTitle'
 
 // What signed-out visitors see at /. One idea per screen; the rest is folded
@@ -20,8 +21,10 @@ export function LandingPage() {
   const { dira, connector } = useFeatures()
   const known = useMetaState().state === 'ready'
   useTitle('Job application tracker')
+  const page = useRef<HTMLDivElement>(null)
+  useArrivals(page, '.idea > *, .yours, .more-to-know')
   return (
-    <div className="landing">
+    <div className="landing" ref={page}>
       <section className="hero" aria-labelledby="hero-title">
         <Hills />
         <div className="hero-text">

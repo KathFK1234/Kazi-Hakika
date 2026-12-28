@@ -8,6 +8,7 @@ import { formatDate, todayIso } from '../dates'
 import { WhenKnown } from '../components/WhenKnown'
 import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
+import { Loading } from '../components/Loading'
 
 // A moment, shown as the day it was here (its first 10 letters are the UTC day).
 const day = (iso: string) => formatDate(todayIso(new Date(iso)))
@@ -49,7 +50,7 @@ export function ConnectedAppsPage() {
       <p>AI apps you have allowed into your account. Disconnecting one ends its access straight away.</p>
       <FormError message={error} />
       {notice && <p role="status">{notice}</p>}
-      {apps === null && !error && <p aria-busy="true">Loading…</p>}
+      {apps === null && !error && <Loading />}
       {apps?.length === 0 && (
         <WhenKnown>
           <p className="empty">

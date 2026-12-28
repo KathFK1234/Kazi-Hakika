@@ -11,6 +11,7 @@ import { StageList } from '../components/StageList'
 import { StageMark } from '../components/StageMark'
 import { errorMessage } from '../errors'
 import { daysUntil, dueLabel, dueSoon } from '../dates'
+import { Waiting } from '../components/Loading'
 
 type View = 'board' | 'list'
 const VIEW_KEY = 'kazi.view'
@@ -61,6 +62,8 @@ export function TrackerPage() {
 
   const [announcement, setAnnouncement] = useState('')
   const [showClosed, setShowClosed] = useState(false)
+  // Just moved: it settles where it went, and that stage's mark fills.
+  const [moved, setMoved] = useState<string | null>(null)
   const [folded, setFolded] = useState<ReadonlySet<Stage>>(() => new Set(CLOSED))
   const { dira } = useFeatures()
   // A role just moved to Rejected (Dira on): offer one optional learning prompt.
@@ -91,6 +94,7 @@ export function TrackerPage() {
     // A card never vanishes from under the hand that moved it.
     if (CLOSED.includes(stage)) setShowClosed(true)
     setFolded((was) => new Set([...was].filter((s) => s !== stage)))
+    setMoved(id)
     setStage(stage)
     setError(null)
     try {
@@ -127,28 +131,46 @@ export function TrackerPage() {
     setFolded((was) => new Set(was.has(stage) ? [...was].filter((s) => s !== stage) : [...was, stage]))
   }
 
+  const toolbar = (
+    <div className="toolbar">
+      <h1>My applications</h1>
+      <div className="toolbar-actions">
+        <div className="segmented" role="group" aria-label="View">
+          <button aria-pressed={view === 'board'} onClick={() => choose('board')}>
+            Board
+          </button>
+          <button aria-pressed={view === 'list'} onClick={() => choose('list')}>
+            List
+          </button>
+        </div>
+        <Link className="button primary" to="/applications/new">
+          + Add role
+        </Link>
+      </div>
+    </div>
+  )
+
   if (apps === null) {
-    return error ? <FormError message={error} /> : <p aria-busy="true">Loading your tracker…</p>
+    return (
+      <div className="tracker">
+        {toolbar}
+        {error ? (
+          <FormError message={error} />
+        ) : (
+          <>
+            <p className="visually-hidden" aria-busy="true">
+              Loading your tracker…
+            </p>
+            <Waiting shape={view === 'board' ? 'stages' : 'roles'} count={view === 'board' ? 5 : 3} />
+          </>
+        )}
+      </div>
+    )
   }
 
   return (
     <div className="tracker">
-      <div className="toolbar">
-        <h1>My applications</h1>
-        <div className="toolbar-actions">
-          <div className="segmented" role="group" aria-label="View">
-            <button aria-pressed={view === 'board'} onClick={() => choose('board')}>
-              Board
-            </button>
-            <button aria-pressed={view === 'list'} onClick={() => choose('list')}>
-              List
-            </button>
-          </div>
-          <Link className="button primary" to="/applications/new">
-            + Add role
-          </Link>
-        </div>
-      </div>
+      {toolbar}
       <FormError message={error} />
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
@@ -175,9 +197,9 @@ export function TrackerPage() {
             </Link>
           </div>
         ) : view === 'board' ? (
-          <Board apps={apps} onMove={moveTo} showClosed={showClosed} onShowClosed={setShowClosed} />
+          <Board apps={apps} moved={moved} onMove={moveTo} showClosed={showClosed} onShowClosed={setShowClosed} />
         ) : (
-          <StageList apps={apps} only={only} onOnly={showOnly} folded={folded} onFold={fold} onMove={moveTo} />
+          <StageList apps={apps} moved={moved} only={only} onOnly={showOnly} folded={folded} onFold={fold} onMove={moveTo} />
         )}
       </div>
     </div>
@@ -209,11 +231,13 @@ function DuePanel({ apps }: { apps: Application[] }) {
 
 function Board({
   apps,
+  moved,
   onMove,
   showClosed,
   onShowClosed,
 }: {
   apps: Application[]
+  moved: string | null
   onMove: Move
   showClosed: boolean
   onShowClosed: (show: boolean) => void
@@ -239,7 +263,7 @@ function Board({
         {(showClosed ? STAGES : OPEN).map((stage) => (
           <section
             key={stage}
-            className={`column${over === stage ? ' drop-target' : ''}`}
+            className={`column${over === stage ? ' drop-target' : ''}${byStage[stage].some((a) => a.id === moved) ? ' received' : ''}`}
             aria-labelledby={`col-${stage}`}
             onDragOver={(e) => {
               e.preventDefault()
@@ -256,7 +280,7 @@ function Board({
               {byStage[stage].map((a) => (
                 <li
                   key={a.id}
-                  className="card"
+                  className={a.id === moved ? 'card settles' : 'card'}
                   draggable
                   onDragStart={(e) => {
                     e.dataTransfer.setData('text/plain', a.id)

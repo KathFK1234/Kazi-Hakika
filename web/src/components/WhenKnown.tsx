@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useMetaState } from '../features'
 import { useTitle } from '../useTitle'
+import { Loading } from './Loading'
 
 /** For words that depend on what is switched on: nothing is claimed until the
  *  server has said so, and if it can't be asked, that is what we say.
@@ -8,7 +9,7 @@ import { useTitle } from '../useTitle'
 export function WhenKnown({ children, page = false, ifFailed }: { children: ReactNode; page?: boolean; ifFailed?: ReactNode }) {
   const { state, retry } = useMetaState()
   if (state === 'ready') return children
-  if (state === 'loading') return <p aria-busy="true">Loading…</p>
+  if (state === 'loading') return <Loading />
   const Heading = page ? 'h1' : 'h2'
   return (
     <>

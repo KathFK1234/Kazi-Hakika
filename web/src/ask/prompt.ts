@@ -29,7 +29,7 @@ ${ABOUT_CHECKS}
 ${HONEST}`
 
 export const SUGGESTIONS = [
-  'Which remote roles are open now?',
+  'Which roles are open now?',
   'Is this job ad real?',
   'Ni kazi zipi ziko wazi sasa?',
 ]

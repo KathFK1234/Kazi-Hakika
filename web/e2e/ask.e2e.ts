@@ -90,8 +90,8 @@ describe.concurrent('the chat on /ask', () => {
   it('works with the keyboard alone', async () => {
     await visit({}, async ({ page }) => {
       const focused = () => page.evaluate(() => (document.activeElement === document.body ? '' : (document.activeElement?.textContent ?? '')))
-      for (let i = 0; i < 30 && !(await focused()).includes('Which remote roles'); i += 1) await page.keyboard.press('Tab')
-      expect(await focused()).toContain('Which remote roles are open now?')
+      for (let i = 0; i < 30 && !(await focused()).includes('Which roles'); i += 1) await page.keyboard.press('Tab')
+      expect(await focused()).toContain('Which roles are open now?')
       await page.keyboard.press('Enter')
       await answered(page)
       // The question box has the focus again, and the links come before it.

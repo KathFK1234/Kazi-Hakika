@@ -1,0 +1,9 @@
+[
+ {"tool":"search_board","args":{},"expect":"results"},
+ {"tool":"search_board","args":{"query":"analyst","due_within_days":30,"limit":5},"expect":"results"},
+ {"tool":"search_board","args":{"query":"astronaut"},"expect":"results"},
+ {"tool":"search_board","args":{"limit":5000},"expect":"error"},
+ {"tool":"check_job","args":{"text":"Pay KES 500 registration fee to get this job"},"expect":"results"},
+ {"tool":"check_job","args":{"url":"https://jobs.acme.example/roles/42","company":"Acme"},"expect":"results"},
+ {"tool":"check_job","args":{},"expect":"error"}
+]

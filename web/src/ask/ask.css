@@ -36,3 +36,35 @@
 .ask-page .aic-results .verdict p {
   margin: 0.25rem 0;
 }
+
+/* An approval card: each field, and what it was. */
+.change {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.change dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.change dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.change-from,
+.change-to {
+  display: block;
+}
+
+.change-to {
+  font-weight: 600;
+}
+
+.change-side {
+  color: var(--muted);
+  font-weight: 400;
+}

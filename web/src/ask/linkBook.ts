@@ -22,6 +22,8 @@ function addressesIn(text: string): string[] {
 }
 
 export type Found = { roles: { job_url: string }[]; message?: string }
+type Linked = { job_url: string | null }
+type Tracked = { applications?: Linked[]; application?: Linked }
 export type Checked = CheckerResult & { checked_site: string | null }
 
 /** A tool's result as data, or null if it isn't one (a failure, say). */
@@ -37,7 +39,7 @@ export function resultData<T>(result: string | null): T | null {
 
 /**
  * The links of one conversation. A check may open only an address the visitor
- * typed or the board returned: an ad with instructions planted in it could
+ * typed, or the board or their tracker returned: an ad with instructions planted in it could
  * otherwise have the AI put what was said here into an address, and our server
  * would visit it. A link a check flagged is never opened from the chat, even if
  * the board had returned it.
@@ -68,6 +70,9 @@ export class LinkBook {
   readResult(tool: string, args: Record<string, unknown>, result: string | null): void {
     if (tool === 'search_board') {
       for (const role of resultData<Found>(result)?.roles ?? []) this.add(role.job_url)
+    } else if (tool.endsWith('_application') || tool.endsWith('_applications') || tool === 'upcoming_deadlines') {
+      const mine = resultData<Tracked>(result)
+      for (const app of [...(mine?.applications ?? []), mine?.application]) if (app?.job_url) this.add(app.job_url)
     } else if (tool === 'check_job' && typeof args.url === 'string') {
       const page = pageOf(args.url)
       // For good: the same link checked again without the ad's text can pass.

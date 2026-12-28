@@ -92,11 +92,15 @@ What keeps it safe, as the AI can be wrong or misled by a planted ad:
 
 The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answers a day and TensorPass's sign-in. It is empty for now; the visitor's own account works without it.
 
-To try it with a scripted AI, made-up roles and no cost, build the frontend, then run the browser tests against a scratch site (they need Google Chrome):
+A second chat, on the person's own tracker, is built but in no production build yet: it waits for AI Connect 0.1.28, which clears the conversation when someone signs out. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role. Those two show a card with the old and the new value and wait for the person's approval; the server refuses such a call without its key, and a repeated copy of one changes nothing. Free answers are off in it, always, because their models may learn from what they are sent.
+
+To try both with a scripted AI, made-up roles and no cost, make a trial build, then run the browser tests against a scratch site (they need Google Chrome):
 
 ```bash
+(cd web && npm run build -- --mode trial)
 TEST_ADMIN_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres python -m tests.ask_site 8123 &
 (cd web && npm run test:e2e)
+(cd web && npm run build)   # back to the usual build
 ```
 
 ### Privacy model

@@ -1,19 +1,33 @@
 import { toolError, type ToolSource } from '@tensorpass/aiconnect'
+import { currentCsrfToken } from '../api'
 import type { LinkBook } from './linkBook'
 
 export const ENDPOINT = '/api/assistant/public/mcp'
+export const TRACKER_ENDPOINT = '/api/assistant/mcp'
 
 export const NOT_THEIR_LINK =
   "That address wasn't typed by the person or found on the board, so it wasn't opened. Check the ad's text " +
   'without it, or ask them to paste the link themselves.'
 
-/** The site's tools. The MCP client loads with the first question, not with the page. */
-export function boardTools(): ToolSource {
+export const boardTools = () => siteTools(ENDPOINT)
+
+/** The tracker's too, for the person signed in: sent as the site's own pages send. */
+export const trackerTools = () => siteTools(TRACKER_ENDPOINT, asThisPerson)
+
+export function asThisPerson(url: string | URL, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  headers.set('X-CSRF-Token', currentCsrfToken())
+  return fetch(url, { ...init, headers, credentials: 'same-origin' })
+}
+
+/** The MCP client loads with the first question, not with the page. */
+function siteTools(endpoint: string, send?: typeof asThisPerson): ToolSource {
   let source: Promise<ToolSource> | null = null
   const connected = () =>
     (source ??= import('@tensorpass/aiconnect/mcp').then(
       // announce: false keeps this address from TensorPass's own connector.
-      ({ McpToolSource }) => new McpToolSource(ENDPOINT, 'kazi-hakika-ask', { announce: false }),
+      ({ McpToolSource }) => 
+        new McpToolSource(endpoint, 'kazi-hakika-ask', { announce: false, ...(send && { fetch: send }) }),
       (error: unknown) => {
         source = null
         throw error

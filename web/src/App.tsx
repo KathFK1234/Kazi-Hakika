@@ -34,6 +34,12 @@ import { useTitle } from './useTitle'
 // The chat and what it needs load only on /ask.
 const AskPage = lazy(() => import('./pages/AskPage'))
 
+// The chat on the tracker is in no build but a trial one (`vite build --mode
+// trial`, for its browser tests). It waits for AI Connect 0.1.28: until then a
+// conversation stays in the tab after signing out, for whoever signs in next.
+const AskTrackerPage =
+  import.meta.env.MODE === 'production' ? null : lazy(() => import('./pages/AskTrackerPage'))
+
 const FALLBACK: Meta = { name: 'Kazi Hakika', tagline: 'verified roles, tracked your way.' }
 
 function useMeta(): Meta {
@@ -208,6 +214,9 @@ export function AppRoutes() {
           <Route path="/check" element={<CheckerPage />} />
           {(assistant || !meta.features) && (
             <Route path="/ask" element={assistant ? <Part name="The chat"><AskPage /></Part> : <p aria-busy="true">Loading…</p>} />
+          )}
+          {assistant && AskTrackerPage && (
+            <Route path="/ask/tracker" element={<RequireAuth><Part name="The chat"><AskTrackerPage /></Part></RequireAuth>} />
           )}
           <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />
           {dira && (

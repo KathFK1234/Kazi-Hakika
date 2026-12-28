@@ -1,5 +1,5 @@
 """The whole site with the chat on, for the browser tests (web/e2e): a
-throwaway database, a few roles, and no request to any other site.
+throwaway database, a few roles and people, and no request to any other site.
 
     TEST_ADMIN_DATABASE_URL=... python -m tests.ask_site 8123
 """
@@ -7,19 +7,26 @@ throwaway database, a few roles, and no request to any other site.
 import sys
 
 import uvicorn
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db import make_engine
 from app.main import create_app
+from app.services.email import EmailMessage, Mailer
+from app.services.ratelimit import RateLimiter
 from tests.conftest import database_urls, make_settings
 from tests.factories import make_board_role
+from tests.helpers import signup
 from tests.test_board import fake_fetcher
 
 ROLES = (
     ("Data Analyst", "https://jobs.acme.example/roles/42"),
     ("Remote Support Agent", "https://jobs.acme.example/roles/43"),
 )
+
+# <handle>@example.com, with tests.helpers.PASSWORD; one per test that writes.
+PEOPLE = ("asha", "brian", "chebet", "dalmas", "esther", "fatuma")
 
 
 def main(port: int) -> None:
@@ -35,6 +42,12 @@ def main(port: int) -> None:
         app = create_app(settings)
         app.state.sessionmaker = sessionmaker(bind=make_engine(settings), expire_on_commit=False)
         app.state.fetcher = fake_fetcher()
+        outbox: list[EmailMessage] = []
+        app.state.mailer = Mailer(app.state.sessionmaker, settings, outbox.append)
+        with TestClient(app, base_url=origin) as http:
+            for handle in PEOPLE:
+                signup(http, outbox, handle)
+                app.state.limiter = RateLimiter()  # they all come from one address
         uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
     finally:
         next(databases, None)

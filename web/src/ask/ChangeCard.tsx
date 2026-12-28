@@ -1,0 +1,113 @@
+import type { ToolCall } from '@tensorpass/aiconnect'
+import { useEffect, useState } from 'react'
+import { api, STAGE_LABELS, type ApplicationDetail, type Stage } from '../api'
+import { formatDate } from '../dates'
+
+// In the order the card shows them. Anything else a call holds is shown by its
+// own name, so nothing is approved unseen.
+const LABELS: Record<string, string> = {
+  role_title: 'Role',
+  company_name: 'Company',
+  job_url: 'Job link',
+  stage: 'Stage',
+  deadline: 'Deadline',
+  salary_note: 'Pay',
+  notes: 'Notes',
+}
+
+function shown(field: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return 'nothing'
+  if (typeof value !== 'string') return JSON.stringify(value)
+  if (field === 'stage') return STAGE_LABELS[value as Stage] ?? value
+  if (field === 'deadline' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value)
+  return value
+}
+
+function fieldsOf(args: Record<string, unknown>): string[] {
+  const known = Object.keys(LABELS).filter((field) => field in args)
+  return [...known, ...Object.keys(args).filter((field) => !(field in LABELS) && field !== 'application_id')]
+}
+
+/** What an approval card says will happen, in the site's words, not the AI's. */
+export function ChangeCard({ call }: { call: ToolCall }) {
+  return call.name === 'update_application' ? <Update args={call.arguments} /> : <Add args={call.arguments} />
+}
+
+function Add({ args }: { args: Record<string, unknown> }) {
+  const stage = args.stage ?? 'saved'
+  const all: Record<string, unknown> = { ...args, stage }
+  return (
+    <>
+      <dl className="change">
+        {fieldsOf(all)
+          .filter((field) => shown(field, all[field]) !== 'nothing')
+          .map((field) => (
+            <div key={field}>
+              <dt>{LABELS[field] ?? field}</dt>
+              <dd>{shown(field, all[field])}</dd>
+            </div>
+          ))}
+      </dl>
+      {stage === 'applied' && <AppliedToday />}
+    </>
+  )
+}
+
+function Update({ args }: { args: Record<string, unknown> }) {
+  const id = typeof args.application_id === 'string' ? args.application_id : ''
+  // undefined while it loads; null if it can't be read.
+  const [now, setNow] = useState<ApplicationDetail | null | undefined>(undefined)
+  useEffect(() => {
+    let active = true
+    api.getApplication(id).then(
+      (app) => active && setNow(app),
+      () => active && setNow(null),
+    )
+    return () => {
+      active = false
+    }
+  }, [id])
+
+  if (now === undefined) return <p aria-busy="true">Looking up the role…</p>
+  if (now === null) {
+    return <p role="alert">We couldn&apos;t find this role in your tracker, so decline this and check there.</p>
+  }
+  const before = now as unknown as Record<string, unknown>
+  return (
+    <>
+      <p>
+        <strong>{now.role_title}</strong> at {now.company_name}
+      </p>
+      <dl className="change">
+        {fieldsOf(args).map((field) => {
+          const [from, to] = [shown(field, before[field]), shown(field, args[field])]
+          return (
+            <div key={field}>
+              <dt>{LABELS[field] ?? field}</dt>
+              {from === to ? (
+                <dd>{to} (no change)</dd>
+              ) : (
+                <dd>
+                  <span className="change-from">
+                    <span className="change-side">Now:</span> {from}
+                  </span>
+                  <span className="change-to">
+                    <span className="change-side">After:</span> {to}
+                  </span>
+                </dd>
+              )}
+            </div>
+          )
+        })}
+      </dl>
+      {'notes' in args && now.notes !== '' && now.notes !== args.notes && (
+        <p className="hint">This replaces all your notes for this role. What &quot;After&quot; leaves out is gone.</p>
+      )}
+      {args.stage === 'applied' && now.stage !== 'applied' && now.applied_on === null && <AppliedToday />}
+    </>
+  )
+}
+
+function AppliedToday() {
+  return <p className="hint">Also sets the date you applied to today.</p>
+}

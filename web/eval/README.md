@@ -15,7 +15,7 @@ The questions marked `draft` wait for a Kiswahili speaker to correct them.
 
 ## Run it
 
-Start the scratch site as the main README says ("Ask Kazi Hakika"), then in `web`:
+Start the scratch site as the main README says ("Ask about my applications"), then in `web`:
 
 ```bash
 node eval/run.ts                # a scripted AI: free, no key

@@ -269,3 +269,22 @@ describe('settings', () => {
     expect(calls.find((c) => c.method === 'DELETE')?.body).toEqual({ confirm_handle: 'Wanjiru', remove_posts: false })
   })
 })
+
+describe('the pane', () => {
+  it('opens Menu on a phone, and closes it with Escape or by going somewhere', async () => {
+    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME })
+    renderAt('/privacy')
+    await screen.findByRole('link', { name: 'Settings' })
+    const menu = screen.getByRole('button', { name: 'Menu' })
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(menu)
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.tab()
+    await userEvent.keyboard('{Escape}')
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(menu).toHaveFocus()
+    await userEvent.click(menu)
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+  })
+})

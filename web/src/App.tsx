@@ -1,8 +1,9 @@
-import { lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api, type Meta } from './api'
 import { AuthProvider } from './auth'
 import { FormError } from './components/Field'
+import { Icon, type IconName } from './components/Icon'
 import { ThemeSwitch } from './components/ThemeSwitch'
 import { Unsure } from './components/Unsure'
 import { useAuth } from './auth-context'
@@ -89,10 +90,26 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return children
 }
 
-function Header({ meta, dira }: { meta: Meta; dira: boolean }) {
+function Item({ to, icon, end, children }: { to: string; icon: IconName; end?: boolean; children: ReactNode }) {
+  return (
+    <NavLink to={to} end={end}>
+      <Icon name={icon} />
+      <span>{children}</span>
+    </NavLink>
+  )
+}
+
+/** The left pane. On a phone the same three parts sit elsewhere: the name on
+ *  top, the main places in a bar at the bottom, the rest behind Menu. */
+function Pane({ meta, dira }: { meta: Meta; dira: boolean }) {
   const { me, logout } = useAuth()
   const navigate = useNavigate()
+  const { key } = useLocation()
   const [stuck, setStuck] = useState(false)
+  // The page Menu was opened on, so going anywhere closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === key
+  const menu = useRef<HTMLButtonElement>(null)
 
   function signOut() {
     setStuck(false)
@@ -102,41 +119,81 @@ function Header({ meta, dira }: { meta: Meta; dira: boolean }) {
     )
   }
 
+  function close(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !open) return
+    setOpenOn(null)
+    menu.current?.focus()
+  }
+
   return (
-    <header className="site-header">
-      <div className="brand-block">
-        <Link to="/" className="brand">
-          {meta.name}
-        </Link>
-        <span className="tagline">{meta.tagline}</span>
+    <header className="pane" onKeyDown={close}>
+      <div className="pane-top">
+        <div>
+          <Link to="/" className="brand">
+            {meta.name}
+          </Link>
+          <p className="tagline">{meta.tagline}</p>
+        </div>
+        <button
+          ref={menu}
+          type="button"
+          className="pane-menu"
+          aria-expanded={open}
+          aria-controls="pane-more"
+          onClick={() => setOpenOn(open ? null : key)}
+        >
+          <Icon name="menu" />
+          Menu
+        </button>
       </div>
-      <div className="header-tools">
+      <nav aria-label="Main" className="pane-main">
         {me && (
-          <nav aria-label="Main">
-            <NavLink to="/" end>
-              Applications
-            </NavLink>
-            <NavLink to="/board">Board</NavLink>
-            <NavLink to="/check">Check a job</NavLink>
-            {dira && <NavLink to="/dira">Dira</NavLink>}
-            {me.is_admin && <NavLink to="/admin">Moderation</NavLink>}
-            <NavLink to="/settings">Settings</NavLink>
+          <Item to="/" end icon="applications">
+            Applications
+          </Item>
+        )}
+        <Item to="/board" icon="board">
+          Board
+        </Item>
+        <Item to="/check" icon="check">
+          Check a job
+        </Item>
+        {me && dira && (
+          <Item to="/dira" icon="dira">
+            Dira
+          </Item>
+        )}
+        {me?.is_admin && (
+          <Item to="/admin" icon="moderation">
+            Moderation
+          </Item>
+        )}
+        {!me && (
+          <>
+            <Item to="/login" icon="signin">
+              Sign in
+            </Item>
+            <Item to="/signup" icon="signup">
+              Create account
+            </Item>
+          </>
+        )}
+      </nav>
+      <div id="pane-more" className="pane-more" data-open={open}>
+        {me && (
+          <nav aria-label="Account">
+            <Item to="/settings" icon="settings">
+              Settings
+            </Item>
             <button type="button" className="link" onClick={signOut}>
-              Sign out
+              <Icon name="signout" />
+              <span>Sign out</span>
             </button>
           </nav>
         )}
-        {!me && (
-          <nav aria-label="Main">
-            <NavLink to="/board">Board</NavLink>
-            <NavLink to="/check">Check a job</NavLink>
-            <NavLink to="/login">Sign in</NavLink>
-            <NavLink to="/signup">Create account</NavLink>
-          </nav>
-        )}
         <ThemeSwitch />
+        <FormError message={me && stuck ? "We couldn't sign you out, so you're still signed in. Please try again." : null} />
       </div>
-      <FormError message={me && stuck ? "We couldn't sign you out, so you're still signed in. Please try again." : null} />
     </header>
   )
 }
@@ -197,84 +254,86 @@ export function AppRoutes() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <Header meta={meta} dira={dira} />
-      <UnverifiedBanner />
-      <main id="main" tabIndex={-1}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/applications/new" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
-          <Route path="/applications/:id" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
-          <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
-          <Route path="/connect" element={<ConnectPage />} />
-          <Route path="/connected-apps" element={<RequireAuth><ConnectedAppsPage /></RequireAuth>} />
-          <Route path="/oauth/authorize" element={<RequireAuth comeBack><ConsentPage /></RequireAuth>} />
-          <Route path="/board" element={<BoardPage />} />
-          <Route path="/board/new" element={<RequireAuth><BoardPostPage /></RequireAuth>} />
-          <Route path="/board/mine" element={<RequireAuth><MyPostsPage /></RequireAuth>} />
-          <Route path="/check" element={<CheckerPage />} />
-          {(assistant || !meta.features) && (
-            <Route path="/ask" element={assistant ? <Part name="The chat"><AskPage /></Part> : <p aria-busy="true">Loading…</p>} />
-          )}
-          {assistant && AskTrackerPage && (
-            <Route path="/ask/tracker" element={<RequireAuth><Part name="The chat"><AskTrackerPage /></Part></RequireAuth>} />
-          )}
-          <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />
-          {dira && (
-            <>
-              <Route path="/dira" element={<RequireAuth><DiraPage /></RequireAuth>} />
-              <Route path="/dira/checkin" element={<RequireAuth><CheckinPage /></RequireAuth>} />
-              <Route path="/dira/map" element={<RequireAuth><MapPage /></RequireAuth>} />
-              <Route path="/dira/patterns" element={<RequireAuth><PatternsPage /></RequireAuth>} />
-              <Route path="/support" element={<SupportPage />} />
-            </>
-          )}
-          <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-          <Route path="/signup" element={<GuestOnly><SignupPage /></GuestOnly>} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/goodbye" element={<GoodbyePage />} />
-          {terms && <Route path="/terms" element={<TermsPage />} />}
-          {tips && <Route path="/tips" element={<TipsPage />} />}
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
-      <footer className="site-footer">
-        <p>
-          {meta.name}: {meta.tagline} We never apply for you and never promise a job.{' '}
-          <Link to="/privacy">Your data</Link>
-          {' · '}
-          <Link to="/connect">Use your own AI</Link>
-          {dira && (
-            <>
-              {' · '}
-              <Link to="/support">Support</Link>
-            </>
-          )}
-          {terms && (
-            <>
-              {' · '}
-              <Link to="/terms">Terms</Link>
-            </>
-          )}
-          {tips && (
-            <>
-              {' · '}
-              <Link to="/tips">Buy us a coffee</Link>
-            </>
-          )}
-          {links.feedback && (
-            <>
-              {' · '}
-              {/* rel: a form on another site shouldn't learn which page this was. */}
-              <a href={links.feedback} rel="noopener noreferrer">
-                Send feedback
-              </a>
-            </>
-          )}
-        </p>
-      </footer>
+      <Pane meta={meta} dira={dira} />
+      <div className="page">
+        <UnverifiedBanner />
+        <main id="main" tabIndex={-1}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/applications/new" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
+            <Route path="/applications/:id" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
+            <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="/connect" element={<ConnectPage />} />
+            <Route path="/connected-apps" element={<RequireAuth><ConnectedAppsPage /></RequireAuth>} />
+            <Route path="/oauth/authorize" element={<RequireAuth comeBack><ConsentPage /></RequireAuth>} />
+            <Route path="/board" element={<BoardPage />} />
+            <Route path="/board/new" element={<RequireAuth><BoardPostPage /></RequireAuth>} />
+            <Route path="/board/mine" element={<RequireAuth><MyPostsPage /></RequireAuth>} />
+            <Route path="/check" element={<CheckerPage />} />
+            {(assistant || !meta.features) && (
+              <Route path="/ask" element={assistant ? <Part name="The chat"><AskPage /></Part> : <p aria-busy="true">Loading…</p>} />
+            )}
+            {assistant && AskTrackerPage && (
+              <Route path="/ask/tracker" element={<RequireAuth><Part name="The chat"><AskTrackerPage /></Part></RequireAuth>} />
+            )}
+            <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />
+            {dira && (
+              <>
+                <Route path="/dira" element={<RequireAuth><DiraPage /></RequireAuth>} />
+                <Route path="/dira/checkin" element={<RequireAuth><CheckinPage /></RequireAuth>} />
+                <Route path="/dira/map" element={<RequireAuth><MapPage /></RequireAuth>} />
+                <Route path="/dira/patterns" element={<RequireAuth><PatternsPage /></RequireAuth>} />
+                <Route path="/support" element={<SupportPage />} />
+              </>
+            )}
+            <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
+            <Route path="/signup" element={<GuestOnly><SignupPage /></GuestOnly>} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/goodbye" element={<GoodbyePage />} />
+            {terms && <Route path="/terms" element={<TermsPage />} />}
+            {tips && <Route path="/tips" element={<TipsPage />} />}
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </main>
+        <footer className="site-footer">
+          <p>
+            {meta.name}: {meta.tagline} We never apply for you and never promise a job.{' '}
+            <Link to="/privacy">Your data</Link>
+            {' · '}
+            <Link to="/connect">Use your own AI</Link>
+            {dira && (
+              <>
+                {' · '}
+                <Link to="/support">Support</Link>
+              </>
+            )}
+            {terms && (
+              <>
+                {' · '}
+                <Link to="/terms">Terms</Link>
+              </>
+            )}
+            {tips && (
+              <>
+                {' · '}
+                <Link to="/tips">Buy us a coffee</Link>
+              </>
+            )}
+            {links.feedback && (
+              <>
+                {' · '}
+                {/* rel: a form on another site shouldn't learn which page this was. */}
+                <a href={links.feedback} rel="noopener noreferrer">
+                  Send feedback
+                </a>
+              </>
+            )}
+          </p>
+        </footer>
+      </div>
     </div>
     </LinksContext.Provider>
     </FeaturesContext.Provider>

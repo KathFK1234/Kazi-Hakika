@@ -126,35 +126,36 @@ main:focus {
   outline: none;
 }
 
+/* The frame: a pane on the left, the page beside it. On a phone the pane's
+   parts move to where a thumb finds them (below). */
 .shell {
-  max-width: 80rem;
-  margin: 0 auto;
-  padding: 0 1rem 2rem;
+  --bar: 0rem;
   min-height: 100vh;
+}
+
+.page {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 84rem;
+  min-height: 100vh;
+  padding: 1.75rem 2.25rem 1.5rem;
 }
 
 main {
   flex: 1;
+  /* Pages lay themselves out by the room they get, not by the window. */
+  container-type: inline-size;
 }
 
-.site-header {
+.pane {
+  background: var(--surface);
+}
+
+.pane-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 1rem;
-}
-
-.brand-block {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.5rem;
 }
 
 .brand {
@@ -167,53 +168,213 @@ main {
 }
 
 .tagline {
+  text-wrap: balance;
+  margin: -0.4rem 0 0.25rem;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
 }
 
-nav {
+.icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pane nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  align-items: center;
 }
 
-.header-tools {
+.pane nav :is(a, button.link) {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-
-.theme-switch select {
-  width: auto;
+  justify-content: flex-start;
+  gap: 0.7rem;
   min-height: 44px;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.875rem;
-}
-
-nav a,
-nav button.link {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.5rem 0.6rem;
+  padding: 0.5rem 0.7rem;
   border-radius: var(--radius);
+  color: var(--muted);
   text-decoration: none;
 }
 
-nav a.active {
+.pane nav :is(a:not(.active), button.link):hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.pane nav a.active {
   background: var(--surface-2);
+  color: var(--accent);
   font-weight: 600;
 }
 
+.theme-switch select {
+  min-height: 44px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+.pane-more {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (min-width: 60rem) {
+  .shell {
+    display: grid;
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+  }
+
+  .pane {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem 0.85rem;
+    border-right: 1px solid var(--border);
+  }
+
+  .pane-top {
+    padding: 0 0.7rem;
+  }
+
+  .pane-menu {
+    display: none;
+  }
+
+  .pane nav {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .pane-more {
+    margin-top: auto;
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .page {
+    min-height: 0;
+    padding: 1rem 1rem calc(2rem + var(--bar));
+  }
+
+  .pane {
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pane-menu {
+    gap: 0.5rem;
+    border-color: transparent;
+    background: none;
+  }
+
+  .pane-more[data-open='false'] {
+    display: none;
+  }
+
+  .pane-more {
+    padding: 0.5rem 0;
+  }
+
+  .pane-more nav {
+    flex-direction: column;
+  }
+
+  .pane-main {
+    flex-wrap: wrap;
+    justify-content: space-around;
+  }
+}
+
+/* A phone held upright: the main places stay under the thumb. A short window
+   (held sideways, or large text) keeps them on top, out of the way. */
+@media (max-width: 59.99rem) and (min-height: 30rem) {
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+
+  .shell {
+    --bar: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+
+  .pane-main {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 8;
+    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-wrap: nowrap;
+  }
+
+  .pane nav.pane-main a {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+    padding: 0.35rem 0.1rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
 .site-footer {
-  margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  margin-top: 3rem;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.site-footer a {
+  color: inherit;
+}
+
+/* The page's second pane: what is wanted now and then, beside what the page
+   is for. With little room it goes below (or above, where it comes first). */
+.with-side {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+}
+
+.with-side > * {
+  min-width: 0;
+}
+
+.side {
+  display: grid;
+  gap: 1.75rem;
+  font-size: 0.95rem;
+}
+
+.side h2 {
+  font-size: 0.95rem;
+}
+
+.side p {
+  margin: 0 0 0.6rem;
+}
+
+@container (min-width: 56rem) {
+  .with-side {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: 2.5rem;
+  }
+
+  .side {
+    padding-left: 1.75rem;
+    border-left: 1px solid var(--border);
+  }
 }
 
 .banner {
@@ -393,6 +554,10 @@ input[type='radio'] {
 
 .segmented {
   display: inline-flex;
+}
+
+.career-map .segmented {
+  margin-bottom: 1rem;
 }
 
 .segmented button {
@@ -1502,7 +1667,7 @@ button.link.inline {
 /* With something to save, saving stays in reach however long the list is. */
 .map-save.unsaved {
   position: sticky;
-  bottom: 0;
+  bottom: var(--bar);
   z-index: 5;
 }
 

@@ -71,7 +71,7 @@ export function ApplicationPage() {
   const { dira } = useFeatures()
   useTitle(isNew ? 'Add a role' : 'Edit role')
   const [moreOpen, setMoreOpen] = useState(false)
-  // Nor is a mistake in it.
+  // A mistake in one of the folded fields is never out of sight either.
   const moreWrong = ['applied_on', 'salary_note', 'tags'].some((name) => fieldError(problem, name))
   const stageId = useId()
   const notesId = useId()

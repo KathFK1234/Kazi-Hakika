@@ -68,7 +68,7 @@ export function LandingPage() {
           </li>
           <li>
             <h3>Stay ahead of deadlines</h3>
-            <p>What is due this week, and one optional email a day before a deadline.</p>
+            <p>What is due this week, and an optional morning email when a deadline is 3 days away or less.</p>
           </li>
           <li>
             <h3>Check if a job is real</h3>

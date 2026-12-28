@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
+from datetime import date
 from typing import Any
 
 import pytest
@@ -193,6 +194,15 @@ def test_answers_are_json_with_the_notice_as_a_field(page: Page, owner_engine: E
     assert next(iter(found)) == "notice" and found["notice"] == tools.NOTICE
     assert [r["job_url"] for r in found["roles"]] == ["https://acme.co.ke/jobs/1"]
     assert page.call("check_job", text=GOOD_TEXT)["notice"] == tools.NOTICE
+
+
+def test_every_answer_says_which_day_it_is_in_kenya(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The model has no calendar, and the board's deadlines are plain dates."""
+    monkeypatch.setattr(assistant, "today_eat", lambda: date(2026, 12, 31))
+    assert page.call("search_board")["today"] == "2026-12-31"
+    assert page.call("check_job", text=GOOD_TEXT)["today"] == "2026-12-31"
 
 
 def test_only_open_approved_unflagged_roles(page: Page, owner_engine: Engine) -> None:

@@ -79,6 +79,7 @@ from app.mcp.tools import (
 from app.models import AssistantWrite
 from app.routers.board import BOARD_READ_PER_IP
 from app.services import metrics
+from app.services.digest import today_eat
 from app.services.ratelimit import Limit
 from app.services.verify import parse_link
 
@@ -125,9 +126,15 @@ def plain(value: Any, *, links: frozenset[str] = frozenset({"job_url"}), key: st
     return value
 
 
+def framed(result: dict[str, Any]) -> dict[str, Any]:
+    """What goes to the browser. The model has no calendar: without the date
+    it would guess what "this week" is."""
+    return {"notice": NOTICE, "today": today_eat().isoformat(), **result}
+
+
 def fitted(result: dict[str, Any], rows: str, offset: int) -> dict[str, Any]:
     """As many rows as fit; next_offset says where the rest start."""
-    room = MAX_RESULT_BYTES - len(compact({"notice": NOTICE, **result, rows: []}).encode()) - 20
+    room = MAX_RESULT_BYTES - len(compact(framed({**result, rows: []})).encode()) - 20
     kept: list[Any] = []
     for row in result[rows]:
         room -= len(compact(row).encode()) + 1
@@ -280,7 +287,7 @@ def run_for_chat(
         return result
     if tool.counts_as:
         metrics.count(ctx.counting, ctx.sessions, tool.counts_as)
-    return text_result(compact({"notice": NOTICE, **result}))
+    return text_result(compact(framed(result)))
 
 
 def build_chat_server(

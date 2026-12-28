@@ -1,9 +1,10 @@
-import { lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { api, type Meta } from './api'
 import { AuthProvider } from './auth'
 import { Pane, VisitorBar } from './components/Frame'
 import { Unsure } from './components/Unsure'
+import { WhenKnown } from './components/WhenKnown'
 import { useAuth } from './auth-context'
 import { AdminPage } from './pages/AdminPage'
 import { ApplicationPage } from './pages/ApplicationPage'
@@ -15,7 +16,7 @@ import { DiraPage } from './pages/DiraPage'
 import { MapPage } from './pages/MapPage'
 import { PatternsPage } from './pages/PatternsPage'
 import { SupportPage } from './pages/SupportPage'
-import { FeaturesContext, LinksContext, NO_LINKS } from './features'
+import { FeaturesContext, LinksContext, MetaStateContext, NO_LINKS, type MetaState } from './features'
 import { LandingPage } from './pages/LandingPage'
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage, VerifyEmailPage } from './pages/AuthPages'
 import { PrivacyPage } from './pages/PrivacyPage'
@@ -41,24 +42,32 @@ const AskTrackerPage =
 
 const FALLBACK: Meta = { name: 'Kazi Hakika', tagline: 'verified roles, tracked your way.' }
 
-function useMeta(): Meta {
+function useMeta(): { meta: Meta } & MetaState {
   const [meta, setMeta] = useState<Meta>(FALLBACK)
+  const [state, setState] = useState<MetaState['state']>('loading')
+  const [tries, setTries] = useState(0)
   useEffect(() => {
     let active = true
     api.meta().then(
       (m) => {
-        if (active) setMeta(m)
+        if (!active) return
+        setMeta(m)
+        setState(m.features ? 'ready' : 'failed')
       },
       () => {
-        // Keep the fallback name; the page still works, with nothing optional.
-        if (active) setMeta({ ...FALLBACK, features: { dira: false, connector: false } })
+        // The fallback name stays; what is optional stays away.
+        if (active) setState('failed')
       },
     )
     return () => {
       active = false
     }
+  }, [tries])
+  const retry = useCallback(() => {
+    setState('loading')
+    setTries((n) => n + 1)
   }, [])
-  return meta
+  return { meta, state, retry }
 }
 
 /** With comeBack, signing in returns here (the consent page, mid-connection). */
@@ -128,7 +137,8 @@ function useFocusMainOnNavigate() {
 }
 
 export function AppRoutes() {
-  const meta = useMeta()
+  const { meta, state, retry } = useMeta()
+  const metaState = useMemo(() => ({ state, retry }), [state, retry])
   const dira = meta.features?.dira ?? false
   const connector = meta.features?.connector ?? false
   const assistant = meta.features?.assistant ?? false
@@ -145,6 +155,7 @@ export function AppRoutes() {
   // then the other would move the whole page. The page loads meanwhile.
   const frame = loading ? 'wait' : me ? 'pane' : 'bar'
   return (
+    <MetaStateContext.Provider value={metaState}>
     <FeaturesContext.Provider value={{ dira, connector, assistant, invite_only, terms, counts, email }}>
     <LinksContext.Provider value={links}>
     <div className={`shell${front ? ' front' : ''}`} data-frame={frame}>
@@ -177,9 +188,7 @@ export function AppRoutes() {
             <Route path="/board/new" element={<RequireAuth><BoardPostPage /></RequireAuth>} />
             <Route path="/board/mine" element={<RequireAuth><MyPostsPage /></RequireAuth>} />
             <Route path="/check" element={<CheckerPage />} />
-            {(assistant || !meta.features) && (
-              <Route path="/ask" element={assistant ? <Part name="The chat"><AskPage /></Part> : <p aria-busy="true">Loading…</p>} />
-            )}
+            {assistant && <Route path="/ask" element={<Part name="The chat"><AskPage /></Part>} />}
             {assistant && AskTrackerPage && (
               <Route path="/ask/tracker" element={<RequireAuth><Part name="The chat"><AskTrackerPage /></Part></RequireAuth>} />
             )}
@@ -202,7 +211,8 @@ export function AppRoutes() {
             {terms && <Route path="/terms" element={<TermsPage />} />}
             {tips && <Route path="/tips" element={<TipsPage />} />}
             <Route path="/privacy" element={<PrivacyPage />} />
-            <Route path="*" element={<NotFound />} />
+            {/* Until the features are known, this may be the address of one. */}
+            <Route path="*" element={<WhenKnown page><NotFound /></WhenKnown>} />
           </Routes>
         </main>
         <footer className="site-footer">
@@ -244,6 +254,7 @@ export function AppRoutes() {
     </div>
     </LinksContext.Provider>
     </FeaturesContext.Provider>
+    </MetaStateContext.Provider>
   )
 }
 

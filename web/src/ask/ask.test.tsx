@@ -36,9 +36,15 @@ describe('while the chat is off', () => {
     expect(document.querySelector('a[href="/ask"]')).toBeNull()
   })
 
-  it.each([false, null])('/ask is no page (features: %s)', async (assistant) => {
-    open('/ask', assistant)
+  it('/ask is no page', async () => {
+    open('/ask', false)
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it("doesn't say so when the server hasn't said what is on", async () => {
+    open('/ask', null)
+    expect(await screen.findByRole('heading', { name: "This part didn't load" })).toBeInTheDocument()
+    expect(screen.queryByText('Page not found')).toBeNull()
   })
 })
 

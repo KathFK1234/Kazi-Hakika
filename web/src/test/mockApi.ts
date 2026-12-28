@@ -42,7 +42,19 @@ export const ME = {
   csrf_token: 'csrf-123',
 }
 
-export const META = { name: 'Kazi Hakika', tagline: 'verified roles, tracked your way.' }
+export const META = {
+  name: 'Kazi Hakika',
+  tagline: 'verified roles, tracked your way.',
+  features: {
+    dira: false,
+    connector: false,
+    assistant: false,
+    invite_only: false,
+    terms: false,
+    counts: false,
+    email: 'brevo' as 'brevo' | 'resend' | null,
+  },
+}
 
 export function app(overrides: Record<string, unknown> = {}) {
   return {

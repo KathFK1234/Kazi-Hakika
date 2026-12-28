@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, type Me } from '../api'
 import { useAuth } from '../auth-context'
+import { WhenKnown } from '../components/WhenKnown'
 import { useFeatures } from '../features'
 import { comeBackTo } from '../comeBack'
 import { Field, FormError } from '../components/Field'
@@ -103,47 +104,49 @@ export function SignupPage() {
       <p className="muted">
         Free. Your applications are private to you. <Link to="/privacy">What we store</Link>
       </p>
-      <form onSubmit={submit} noValidate>
-        {/* The email is what you sign in with, so password managers save it as the username. */}
-        <Field label="Email" name="email" type="email" autoComplete="username" required value={email} error={fieldError(error, 'email')} onChange={(e) => setEmail(e.target.value)} />
-        <Field
-          label="Password"
-          name="password"
-          error={fieldError(error, 'password')}
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={10}
-          maxLength={128}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          hint="At least 10 characters. A short phrase is easy to remember."
-        />
-        {invite_only && (
+      <WhenKnown>
+        <form onSubmit={submit} noValidate>
+          {/* The email is what you sign in with, so password managers save it as the username. */}
+          <Field label="Email" name="email" type="email" autoComplete="username" required value={email} error={fieldError(error, 'email')} onChange={(e) => setEmail(e.target.value)} />
           <Field
-            label="Invite code"
-            name="invite_code"
-            error={fieldError(error, 'invite_code')}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
+            label="Password"
+            name="password"
+            error={fieldError(error, 'password')}
+            type="password"
+            autoComplete="new-password"
             required
-            maxLength={40}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            hint="For now, new accounts need one from someone running the trial."
+            minLength={10}
+            maxLength={128}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            hint="At least 10 characters. A short phrase is easy to remember."
           />
-        )}
-        {terms && (
-          <p className="hint">
-            By creating an account you agree to the <Link to="/terms">terms</Link>.
-          </p>
-        )}
-        <FormError message={formError(error, ['email', 'password', 'invite_code'])} />
-        <button className="primary" disabled={busy}>
-          {busy ? 'Creating…' : 'Create account'}
-        </button>
-      </form>
+          {invite_only && (
+            <Field
+              label="Invite code"
+              name="invite_code"
+              error={fieldError(error, 'invite_code')}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+              maxLength={40}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              hint="For now, new accounts need one from someone running the trial."
+            />
+          )}
+          {terms && (
+            <p className="hint">
+              By creating an account you agree to the <Link to="/terms">terms</Link>.
+            </p>
+          )}
+          <FormError message={formError(error, ['email', 'password', 'invite_code'])} />
+          <button className="primary" disabled={busy}>
+            {busy ? 'Creating…' : 'Create account'}
+          </button>
+        </form>
+      </WhenKnown>
       <p>
         Already have an account?{' '}
         <Link to="/login" state={state}>

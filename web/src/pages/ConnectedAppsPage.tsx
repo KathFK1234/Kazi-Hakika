@@ -4,6 +4,7 @@ import { api, SCOPE_LABELS, type ConnectedApp } from '../api'
 import { FormError } from '../components/Field'
 import { errorMessage } from '../errors'
 import { formatDate, todayIso } from '../dates'
+import { WhenKnown } from '../components/WhenKnown'
 import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
@@ -49,9 +50,11 @@ export function ConnectedAppsPage() {
       {notice && <p role="status">{notice}</p>}
       {apps === null && !error && <p aria-busy="true">Loading…</p>}
       {apps?.length === 0 && (
-        <p className="empty">
-          {connector ? 'No apps are connected.' : "No apps are connected. Connecting AI apps isn't switched on yet."}
-        </p>
+        <WhenKnown>
+          <p className="empty">
+            {connector ? 'No apps are connected.' : "No apps are connected. Connecting AI apps isn't switched on yet."}
+          </p>
+        </WhenKnown>
       )}
       {apps && apps.length > 0 && (
         <ul className="app-list">

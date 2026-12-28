@@ -333,7 +333,7 @@ describe('account', () => {
     expect(await screen.findByRole('link', { name: 'What we store' })).toHaveAttribute('href', '/privacy')
     await userEvent.click(screen.getByRole('link', { name: 'Your data' }))
     expect(await screen.findByRole('heading', { name: 'Your data, in plain words' })).toBeInTheDocument()
-    expect(screen.getByText(/Resend, a service based in the United States, sends our emails/)).toBeInTheDocument()
+    expect(screen.getByText(/Brevo, a service based in France \(EU\), sends our emails/)).toBeInTheDocument()
     expect(screen.getByText(/run by Katheu Kilonzo/)).toBeInTheDocument()
     expect(screen.getByText(/Amsterdam, the Netherlands/)).toBeInTheDocument()
     expect(screen.getByText(/outside Kenya/)).toBeInTheDocument()

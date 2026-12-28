@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { STAGE_LABELS, type Stage } from '../api'
 import { Hills } from '../components/Hills'
 import { StageMark } from '../components/StageMark'
-import { useFeatures } from '../features'
+import { useFeatures, useMetaState } from '../features'
 import { useTitle } from '../useTitle'
 
 // What signed-out visitors see at /. One idea per screen; the rest is folded
@@ -18,6 +18,7 @@ const EXAMPLE: { stage: Stage; role: string; company: string; due: string }[] = 
 
 export function LandingPage() {
   const { dira, connector } = useFeatures()
+  const known = useMetaState().state === 'ready'
   useTitle('Job application tracker')
   return (
     <div className="landing">
@@ -120,13 +121,13 @@ export function LandingPage() {
         <Answer question="Can I use my own AI?">
           <p>
             Yes.{' '}
-            {connector
+            {known && connector
               ? 'Connect Claude or ChatGPT, or copy a context pack into any chatbot.'
               : 'Copy a context pack of your applications into any chatbot.'}{' '}
             <Link to="/connect">How it works</Link>
           </p>
         </Answer>
-        {!(connector && dira) && (
+        {known && !(connector && dira) && (
           <Answer question="What is coming next?">
             <p className="muted">Being built now; not available yet.</p>
             <ul>

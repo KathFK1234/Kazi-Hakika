@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth-context'
 import { ContextPackButton } from '../components/ContextPack'
+import { WhenKnown } from '../components/WhenKnown'
 import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
 
@@ -66,7 +67,7 @@ export function ConnectPage() {
       </p>
 
       <h2>Connect it directly</h2>
-      {connector ? <Guides dira={dira} /> : <NotYet />}
+      <WhenKnown>{connector ? <Guides dira={dira} /> : <NotYet />}</WhenKnown>
     </article>
   )
 }

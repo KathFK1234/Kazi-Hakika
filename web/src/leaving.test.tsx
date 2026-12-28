@@ -33,6 +33,18 @@ function open(on: boolean, at = '/applications') {
   return (next: typeof ME | null) => (me = next)
 }
 
+// First, as in a tab just opened: after a sign-out the page sweeps for 2 s more.
+it('drops what someone else said in a tab the browser opened again, and nothing else', async () => {
+  const said = (visitor?: string) => JSON.stringify({ turns: [], visitor })
+  sessionStorage.setItem('aiconnect:chat:inline:theirs', said('u2'))
+  sessionStorage.setItem('aiconnect:chat:inline:mine', said(ME.id))
+  sessionStorage.setItem('aiconnect:chat:inline:before', said())
+  open(true)
+  await screen.findByText("Asha's role")
+  await waitFor(() => expect(sessionStorage.getItem('aiconnect:chat:inline:theirs')).toBeNull())
+  expect(Object.keys(sessionStorage).sort()).toEqual(['aiconnect:chat:inline:before', 'aiconnect:chat:inline:mine'])
+})
+
 it('shows nothing of the person before when another tab signs out', async () => {
   const now = open(false)
   await screen.findByText("Asha's role")
@@ -70,13 +82,31 @@ it.each([[true, 1, 0], [false, 0, 1]])(
   },
 )
 
-it('drops what someone else said in a tab the browser opened again, and nothing else', async () => {
-  const said = (visitor?: string) => JSON.stringify({ turns: [], visitor })
-  sessionStorage.setItem('aiconnect:chat:inline:theirs', said('u2'))
-  sessionStorage.setItem('aiconnect:chat:inline:mine', said(ME.id))
-  sessionStorage.setItem('aiconnect:chat:inline:before', said())
-  open(true)
+it('drops a question that was typed but not yet sent', async () => {
+  const now = open(true)
   await screen.findByText("Asha's role")
-  await waitFor(() => expect(sessionStorage.getItem('aiconnect:chat:inline:theirs')).toBeNull())
-  expect(Object.keys(sessionStorage).sort()).toEqual(['aiconnect:chat:inline:before', 'aiconnect:chat:inline:mine'])
+  // As AI Connect keeps them for someone who is off installing the wallet, or in the TensorPass app.
+  sessionStorage.setItem('aiconnect-draft', 'my salary')
+  sessionStorage.setItem('tensorpass.localConnection.draft', '{"text":"my salary","at":1}')
+  localStorage.setItem('tensorpass.localConnection.handed', '{"a":{"draft":"my salary"}}')
+  // Not hers: it lets the app know this site again, whoever uses it.
+  localStorage.setItem('tensorpass.localConnection.binding', 'stays')
+  now(null)
+  act(() => other.postMessage('ended'))
+  await waitFor(() => expect(Object.keys(sessionStorage)).toEqual([]))
+  expect(Object.keys(localStorage)).toEqual(['tensorpass.localConnection.binding'])
+})
+
+it('leaves alone what someone says who signs out and straight in again', async () => {
+  const now = open(true)
+  await screen.findByText("Asha's role")
+  now(null)
+  act(() => other.postMessage('ended'))
+  await screen.findByRole('heading', { name: /sign in/i })
+  now(ME)
+  act(() => other.postMessage('changed'))
+  await waitFor(() => expect(screen.queryByRole('heading', { name: /sign in/i })).not.toBeInTheDocument())
+  sessionStorage.setItem('aiconnect:chat:inline:new', JSON.stringify({ visitor: ME.id }))
+  await new Promise((done) => setTimeout(done, 2200))
+  expect(Object.keys(sessionStorage)).toEqual(['aiconnect:chat:inline:new'])
 })

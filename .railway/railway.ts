@@ -7,9 +7,9 @@
 // WARNING: READ THE PLAN BEFORE `railway config apply`. Railway CLIs 5.71 to
 // 5.81 planned
 //   ~ Update Postgres deploy.sleepApplication (true → null)
-// because postgres() below can't hold that setting (SDK 3.20.3 to 3.23.1
+// because postgres() below can't hold that setting (SDK 3.20.3 to 3.26.0
 // take only region/volume). CLI 5.89.4 no longer plans it (checked
-// 2026-12-23, SDK 3.22.0 and 3.23.1). If a plan shows that line, applying
+// 2026-12-24, SDK 3.22.0, 3.23.1 and 3.26.0). If a plan shows that line, applying
 // would switch Postgres sleep OFF and Postgres would be billed around the
 // clock. Apply has no flag to skip one change: answer no at the prompt
 // (never pass --yes) and nothing changes. If you must apply another change

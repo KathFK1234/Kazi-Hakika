@@ -426,12 +426,13 @@ describe('account', () => {
     })
     renderAt('/profile')
     await screen.findByRole('heading', { name: ME.handle })
-    expect(document.title).toBe('Profile · Kazi Hakika')
+    // The title is set just after the page is drawn.
+    await waitFor(() => expect(document.title).toBe('Profile · Kazi Hakika'))
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main')
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
     await screen.findByRole('heading', { name: 'Settings' })
-    expect(document.title).toBe('Settings · Kazi Hakika')
-    expect(screen.getByRole('main')).toHaveFocus()
+    await waitFor(() => expect(document.title).toBe('Settings · Kazi Hakika'))
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
   })
 
   it('shows a not-found page for unknown routes', async () => {

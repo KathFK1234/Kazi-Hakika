@@ -361,6 +361,26 @@ main {
   font-size: 0.95rem;
 }
 
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+  color: var(--muted);
+}
+
+/* The second pane holds an answer here, so it gets as much room. */
+.side .verdict {
+  margin-top: 0;
+}
+
+@container (min-width: 56rem) {
+  .with-side.even {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+
 .side p {
   margin: 0 0 0.6rem;
 }
@@ -775,12 +795,35 @@ input[type='radio'] {
 
 /* Settings */
 .settings section {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem;
-  margin-bottom: 1rem;
-  max-width: 44rem;
+  max-width: 40rem;
+  padding: 1.25rem 0;
+}
+
+.settings section + section {
+  border-top: 1px solid var(--border);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  max-width: 40rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tabs a.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .settings dl {
@@ -831,10 +874,6 @@ input[type='radio'] {
   margin: 1rem 0 0.25rem;
 }
 
-.danger-zone {
-  border-color: var(--danger) !important;
-}
-
 @media (min-width: 40rem) {
   .field-row {
     grid-template-columns: 1fr 1fr;
@@ -868,6 +907,7 @@ input[type='radio'] {
     grid-template-columns: minmax(0, 1fr) 16rem;
     gap: 2rem;
     align-items: start;
+    margin-top: 1rem;
   }
 
   .tracker-panes > * {
@@ -877,7 +917,7 @@ input[type='radio'] {
 
   .tracker-panes > .due-panel {
     grid-area: 1 / 2;
-    margin-top: 2.75rem;
+    margin-top: 0.75rem;
   }
 
   .due-panel ul {
@@ -930,7 +970,7 @@ input[type='radio'] {
   margin-top: 1rem;
 }
 
-@media (min-width: 52rem) {
+@container (min-width: 50rem) {
   .hero {
     grid-template-columns: 1.1fr 1fr;
   }
@@ -1012,20 +1052,18 @@ input[type='radio'] {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 1rem;
+  gap: 1.5rem 2.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
 }
 
-@media (min-width: 52rem) {
-  .feature-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
+.landing-pair {
+  display: grid;
+  gap: 0 3rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 }
 
-.feature-grid li {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem 1.1rem;
+.landing .landing-pair section {
+  margin-top: 0;
 }
 
 .feature-grid h3 {
@@ -1047,17 +1085,6 @@ input[type='radio'] {
 .next-list li,
 .promise-list li {
   margin: 0.5rem 0;
-}
-
-.closing {
-  text-align: center;
-  padding: 2rem 1rem;
-  border-radius: calc(var(--radius) * 1.5);
-  background: var(--surface-2);
-}
-
-.closing h2 {
-  margin-top: 0;
 }
 
 /* Board, checker and moderation */
@@ -1238,10 +1265,15 @@ input[type='radio'] {
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 40rem) {
+@container (min-width: 40rem) {
   .check-item {
     grid-template-columns: 9rem 1fr;
   }
+}
+
+/* In the second pane: the result above what it says. */
+.side .check-item {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .check-result {

@@ -223,7 +223,9 @@ describe('account', () => {
     expect(screen.queryByRole('button', { name: 'Saving…' })).not.toBeInTheDocument()
     expect(screen.getByText('amina')).toBeInTheDocument()
     // The delete form asks for the new handle, which is what the server checks.
+    await userEvent.click(screen.getByRole('link', { name: 'Apps and data' }))
     expect(screen.getByLabelText('Type your handle (amina) to confirm')).toBeInTheDocument()
+    expect(screen.queryByText('Your handle is amina.')).not.toBeInTheDocument()
   })
 
   it('shows the exact handle once more, and saves nothing until it is confirmed', async () => {
@@ -275,7 +277,7 @@ describe('account', () => {
         return { body: { reminder_opt_in: optIn } }
       },
     })
-    renderAt('/settings')
+    renderAt('/settings/reminders')
     const box = await screen.findByRole('checkbox', { name: /Email me one digest/ })
     expect(box).toBeChecked()
     await userEvent.click(box)

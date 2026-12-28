@@ -64,52 +64,42 @@ export function LandingPage() {
         <ul className="feature-grid">
           <li>
             <h3>Track every role</h3>
-            <p>
-              Title, company, job link, deadline, salary note and your own notes. See them as a board by stage or as a
-              list sorted by deadline. Drag cards on a computer, or use the Move menu on your phone.
-            </p>
+            <p>Stages, deadlines and your own notes, as a board or a list.</p>
           </li>
           <li>
             <h3>Stay ahead of deadlines</h3>
-            <p>
-              A “due in the next 7 days” panel, and an optional morning email listing deadlines in the next 3 days. One
-              email a day at most, and you can turn it off.
-            </p>
+            <p>What is due this week, and one optional email a day before a deadline.</p>
           </li>
           <li>
             <h3>Check if a job is real</h3>
             <p>
-              Paste an ad or its link into <Link to="/check">Is this job real?</Link> and get plain warnings about fees,
-              personal email addresses, WhatsApp-only contact, new websites and unlicensed overseas recruiters. No
-              account needed, and we don't keep what you paste.
+              Paste an ad into <Link to="/check">Is this job real?</Link> for plain warnings. No account needed, and we
+              don&apos;t keep what you paste.
             </p>
           </li>
           <li>
             <h3>Browse roles others found</h3>
             <p>
-              A shared <Link to="/board">board</Link> where every post goes through the same checks and can be
-              reported. Save any role to your tracker in one tap.
+              A shared <Link to="/board">board</Link> where every post goes through the same checks.
             </p>
           </li>
           <li>
             <h3>Keep your data yours</h3>
-            <p>
-              Only you can see your applications. Download everything as a file whenever you like, and delete your
-              account for good in one step.
-            </p>
+            <p>Only you see your applications. Download or delete them whenever you like.</p>
           </li>
           <li>
             <h3>Use your own AI</h3>
             <p>
               {connector
                 ? 'Connect Claude or ChatGPT, or copy a context pack into any chatbot.'
-                : 'Copy a context pack of your applications and our coaching rules into any chatbot.'}{' '}
-              It coaches; it never applies for you. <Link to="/connect">How it works</Link>
+                : 'Copy a context pack of your applications into any chatbot.'}{' '}
+              <Link to="/connect">How it works</Link>
             </p>
           </li>
         </ul>
       </section>
 
+      <div className="landing-pair">
       {!(connector && dira) && (
       <section aria-labelledby="next-title">
         <h2 id="next-title">Coming next</h2>
@@ -144,12 +134,7 @@ export function LandingPage() {
         </p>
       </section>
 
-      <section className="closing" aria-labelledby="closing-title">
-        <h2 id="closing-title">Start with the roles you're already chasing</h2>
-        <Link className="button primary" to="/signup">
-          Create a free account
-        </Link>
-      </section>
+      </div>
     </div>
   )
 }

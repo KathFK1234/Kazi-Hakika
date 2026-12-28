@@ -99,70 +99,80 @@ export function BoardPostPage() {
   }
 
   return (
-    <section className="form-page">
-      <p>
-        <Link to="/board">← Board</Link>
-      </p>
-      <h1>Share a role</h1>
-      <p>
-        Found a role others should see? Add its link and we'll run the automatic checks. Your handle (
-        <strong>{me?.handle}</strong>) is shown with the post; your name and email never are.
-      </p>
-      <form onSubmit={submit} noValidate>
-        <Field label="Role title" name="title" required maxLength={200} error={fieldError(problem, 'title')} value={form.title} onChange={(e) => set('title', e.target.value)} />
-        <Field label="Company" name="company_name" required maxLength={200} error={fieldError(problem, 'company_name')} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} />
-        <Field
-          label="Link to the job ad"
-          name="job_url"
-          type="url"
-          inputMode="url"
-          placeholder="https://"
-          required
-          maxLength={2048}
-          hint="The company's own careers page or job site is best. Every post needs a link."
-          error={fieldError(problem, 'job_url')}
-          value={form.job_url}
-          onChange={(e) => set('job_url', e.target.value)}
-        />
-        <div className="field-row">
-          <Field label="Location (optional)" name="location" maxLength={100} placeholder="e.g. Nairobi" error={fieldError(problem, 'location')} value={form.location ?? ''} onChange={(e) => set('location', orNull(e.target.value))} />
-          <Field label="Deadline (optional)" name="deadline" type="date" error={fieldError(problem, 'deadline')} value={form.deadline ?? ''} onChange={(e) => set('deadline', orNull(e.target.value))} />
-        </div>
-        <label className="check">
-          <input type="checkbox" checked={form.remote} onChange={(e) => set('remote', e.target.checked)} />
-          Remote role
-        </label>
-        <div className="field">
-          <label htmlFor={adId}>The ad's text (optional, recommended)</label>
-          <textarea
-            id={adId}
-            rows={6}
-            maxLength={AD_TEXT_MAX}
-            value={form.ad_text}
-            onChange={(e) => set('ad_text', e.target.value)}
-            aria-describedby={`${adId}-hint`}
+    <section className="with-side">
+      <div className="form-page">
+        <p>
+          <Link to="/board">← Board</Link>
+        </p>
+        <h1>Share a role</h1>
+        <form onSubmit={submit} noValidate>
+          <Field label="Role title" name="title" required maxLength={200} error={fieldError(problem, 'title')} value={form.title} onChange={(e) => set('title', e.target.value)} />
+          <Field label="Company" name="company_name" required maxLength={200} error={fieldError(problem, 'company_name')} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} />
+          <Field
+            label="Link to the job ad"
+            name="job_url"
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            required
+            maxLength={2048}
+            hint="The company's own careers page or job site is best. Every post needs a link."
+            error={fieldError(problem, 'job_url')}
+            value={form.job_url}
+            onChange={(e) => set('job_url', e.target.value)}
           />
-          <p className="hint" id={`${adId}-hint`}>
-            Paste it to check for fees, personal email addresses and WhatsApp-only contact. We use it for the checks and
-            then discard it: it isn't saved or shown.
-          </p>
-        </div>
-        <Field
-          label="Recruiting agency (only for jobs abroad)"
-          name="agency_name"
-          maxLength={200}
-          hint="Checked against the National Employment Authority's licensed list. Not saved."
-          error={fieldError(problem, 'agency_name')}
-          value={form.agency_name ?? ''}
-          onChange={(e) => set('agency_name', orNull(e.target.value))}
-        />
-        <FormError message={formError(problem, FIELDS)} />
-        <div className="form-actions">
-          <button className="primary" disabled={busy}>
-            {busy ? 'Checking… (up to 10 seconds)' : 'Check and share'}
-          </button>
-        </div>
-      </form>
+          <div className="field-row">
+            <Field label="Location (optional)" name="location" maxLength={100} placeholder="e.g. Nairobi" error={fieldError(problem, 'location')} value={form.location ?? ''} onChange={(e) => set('location', orNull(e.target.value))} />
+            <Field label="Deadline (optional)" name="deadline" type="date" error={fieldError(problem, 'deadline')} value={form.deadline ?? ''} onChange={(e) => set('deadline', orNull(e.target.value))} />
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={form.remote} onChange={(e) => set('remote', e.target.checked)} />
+            Remote role
+          </label>
+          <div className="field">
+            <label htmlFor={adId}>The ad's text (optional, recommended)</label>
+            <textarea
+              id={adId}
+              rows={6}
+              maxLength={AD_TEXT_MAX}
+              value={form.ad_text}
+              onChange={(e) => set('ad_text', e.target.value)}
+              aria-describedby={`${adId}-hint`}
+            />
+            <p className="hint" id={`${adId}-hint`}>
+              Paste it to check for fees, personal email addresses and WhatsApp-only contact. We use it for the checks and
+              then discard it: it isn't saved or shown.
+            </p>
+          </div>
+          <Field
+            label="Recruiting agency (only for jobs abroad)"
+            name="agency_name"
+            maxLength={200}
+            hint="Checked against the National Employment Authority's licensed list. Not saved."
+            error={fieldError(problem, 'agency_name')}
+            value={form.agency_name ?? ''}
+            onChange={(e) => set('agency_name', orNull(e.target.value))}
+          />
+          <FormError message={formError(problem, FIELDS)} />
+          <div className="form-actions">
+            <button className="primary" disabled={busy}>
+              {busy ? 'Checking… (up to 10 seconds)' : 'Check and share'}
+            </button>
+          </div>
+        </form>
+      </div>
+      <div className="side">
+        <section aria-labelledby="next-h">
+          <h2 id="next-h">What happens next</h2>
+          <ul className="plain-list">
+            <li>We run the automatic checks on the link and the ad.</li>
+            <li>A moderator may look at it before it goes up.</li>
+            <li>
+              Your handle (<strong>{me?.handle}</strong>) is shown with the post; your name and email never are.
+            </li>
+          </ul>
+        </section>
+      </div>
     </section>
   )
 }

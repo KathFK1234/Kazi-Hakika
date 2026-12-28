@@ -46,62 +46,76 @@ export function CheckerPage() {
   }
 
   return (
-    <section className="form-page checker">
-      <h1>Is this job real?</h1>
-      <p className="lead-small">
-        Paste a job ad, its link, or both. We run the same automatic checks for everyone, with no account needed. We
-        don't save what you paste.
-      </p>
-      {assistant && (
-        <p>
-          <Link to="/ask">Or ask about it in a chat</Link>
+    <section className="with-side even checker">
+      <div className="form-page">
+        <h1>Is this job real?</h1>
+        <p className="lead-small">
+          Paste a job ad, its link, or both. No account needed, and we don't save what you paste.
         </p>
-      )}
-      <form onSubmit={submit} noValidate>
-        <Field
-          label="Link to the ad"
-          name="url"
-          type="url"
-          inputMode="url"
-          placeholder="https://"
-          maxLength={2048}
-          error={fieldError(problem, 'url')}
-          value={form.url ?? ''}
-          onChange={(e) => set('url', orNull(e.target.value))}
-        />
-        <div className="field">
-          <label htmlFor={textId}>The ad's text</label>
-          <textarea id={textId} rows={8} maxLength={TEXT_MAX} value={form.text} onChange={(e) => set('text', e.target.value)} aria-describedby={`${textId}-hint`} />
-          <p className="hint" id={`${textId}-hint`}>
-            Include the contact details and anything about payment. Used for this check only, then discarded.
+        {assistant && (
+          <p>
+            <Link to="/ask">Or ask about it in a chat</Link>
           </p>
-        </div>
-        <div className="field-row">
-          <Field label="Company named in the ad (optional)" name="company" maxLength={200} error={fieldError(problem, 'company')} value={form.company} onChange={(e) => set('company', e.target.value)} />
-          <Field label="Recruiting agency, for jobs abroad (optional)" name="agency" maxLength={200} error={fieldError(problem, 'agency')} value={form.agency ?? ''} onChange={(e) => set('agency', orNull(e.target.value))} />
-        </div>
-        <FormError message={formError(problem, FIELDS)} />
-        <button className="primary" disabled={busy}>
-          {busy ? 'Checking… (up to 10 seconds)' : 'Check this job'}
-        </button>
-      </form>
+        )}
+        <form onSubmit={submit} noValidate>
+          <Field
+            label="Link to the ad"
+            name="url"
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            maxLength={2048}
+            error={fieldError(problem, 'url')}
+            value={form.url ?? ''}
+            onChange={(e) => set('url', orNull(e.target.value))}
+          />
+          <div className="field">
+            <label htmlFor={textId}>The ad's text</label>
+            <textarea id={textId} rows={8} maxLength={TEXT_MAX} value={form.text} onChange={(e) => set('text', e.target.value)} aria-describedby={`${textId}-hint`} />
+            <p className="hint" id={`${textId}-hint`}>
+              Include the contact details and anything about payment. Used for this check only, then discarded.
+            </p>
+          </div>
+          <div className="field-row">
+            <Field label="Company named in the ad (optional)" name="company" maxLength={200} error={fieldError(problem, 'company')} value={form.company} onChange={(e) => set('company', e.target.value)} />
+            <Field label="Recruiting agency, for jobs abroad (optional)" name="agency" maxLength={200} error={fieldError(problem, 'agency')} value={form.agency ?? ''} onChange={(e) => set('agency', orNull(e.target.value))} />
+          </div>
+          <FormError message={formError(problem, FIELDS)} />
+          <button className="primary" disabled={busy}>
+            {busy ? 'Checking… (up to 10 seconds)' : 'Check this job'}
+          </button>
+        </form>
 
-      {result && (
-        <section className={`verdict verdict-${result.verdict}`} aria-labelledby="verdict-h">
-          <h2 id="verdict-h" tabIndex={-1} ref={resultRef}>
-            {VERDICT_TITLE[result.verdict]}
-          </h2>
-          <p>{result.summary}</p>
-          {result.lookups_paused && (
-            <p className="hint">{pausedText(result.paused_reason)}</p>
-          )}
-          <CheckList checks={result.checks} />
-          <p className="hint">
-            These are automatic checks, not a guarantee. Real employers never ask you to pay to apply, train or get a
-            medical. See also the <Link to="/board">board</Link> of roles others have shared.
-          </p>
-        </section>
-      )}
+      </div>
+      <div className="side">
+        {!result && (
+          <section aria-labelledby="look-h">
+            <h2 id="look-h">What we look for</h2>
+            <ul className="plain-list">
+              <li>Fees to apply, train or get a medical</li>
+              <li>Personal email addresses, or WhatsApp-only contact</li>
+              <li>New websites, and links that don&apos;t open</li>
+              <li>Overseas recruiters without a licence</li>
+            </ul>
+          </section>
+        )}
+        {result && (
+          <section className={`verdict verdict-${result.verdict}`} aria-labelledby="verdict-h">
+            <h2 id="verdict-h" tabIndex={-1} ref={resultRef}>
+              {VERDICT_TITLE[result.verdict]}
+            </h2>
+            <p>{result.summary}</p>
+            {result.lookups_paused && (
+              <p className="hint">{pausedText(result.paused_reason)}</p>
+            )}
+            <CheckList checks={result.checks} />
+            <p className="hint">
+              These are automatic checks, not a guarantee. Real employers never ask you to pay to apply, train or get a
+              medical. See also the <Link to="/board">board</Link> of roles others have shared.
+            </p>
+          </section>
+        )}
+      </div>
     </section>
   )
 }

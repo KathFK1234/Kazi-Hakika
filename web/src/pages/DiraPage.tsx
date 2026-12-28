@@ -70,7 +70,7 @@ export function DiraPage() {
             ? 'Your check-in is ready whenever you are.'
             : `Next check-in from ${formatDate(settings.next_checkin_on ?? '')}, every ${settings.checkin_interval_weeks} weeks.`
           : 'Check in whenever you like. To get a reminder every 4, 6 or 8 weeks, turn it on in '}
-        {!settings.checkin_interval_weeks && <Link to="/settings">Settings</Link>}
+        {!settings.checkin_interval_weeks && <Link to="/settings/reminders">Settings</Link>}
         {!settings.checkin_interval_weeks && '.'}
       </p>
       {week.target !== null && (

@@ -23,7 +23,7 @@ it('a server hiccup does not show the person as signed out', async () => {
     'GET /api/account/digest-preview': { will_send: false, reasons: [], items: [] },
     'PATCH /api/account/settings': { reminder_opt_in: false },
   })
-  renderAt('/settings')
+  renderAt('/settings/reminders')
   await userEvent.click(await screen.findByRole('checkbox', { name: /Email me one digest/ }))
   await waitFor(() => expect(asked).toBe(2))
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()

@@ -19,7 +19,7 @@ it('lists two roles with one title and one deadline, without a clash', async () 
     },
   })
   render(
-    <MemoryRouter initialEntries={['/settings']}>
+    <MemoryRouter initialEntries={['/settings/reminders']}>
       <AuthProvider>
         <AppRoutes />
       </AuthProvider>

@@ -1,6 +1,6 @@
 import { useTitle } from '../useTitle'
 import { startTransition, useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, NavLink, useNavigate } from 'react-router'
 import { api, type CheckinInterval, type DigestPreview, type DiraSettings } from '../api'
 import { useAuth } from '../auth-context'
 import { Field, FormError } from '../components/Field'
@@ -8,7 +8,9 @@ import { errorMessage, fieldError, formError, toProblem, type Problem } from '..
 import { dueLabel, formatDate } from '../dates'
 import { useFeatures } from '../features'
 
-export function SettingsPage() {
+export type SettingsPart = 'account' | 'reminders' | 'data'
+
+export function SettingsPage({ part = 'account' }: { part?: SettingsPart }) {
   useTitle('Settings')
   const { me, refresh, forget } = useAuth()
   const { dira } = useFeatures()
@@ -24,13 +26,20 @@ export function SettingsPage() {
   const [savedHandle, setSavedHandle] = useState<string | null>(null)
 
   useEffect(() => {
+    if (part !== 'reminders') return
     api.digestPreview().then(setPreview, (e: unknown) => setError(errorMessage(e)))
-  }, [me?.reminder_opt_in, me?.email_verified])
+  }, [part, me?.reminder_opt_in, me?.email_verified])
 
   if (!me) return null
   const handle = me.handle_chosen ? me.handle : savedHandle
   // What the delete form asks for: the handle, or the temporary name until there is one.
   const confirmAs = handle ?? me.handle
+
+  // What was said about one part doesn't follow to the next.
+  function hush() {
+    setNotice(null)
+    setError(null)
+  }
 
   async function toggleReminders(on: boolean) {
     setError(null)
@@ -78,111 +87,130 @@ export function SettingsPage() {
   return (
     <div className="settings">
       <h1>Settings</h1>
+      <nav aria-label="Settings" className="tabs" onClick={hush}>
+        <NavLink to="/settings" end>
+          Account
+        </NavLink>
+        <NavLink to="/settings/reminders">Reminders</NavLink>
+        <NavLink to="/settings/data">Apps and data</NavLink>
+      </nav>
       <FormError message={error} />
       <p role="status" ref={noticeRef} tabIndex={-1}>
         {notice}
       </p>
 
-      <section aria-labelledby="account-h">
-        <h2 id="account-h">Account</h2>
-        <dl>
-          <dt>Email</dt>
-          <dd>
-            {me.email} {me.email_verified ? <span className="badge ok">confirmed</span> : <span className="badge warn">not confirmed</span>}
-          </dd>
-          <dt>Handle</dt>
-          <dd>{handle ?? (me.email_verified ? 'Not chosen yet' : 'You can choose one once your email is confirmed')}</dd>
-        </dl>
-        {handle === null && me.email_verified && <ChooseHandle onChosen={chosen} />}
-        {!me.email_verified && (
-          <button type="button" onClick={resend}>
-            Send a new confirmation link
-          </button>
-        )}
-      </section>
-
-      <section aria-labelledby="reminders-h">
-        <h2 id="reminders-h">Reminders</h2>
-        <label className="check">
-          <input type="checkbox" checked={me.reminder_opt_in} onChange={(e) => void toggleReminders(e.target.checked)} />
-          Email me one digest each morning when deadlines are in the next 3 days
-        </label>
-        {preview && (
-          <div className="preview">
-            <h3>Next digest</h3>
-            {preview.will_send ? (
-              <ul>
-                {/* By place: nothing else about two roles has to differ. */}
-                {preview.items.map((i, place) => (
-                  <li key={place}>
-                    {i.role_title} at {i.company_name}: {dueLabel(i.deadline)}
-                  </li>
-                ))}
-                {preview.more && <li>and more: see your tracker</li>}
-              </ul>
-            ) : (
-              <ul className="muted">
-                {preview.reasons.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
+      {part === 'account' && (
+        <>
+          <section aria-labelledby="account-h">
+            <h2 id="account-h">Account</h2>
+            <dl>
+              <dt>Email</dt>
+              <dd>
+                {me.email} {me.email_verified ? <span className="badge ok">confirmed</span> : <span className="badge warn">not confirmed</span>}
+              </dd>
+              <dt>Handle</dt>
+              <dd>{handle ?? (me.email_verified ? 'Not chosen yet' : 'You can choose one once your email is confirmed')}</dd>
+            </dl>
+            {handle === null && me.email_verified && <ChooseHandle onChosen={chosen} />}
+            {!me.email_verified && (
+              <button type="button" onClick={resend}>
+                Send a new confirmation link
+              </button>
             )}
-          </div>
-        )}
-      </section>
+          </section>
+        </>
+      )}
 
-      {dira && <CheckinSettings />}
+      {part === 'reminders' && (
+        <>
+          <section aria-labelledby="reminders-h">
+            <h2 id="reminders-h">Reminders</h2>
+            <label className="check">
+              <input type="checkbox" checked={me.reminder_opt_in} onChange={(e) => void toggleReminders(e.target.checked)} />
+              Email me one digest each morning when deadlines are in the next 3 days
+            </label>
+            {preview && (
+              <div className="preview">
+                <h3>Next digest</h3>
+                {preview.will_send ? (
+                  <ul>
+                    {/* By place: nothing else about two roles has to differ. */}
+                    {preview.items.map((i, place) => (
+                      <li key={place}>
+                        {i.role_title} at {i.company_name}: {dueLabel(i.deadline)}
+                      </li>
+                    ))}
+                    {preview.more && <li>and more: see your tracker</li>}
+                  </ul>
+                ) : (
+                  <ul className="muted">
+                    {preview.reasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
 
-      <section aria-labelledby="apps-h">
-        <h2 id="apps-h">Connected apps</h2>
-        <p>See which AI apps you have allowed into your account, and disconnect them.</p>
-        <Link className="button" to="/connected-apps">
-          Manage connected apps
-        </Link>
-      </section>
+          {dira && <CheckinSettings />}
+        </>
+      )}
 
-      <section aria-labelledby="export-h">
-        <h2 id="export-h">Your data</h2>
-        <p>
-          Download everything we hold about you: your account details, every application and its stage history, the
-          roles you shared on the board, the reports you filed, your Dira check-ins, entries and map, if any, and the apps you connected, as JSON.
-        </p>
-        <a className="button" href="/api/account/export" download>
-          Download my data
-        </a>
-      </section>
+      {part === 'data' && (
+        <>
+          <section aria-labelledby="apps-h">
+            <h2 id="apps-h">Connected apps</h2>
+            <p>See which AI apps you have allowed into your account, and disconnect them.</p>
+            <Link className="button" to="/connected-apps">
+              Manage connected apps
+            </Link>
+          </section>
 
-      <section aria-labelledby="delete-h" className="danger-zone">
-        <h2 id="delete-h">Delete account</h2>
-        <p>
-          This permanently deletes your account, every application and its history. It can't be undone, so download your data first.
-          Roles you shared on the board stay up, shown as posted by deleted-user, unless you tick the box below.
-        </p>
-        <p>
-          If a role you shared was ever up on the board, nobody can choose your handle for 12 months, you included, so
-          no one can pass as you. For that we keep only a scrambled code of the handle and the day it ends.
-        </p>
-        <form onSubmit={deleteAccount}>
-          <Field
-            label={
-              handle !== null
-                ? `Type your handle (${handle}) to confirm`
-                : // No handle chosen yet: the account's temporary name stands in for it.
-                  `Type your account's temporary name (${confirmAs}) to confirm`
-            }
-            autoComplete="off"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-          />
-          <label className="check">
-            <input type="checkbox" checked={removePosts} onChange={(e) => setRemovePosts(e.target.checked)} />
-            Also delete the roles I shared on the board
-          </label>
-          <button className="danger" disabled={deleting || confirm.trim().toLowerCase() !== confirmAs}>
-            {deleting ? 'Deleting…' : 'Delete my account for good'}
-          </button>
-        </form>
-      </section>
+          <section aria-labelledby="export-h">
+            <h2 id="export-h">Your data</h2>
+            <p>
+              Download everything we hold about you: your account details, every application and its stage history, the
+              roles you shared on the board, the reports you filed, your Dira check-ins, entries and map, if any, and the apps you connected, as JSON.
+            </p>
+            <a className="button" href="/api/account/export" download>
+              Download my data
+            </a>
+          </section>
+
+          <section aria-labelledby="delete-h" className="danger-zone">
+            <h2 id="delete-h">Delete account</h2>
+            <p>
+              This permanently deletes your account, every application and its history. It can't be undone, so download your data first.
+              Roles you shared on the board stay up, shown as posted by deleted-user, unless you tick the box below.
+            </p>
+            <p>
+              If a role you shared was ever up on the board, nobody can choose your handle for 12 months, you included, so
+              no one can pass as you. For that we keep only a scrambled code of the handle and the day it ends.
+            </p>
+            <form onSubmit={deleteAccount}>
+              <Field
+                label={
+                  handle !== null
+                    ? `Type your handle (${handle}) to confirm`
+                    : // No handle chosen yet: the account's temporary name stands in for it.
+                      `Type your account's temporary name (${confirmAs}) to confirm`
+                }
+                autoComplete="off"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+              />
+              <label className="check">
+                <input type="checkbox" checked={removePosts} onChange={(e) => setRemovePosts(e.target.checked)} />
+                Also delete the roles I shared on the board
+              </label>
+              <button className="danger" disabled={deleting || confirm.trim().toLowerCase() !== confirmAs}>
+                {deleting ? 'Deleting…' : 'Delete my account for good'}
+              </button>
+            </form>
+          </section>
+        </>
+      )}
     </div>
   )
 }

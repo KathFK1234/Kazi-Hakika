@@ -128,7 +128,7 @@ def test_digest_uses_the_shared_layout_and_escapes() -> None:
     assert "due tomorrow" in msg.text
     assert msg.html.startswith("<!doctype html>") and "Kazi: tag" in msg.html
     assert msg.text.endswith("-- \nKazi: tag")
-    assert "https://kazi.example/settings" in msg.html
+    assert "https://kazi.example/settings/reminders" in msg.html
 
 
 FAKE_KEY = "not-a-real-key"  # pragma: allowlist secret

@@ -85,7 +85,7 @@ def digest_message(
     if more:
         lines.append("- and more: see your tracker")
     app_url = f"{brand.base_url}/"
-    settings_url = f"{brand.base_url}/settings"
+    settings_url = f"{brand.base_url}/settings/reminders"
     checkin_text = (
         ["Your career check-in is also due: " + checkin_link(brand), ""] if checkin_due else []
     )

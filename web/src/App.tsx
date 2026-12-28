@@ -263,6 +263,8 @@ export function AppRoutes() {
             <Route path="/applications/new" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
             <Route path="/applications/:id" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
             <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+            <Route path="/settings/reminders" element={<RequireAuth><SettingsPage part="reminders" /></RequireAuth>} />
+            <Route path="/settings/data" element={<RequireAuth><SettingsPage part="data" /></RequireAuth>} />
             <Route path="/connect" element={<ConnectPage />} />
             <Route path="/connected-apps" element={<RequireAuth><ConnectedAppsPage /></RequireAuth>} />
             <Route path="/oauth/authorize" element={<RequireAuth comeBack><ConsentPage /></RequireAuth>} />

@@ -160,7 +160,7 @@ describe('Dira', () => {
       'GET /api/dira': { ...OVERVIEW, settings: { checkin_interval_weeks: null, next_checkin_on: null, weekly_target: null } },
       'PATCH /api/dira/settings': { checkin_interval_weeks: 4, next_checkin_on: '2026-11-27', weekly_target: 2 },
     })
-    renderAt('/settings')
+    renderAt('/settings/reminders')
     // Off until the saved settings are in.
     await waitFor(() => expect(screen.getByLabelText('Check-ins')).toBeEnabled())
     await userEvent.selectOptions(screen.getByLabelText('Check-ins'), '4')

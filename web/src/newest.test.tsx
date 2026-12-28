@@ -146,7 +146,7 @@ describe('the admin page', () => {
 
 it('the check-in settings wait for the saved ones', async () => {
   const dira = heldBack(1, () => DIRA)
-  open('/settings', { 'GET /api/dira': async () => ({ body: await dira.answer() }) })
+  open('/settings/reminders', { 'GET /api/dira': async () => ({ body: await dira.answer() }) })
   const often = await screen.findByLabelText('Check-ins')
   expect(often).toBeDisabled()
   await dira.late({ ...DIRA, settings: { checkin_interval_weeks: 6, next_checkin_on: '2027-01-10', weekly_target: null } })

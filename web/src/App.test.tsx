@@ -255,18 +255,37 @@ describe('settings', () => {
     const calls = mockApi({
       'GET /api/meta': META,
       'GET /api/auth/me': ME,
-      'GET /api/account/digest-preview': { will_send: false, reasons: ['Nothing is due in the next 3 days.'], items: [] },
       'DELETE /api/account': () => ({ status: 204 }),
     })
-    renderAt('/settings')
+    renderAt('/settings/data')
     const button = await screen.findByRole('button', { name: 'Delete my account for good' })
     expect(button).toBeDisabled()
-    expect(await screen.findByText('Nothing is due in the next 3 days.')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText(/Type your handle/), 'Wanjiru')
     expect(button).toBeEnabled()
     await userEvent.click(button)
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
     expect(calls.find((c) => c.method === 'DELETE')?.body).toEqual({ confirm_handle: 'Wanjiru', remove_posts: false })
+  })
+})
+
+describe('settings, one part at a time', () => {
+  it('shows only the part asked for, and what the next email would hold only there', async () => {
+    const calls = mockApi({
+      'GET /api/meta': META,
+      'GET /api/auth/me': ME,
+      'GET /api/account/digest-preview': { will_send: false, reasons: ['Nothing is due in the next 3 days.'], items: [] },
+    })
+    renderAt('/settings')
+    expect(await screen.findByRole('region', { name: 'Account' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Reminders' })).not.toBeInTheDocument()
+    expect(calls.some((c) => c.path.includes('digest-preview'))).toBe(false)
+    const parts = within(screen.getByRole('navigation', { name: 'Settings' }))
+    await userEvent.click(parts.getByRole('link', { name: 'Reminders' }))
+    expect(await screen.findByText('Nothing is due in the next 3 days.')).toBeInTheDocument()
+    await userEvent.click(parts.getByRole('link', { name: 'Apps and data' }))
+    expect(screen.getByRole('region', { name: 'Delete account' })).toBeInTheDocument()
+    expect(parts.getByRole('link', { name: 'Apps and data' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('region', { name: 'Reminders' })).not.toBeInTheDocument()
   })
 })
 

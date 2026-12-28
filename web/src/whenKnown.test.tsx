@@ -104,5 +104,23 @@ it('names the tab when the whole page is missing', async () => {
   document.title = 'Board · Kazi Hakika'
   open('/ask', false, () => ({ status: 503, body: {} }))
   await screen.findByRole('button', { name: 'Try again' })
-  expect(document.title).toBe("This page didn't load · Kazi Hakika")
+  // Set by an effect, which may run just after the button appears.
+  await waitFor(() => expect(document.title).toBe("This page didn't load · Kazi Hakika"))
+})
+
+it('takes an answer without a feature list for no answer', async () => {
+  open('/signup', false, () => ({ body: { name: 'Kazi Hakika', tagline: '' } }))
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+})
+
+it('leaves a page that has loaded alone, however long it stays open', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    open('/signup', false, () => ({ body: ALL_ON }))
+    await screen.findByLabelText(/Invite code/)
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(screen.getByLabelText(/Invite code/)).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
 })

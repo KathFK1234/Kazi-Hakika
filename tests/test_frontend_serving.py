@@ -109,3 +109,20 @@ def test_the_site_icon_has_the_sizes_asked_for() -> None:
     assert 32 in {ico[6 + i * 16] for i in range(int.from_bytes(ico[4:6], "little"))}
     png = (PUBLIC / "apple-touch-icon.png").read_bytes()
     assert (int.from_bytes(png[16:20]), int.from_bytes(png[20:24])) == (180, 180)
+
+
+def test_the_sign_in_return_page_is_its_own_and_only_while_the_chat_is_on(tmp_path: Path) -> None:
+    (tmp_path / "aiconnect").mkdir()
+    (tmp_path / "aiconnect" / "callback.html").write_text("<p>closing</p>")
+    (tmp_path / "index.html").write_text(INDEX)
+    returned = "/aiconnect/callback?code=abc&state=def"
+    off = TestClient(create_app(make_settings(), static_dir=tmp_path))
+    assert '<div id="root">' in off.get(returned).text
+    assert "closing" not in off.get("/aiconnect/callback.html").text
+    on = TestClient(create_app(make_settings(assistant_enabled=True), static_dir=tmp_path))
+    r = on.get(returned)
+    assert r.status_code == 200 and "closing" in r.text
+    assert r.headers["content-type"].startswith("text/html")
+    assert r.headers["cache-control"] == "no-cache"
+    assert r.headers["cross-origin-opener-policy"] == "same-origin"
+    assert '<div id="root">' in on.get("/aiconnect/other").text

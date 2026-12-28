@@ -15,13 +15,31 @@ function devPlaceholders(): Plugin {
   }
 }
 
+// As app/main.py does: the sign-in return page has an address of its own.
+function devCallback(): Plugin {
+  return {
+    name: 'kazi-dev-callback',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        request.url = request.url?.replace(/^\/aiconnect\/callback(?=$|\?)/, '/aiconnect/callback.html')
+        next()
+      })
+    },
+  }
+}
+
 // The build goes straight into the FastAPI package, which serves it.
 export default defineConfig({
-  plugins: [react(), devPlaceholders()],
+  plugins: [react(), devPlaceholders(), devCallback()],
   build: {
     outDir: '../app/static',
     emptyOutDir: true,
     sourcemap: false,
+    rolldownOptions: { input: ['index.html', 'aiconnect/callback.html'] },
+    // Two pages would share it as one more file to fetch; browsers without
+    // modulepreload just load the same files a moment later.
+    modulePreload: { polyfill: false },
     // Never inline fonts as data: URIs; CSP font-src 'self' would block them.
     assetsInlineLimit: (file) => (file.endsWith('.woff2') || file.endsWith('.woff') ? false : undefined),
   },

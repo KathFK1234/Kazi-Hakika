@@ -194,6 +194,10 @@ def _mount_frontend(app: FastAPI, settings: Settings, static_dir: Path) -> None:
             raise HTTPException(status_code=404)
         if "\x00" in path:
             raise HTTPException(status_code=404)
+        if path.startswith("aiconnect/"):
+            # Where an AI account's sign-in returns to: a page of its own, not
+            # the app's, and only while the chat is on.
+            path = f"{path}.html" if settings.assistant_enabled else ""
         if path:
             candidate = (static_dir / path).resolve()
             if candidate.is_relative_to(static_root) and candidate.is_file():

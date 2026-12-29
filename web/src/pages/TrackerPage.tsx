@@ -144,7 +144,7 @@ export function TrackerPage() {
           </button>
         </div>
         {assistant_tracker && (
-          <Link className="button quiet" to="/ask/tracker">
+          <Link className="button" to="/ask/tracker">
             Ask about these
           </Link>
         )}

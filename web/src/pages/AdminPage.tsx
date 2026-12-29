@@ -6,6 +6,7 @@ import { CountsPanel, InvitesPanel } from '../components/AdminLaunch'
 import { WhenKnown } from '../components/WhenKnown'
 import { CheckList, StatusBadge } from '../components/Checks'
 import { FormError } from '../components/Field'
+import { LoadFailed } from '../components/LoadFailed'
 import { JobLink } from '../components/JobLink'
 import { errorMessage } from '../errors'
 import { useNewest } from '../useNewest'
@@ -32,6 +33,17 @@ export function AdminPage() {
     void newestQueue(api.moderationQueue(), setQueue, (e) => setError(errorMessage(e)))
     void newestNea(api.neaStatus(), setNea, (e) => setError(errorMessage(e)))
   }, [newestQueue, newestNea])
+
+  const retry = () =>
+    void newestQueue(
+      api.moderationQueue(),
+      (list) => {
+        setQueue(list)
+        setError(null)
+        void newestNea(api.neaStatus(), setNea, (e) => setError(errorMessage(e)))
+      },
+      (e) => setError(errorMessage(e)),
+    )
 
   useEffect(() => {
     if (me?.is_admin) refresh()
@@ -79,7 +91,7 @@ export function AdminPage() {
       <h1 ref={heading} tabIndex={-1}>
         Moderation
       </h1>
-      <FormError message={error} />
+      {queue === null && error ? <LoadFailed message={error} onRetry={retry} /> : <FormError message={error} />}
       {notice && <p role="status">{notice}</p>}
       {queue === null && !error && <Loading />}
       {queue && (

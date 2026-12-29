@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { listAll, STAGE_LABELS, STAGES, type Application, type Stage } from '../api'
 import { useAuth } from '../auth-context'
-import { FormError } from '../components/Field'
+import { LoadFailed } from '../components/LoadFailed'
 import { Hills } from '../components/Hills'
 import { Waiting } from '../components/Loading'
 import { StageMark } from '../components/StageMark'
@@ -79,14 +79,7 @@ export function HomePage() {
         </div>
       </section>
       <div className="home-more">
-        {error && (
-          <div>
-            <FormError message={error} />
-            <button type="button" onClick={retry}>
-              Try again
-            </button>
-          </div>
-        )}
+        {error && <LoadFailed message={error} onRetry={retry} />}
         {!apps && !error && <Waiting shape="counts" count={5} />}
         {apps && (apps.length > 0 ? <Standing apps={apps} due={due} /> : <FirstDay />)}
       </div>

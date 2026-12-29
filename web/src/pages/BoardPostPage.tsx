@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { askFirst } from '../askFirst'
 import { api, type BoardPostInput, type BoardRole, type PostResult } from '../api'
@@ -12,6 +12,7 @@ import { useTitle } from '../useTitle'
 import { RoleMeta } from './BoardPage'
 import { Loading } from '../components/Loading'
 import { ActionButton } from '../components/ActionButton'
+import { LoadFailed } from '../components/LoadFailed'
 
 const EMPTY: BoardPostInput = {
   title: '',
@@ -206,15 +207,17 @@ export function MyPostsPage() {
   const setArrival = useArrival()
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api.myPosts().then(
       (page) => {
         setPosts(page.items)
         setNextOffset(page.next_offset)
+        setError(null)
       },
       (e: unknown) => setError(errorMessage(e)),
     )
   }, [])
+  useEffect(load, [load])
 
   async function more(offset: number) {
     setLoading(true)
@@ -255,7 +258,7 @@ export function MyPostsPage() {
       <h1 ref={heading} tabIndex={-1}>
         My posts
       </h1>
-      <FormError message={error} />
+      {posts === null && error ? <LoadFailed message={error} onRetry={load} /> : <FormError message={error} />}
       {notice && <p role="status">{notice}</p>}
       {posts === null && !error && <Loading />}
       {posts?.length === 0 && (

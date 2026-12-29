@@ -3,7 +3,7 @@ import { useTitle } from '../useTitle'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { askFirst } from '../askFirst'
-import { api, STAGE_LABELS, STAGES, type ApplicationDetail, type ApplicationInput, type Entry, type Stage } from '../api'
+import { api, ApiError, STAGE_LABELS, STAGES, type ApplicationDetail, type ApplicationInput, type Entry, type Stage } from '../api'
 import { ContextPackButton } from '../components/ContextPack'
 import { Field, FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
@@ -15,6 +15,7 @@ import { parseTags } from '../tags'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { Loading } from '../components/Loading'
 import { ActionButton } from '../components/ActionButton'
+import { LoadFailed } from '../components/LoadFailed'
 
 const EMPTY: ApplicationInput = {
   role_title: '',
@@ -69,6 +70,9 @@ export function ApplicationPage() {
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(isNew)
+  const [tries, setTries] = useState(0)
+  // Deleted, say: asking again would not bring it back.
+  const [gone, setGone] = useState(false)
   const [tagText, setTagText] = useState('')
   // Set after a save that moved the role to Rejected (Dira on): offer one prompt.
   const [rejected, setRejected] = useState<{ id: string; title: string } | null>(null)
@@ -88,14 +92,18 @@ export function ApplicationPage() {
       .getApplication(id)
       .then((a) => {
         setDetail(a)
+        setError(null)
         setForm(toInput(a))
         setTagText(a.tags.join(', '))
         // What is filled in is never out of sight.
         setMoreOpen(Boolean(a.applied_on || a.salary_note || a.tags.length))
       })
-      .catch((e: unknown) => setError(errorMessage(e)))
+      .catch((e: unknown) => {
+        setError(errorMessage(e))
+        setGone(e instanceof ApiError && e.status === 404)
+      })
       .finally(() => setLoaded(true))
-  }, [id, isNew])
+  }, [id, isNew, tries])
 
   function set<K extends keyof ApplicationInput>(key: K, value: ApplicationInput[K]) {
     setForm((f) => ({ ...f, [key]: value }))
@@ -149,7 +157,7 @@ export function ApplicationPage() {
   if (!isNew && !detail) {
     return (
       <section>
-        <FormError message={error ?? 'Application not found.'} />
+        {error && !gone ? <LoadFailed message={error} onRetry={() => setTries((n) => n + 1)} /> : <FormError message={error ?? 'Application not found.'} />}
         <Link to="/applications">Back to my applications</Link>
       </section>
     )

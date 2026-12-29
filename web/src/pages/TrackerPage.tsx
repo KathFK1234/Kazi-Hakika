@@ -10,6 +10,7 @@ import { MoveMenu, type Move } from '../components/MoveMenu'
 import { StageList } from '../components/StageList'
 import { StageMark } from '../components/StageMark'
 import { errorMessage } from '../errors'
+import { LoadFailed } from '../components/LoadFailed'
 import { daysUntil, dueLabel, dueSoon } from '../dates'
 import { Waiting } from '../components/Loading'
 
@@ -39,6 +40,7 @@ export function TrackerPage() {
   useTitle('My applications')
   const [apps, setApps] = useState<Application[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [tries, setTries] = useState(0)
   // One stage alone, as in ?stage=applied: always in the list.
   const [params, setParams] = useSearchParams()
   const only = STAGES.find((s) => s === params.get('stage')) ?? null
@@ -49,7 +51,9 @@ export function TrackerPage() {
     let active = true
     listAll(new URLSearchParams({ sort: 'deadline' })).then(
       (items) => {
-        if (active) setApps(items)
+        if (!active) return
+        setApps(items)
+        setError(null)
       },
       (e: unknown) => {
         if (active) setError(errorMessage(e))
@@ -58,7 +62,7 @@ export function TrackerPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [tries])
 
   const [announcement, setAnnouncement] = useState('')
   const [showClosed, setShowClosed] = useState(false)
@@ -160,7 +164,7 @@ export function TrackerPage() {
       <div className="tracker">
         {toolbar}
         {error ? (
-          <FormError message={error} />
+          <LoadFailed message={error} onRetry={() => setTries((n) => n + 1)} />
         ) : (
           <>
             <p className="visually-hidden" aria-busy="true">

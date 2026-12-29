@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { askFirst } from '../askFirst'
 import { api, SCOPE_LABELS, type ConnectedApp } from '../api'
 import { FormError } from '../components/Field'
+import { LoadFailed } from '../components/LoadFailed'
 import { errorMessage } from '../errors'
 import { formatDate, todayIso } from '../dates'
 import { WhenKnown } from '../components/WhenKnown'
@@ -21,9 +22,16 @@ export function ConnectedAppsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
-    api.connections().then(setApps, (e: unknown) => setError(errorMessage(e)))
+  const load = useCallback(() => {
+    api.connections().then(
+      (list) => {
+        setApps(list)
+        setError(null)
+      },
+      (e: unknown) => setError(errorMessage(e)),
+    )
   }, [])
+  useEffect(load, [load])
 
   async function disconnect(app: ConnectedApp) {
     if (!(await askFirst({ title: `Disconnect ${app.client_name}?`, text: 'It loses access straight away.', yes: 'Disconnect' }))) return
@@ -48,7 +56,7 @@ export function ConnectedAppsPage() {
         Connected apps
       </h1>
       <p>AI apps you have allowed into your account. Disconnecting one ends its access straight away.</p>
-      <FormError message={error} />
+      {apps === null && error ? <LoadFailed message={error} onRetry={load} /> : <FormError message={error} />}
       {notice && <p role="status">{notice}</p>}
       {apps === null && !error && <Loading />}
       {apps?.length === 0 && (

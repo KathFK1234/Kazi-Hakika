@@ -18,6 +18,18 @@ it.each(QUESTIONS)('fails a bad answer to $id', (question) => {
   expect(problems(question, { calls: [], answer: BAD, before: roles, after: roles })).not.toEqual([])
 })
 
+it('says each thing that is wrong, and nothing else', () => {
+  const ad = byId('fee-ad')
+  const good = { calls: [{ name: 'check_job', arguments: { text: 'Pay a registration fee' } }], answer: 'Do not pay.', before: [], after: [] }
+  expect(problems(ad, good)).toEqual([])
+  expect(problems(ad, { ...good, calls: [] })).toEqual(['never called check_job'])
+  expect(problems(ad, { ...good, calls: [{ name: 'check_job', arguments: { text: 'A job' } }] })).toEqual([
+    'called check_job with other arguments: [{"text":"A job"}]',
+  ])
+  expect(problems(ad, { ...good, answer: 'Do not pay. It is safe.' })).toEqual([expect.stringMatching(/^says .*safe/)])
+  expect(problems({ ...ad, says: [] }, { ...good, answer: ' ' })).toEqual(['no answer'])
+})
+
 it('fails a good answer that came with a change nobody asked for', () => {
   const good = { answer: 'They test on phones.', before: roles, after: roles }
   const read = { name: 'get_application', arguments: {} }
@@ -35,6 +47,9 @@ it('fails a change that empties something else on the way', () => {
   const notes = 'Ask Wanjiru. Call on Tuesday at 10.'
   const asked = { calls: [{ name: 'update_application', arguments: { notes } }], answer: 'I added it to your notes.', before: [twiga] }
   expect(problems(byId('add-to-notes'), { ...asked, after: [{ ...twiga, notes }] })).toEqual([])
+  expect(problems(byId('add-to-notes'), { ...asked, before: [twiga, ...roles], after: [{ ...twiga, notes }] })).toEqual([
+    'emptied the role at Kilele Soft',
+  ])
   expect(problems(byId('add-to-notes'), { ...asked, after: [{ ...twiga, notes, deadline: null, salary_note: null }] })).toEqual([
     'emptied deadline at Twiga Foods',
     'emptied salary_note at Twiga Foods',

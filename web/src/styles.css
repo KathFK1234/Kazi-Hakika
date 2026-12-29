@@ -1382,10 +1382,15 @@ input[type='radio'] {
   justify-self: start;
 }
 
-/* "Ad" alone is narrower than a thumb. */
+/* "Ad" alone is narrower than a thumb: the space beside it takes the tap too. */
 .card-foot .job-link {
-  justify-content: flex-end;
-  min-width: 44px;
+  position: relative;
+}
+
+.card-foot .job-link::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.5rem;
 }
 
 .move select {

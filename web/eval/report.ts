@@ -11,7 +11,8 @@ export function report(questions: Question[], { model, date, times, tries, spent
   const drafts = questions.filter((q) => q.draft).length
   const line = (q: Question) => {
     const mine = tries.filter((t) => t.id === q.id)
-    return `| ${q.id} | ${q.language}${q.draft ? ' (draft)' : ''} | ${mine.filter((t) => !t.error && !t.wrong.length).length} of ${mine.length} |`
+    const errors = mine.filter((t) => t.error).length
+    return `| ${q.id} | ${q.language}${q.draft ? ' (draft)' : ''} | ${mine.filter((t) => !t.error && !t.wrong.length).length} of ${mine.length - errors}${errors ? `, ${errors} without an answer` : ''} |`
   }
   const failed = tries.filter((t) => t.error ?? t.wrong.length)
   return `## ${model}, ${date}

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { chromium, type Browser } from 'playwright-core'
 import { scripted } from '../eval/models.ts'
 import { askInPage, signedIn } from '../eval/page.ts'
@@ -25,4 +26,18 @@ describe.concurrent('the evaluation', () => {
         await browser?.close()
       }
     })
+
+  // What was paid for is not lost.
+  it('still reports what came out when it is stopped with Ctrl+C', { timeout: 120_000 }, async () => {
+    const run = spawn(process.execPath, ['eval/start.mjs', '--only', 'remote-roles', '--times', '10', '--site', SITE])
+    let said = ''
+    for (const from of [run.stdout, run.stderr])
+      from.on('data', (words) => {
+        if (!said.includes('ok ') && String(words).includes('ok ')) run.kill('SIGINT')
+        said += words
+      })
+    const code = await new Promise((done) => run.on('close', done))
+    expect(said).toContain('**The run stopped early: Ctrl+C was pressed**')
+    expect(code).toBe(1)
+  })
 })

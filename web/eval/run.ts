@@ -45,13 +45,20 @@ const real = model === 'scripted' ? null : openRouter(model, key, maxDollars, sp
 const began = new Date().toISOString().slice(0, 19)
 const run: Run = { model, date: `${began.replace('T', ' ')} UTC`, times, tries: [], spent }
 let characters = 0
-const browser = await chromium.launch({ channel: 'chrome' })
+// Ctrl+C ends the run after the questions being asked: what was paid for is still written down.
+process.on('SIGINT', () => {
+  if (!run.stopped) console.log('Stopping after the questions being asked.')
+  run.stopped ??= 'Ctrl+C was pressed'
+})
+const browser = await chromium.launch({ channel: 'chrome', handleSIGINT: false })
 try {
+  // First, so a sign-in that fails costs nothing.
+  const person = questions.some((q) => q.on === 'tracker') ? await signedIn(browser, values.site, 'wambui') : null
   // The board needs no account; the tracker's questions share one, in turn.
   const lane = async (on: 'board' | 'tracker') => {
     const mine = questions.filter((q) => q.on === on)
     if (!mine.length) return
-    const tab = on === 'tracker' ? await signedIn(browser, values.site, 'wambui') : await browser.newContext()
+    const tab = on === 'tracker' && person ? person : await browser.newContext()
     for (let round = 0; round < times; round += 1)
       for (const question of mine) {
         if (run.stopped) return

@@ -32,4 +32,4 @@ unset OPENROUTER_API_KEY
 
 Then delete the key at openrouter.ai. The key stays in that one process and never reaches the page. No request is sent once `--max-usd` is spent. Only made-up roles are sent.
 
-Each run writes a report and every answer to `eval/results/`, which git ignores: a new pair of files each time, so a second run never replaces the first. Read them before publishing anything.
+Each run writes a report and every answer to `eval/results/`, which git ignores: a new pair of files each time, so a second run never replaces the first. Ctrl+C ends a run after the questions being asked and still writes what came out. Read them before publishing anything.

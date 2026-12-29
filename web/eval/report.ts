@@ -36,7 +36,7 @@ ${failed.length ? failed.map((t) => `- **${t.id}**: ${t.error ?? t.wrong.join(';
 - Made-up roles and one short question at a time. Real conversations are longer and messier.
 - Words are checked by pattern: an answer can pass and still read badly, or fail over its wording. Read the answers in the JSON file beside this one.
 - It says how this model did on these questions on this day, not that the chat is safe.${
-    drafts ? `\n- ${drafts} Kiswahili and Sheng questions are drafts that no speaker has corrected yet.` : ''
+    drafts ? `\n- Questions in Kiswahili and Sheng: ${drafts}. They are a first version, written by an AI and not yet reviewed by someone who speaks them. The review is planned for later.` : ''
   }
 `
 }

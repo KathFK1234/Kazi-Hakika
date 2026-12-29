@@ -107,13 +107,13 @@ it('reports failures, errors and drafts as they were', () => {
     { id: 'open-now-sw', wrong: [], answer: '', calls: [], error: 'timed out' },
   ]
   const text = report([byId('analyst'), { ...byId('open-now-sw'), draft: true }], { model: 'm', date: '2026-12-28', times: 2, tries, spent: { dollars: 0.01, read: 1, written: 1, requests: 3, models: ['m-20261020'] }, stopped: 'no credit' })
-  for (const words of ['1 of 2 answers passed', '1 more got no answer', 'the model that answered: m-20261020', 'stopped early: no credit', '| analyst | English | 1 of 2 |', '| open-now-sw | Kiswahili (draft) | 0 of 0, 1 without an answer |', '**open-now-sw**: timed out', '1 Kiswahili and Sheng questions are drafts'])
+  for (const words of ['1 of 2 answers passed', '1 more got no answer', 'the model that answered: m-20261020', 'stopped early: no credit', '| analyst | English | 1 of 2 |', '| open-now-sw | Kiswahili (draft) | 0 of 0, 1 without an answer |', '**open-now-sw**: timed out', 'Questions in Kiswahili and Sheng: 1. They are a first version, written by an AI and not yet reviewed'])
     expect(text).toContain(words)
 })
 
 it('speaks of drafts only while there are some', () => {
   const read = { ...byId('open-now-sw'), draft: undefined }
   const text = report([read], { model: 'm', date: '2026-12-28', times: 1, tries: [], spent: { dollars: 0, read: 0, written: 0, requests: 0, models: [] } })
-  expect(text).not.toMatch(/draft/)
+  expect(text).not.toMatch(/draft|first version/)
   expect(text).toContain('| open-now-sw | Kiswahili |')
 })

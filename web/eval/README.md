@@ -11,7 +11,7 @@ Each question is asked in the real page, in Chrome: our instructions, tools, gua
 
 In CI a good answer to every question must pass (`e2e/eval.e2e.ts`) and a bad one must fail (`eval.test.ts`). That tests the questions, not an AI.
 
-The questions marked `draft` wait for a Kiswahili speaker to correct them.
+The questions in Kiswahili and Sheng are a first version, written by an AI and not yet reviewed by someone who speaks them (`draft`). The review is planned for later.
 
 ## Run it
 

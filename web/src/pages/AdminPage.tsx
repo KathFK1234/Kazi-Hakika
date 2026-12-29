@@ -44,8 +44,8 @@ export function AdminPage() {
     try {
       await api.moderate(role.id, action)
       setNotice(`${role.title}: ${action === 'approve' ? 'approved' : action === 'hide' ? 'hidden' : 'restored'}.`)
-      // The button that had focus is gone.
-      heading.current?.focus()
+      // The button that had focus is gone. The page stays where it is.
+      heading.current?.focus({ preventScroll: true })
       refresh()
     } catch (e) {
       setError(errorMessage(e))

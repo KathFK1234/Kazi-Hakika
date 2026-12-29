@@ -828,12 +828,12 @@ button,
 }
 
 /* The chat's buttons have hover colours of their own. */
-:is(button, .button):not(:disabled, .primary, .link, [class*='aic-']):hover {
+:is(button, .button):not(:disabled, [aria-disabled='true'], .primary, .link, [class*='aic-']):hover {
   background: var(--surface-2);
 }
 
 /* A press is felt. */
-:is(button, .button):not(:disabled, [class*='aic-']):active {
+:is(button, .button):not(:disabled, [aria-disabled='true'], [class*='aic-']):active {
   transform: scale(0.97);
 }
 
@@ -861,7 +861,7 @@ button[aria-disabled='true'] {
   color: var(--accent-text);
 }
 
-.primary:not(:disabled):hover {
+.primary:not(:disabled, [aria-disabled='true']):hover {
   background: var(--text);
   border-color: var(--text);
   color: var(--bg);

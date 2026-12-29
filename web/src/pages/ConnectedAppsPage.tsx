@@ -32,8 +32,8 @@ export function ConnectedAppsPage() {
       await api.disconnect(app.id)
       setApps((list) => (list ?? []).filter((a) => a.id !== app.id))
       setNotice(`${app.client_name} is disconnected.`)
-      // The button that had focus is gone.
-      heading.current?.focus()
+      // The button that had focus is gone. The page stays where it is.
+      heading.current?.focus({ preventScroll: true })
     } catch (e) {
       setError(errorMessage(e))
     }

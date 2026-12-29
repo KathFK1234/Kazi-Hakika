@@ -46,8 +46,8 @@ export function InvitesPanel() {
     setError(null)
     try {
       await api.revokeInvite(invite.id)
-      // The button that had focus is gone.
-      heading.current?.focus()
+      // The button that had focus is gone. The page stays where it is.
+      heading.current?.focus({ preventScroll: true })
       await load()
     } catch (e) {
       setError(errorMessage(e))

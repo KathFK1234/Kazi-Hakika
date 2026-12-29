@@ -38,8 +38,8 @@ export function DiraPage() {
     setError(null)
     try {
       await api.deleteCheckin(c.id)
-      // The button that had focus is gone.
-      heading.current?.focus()
+      // The button that had focus is gone. The page stays where it is.
+      heading.current?.focus({ preventScroll: true })
       load()
     } catch (e) {
       setError(errorMessage(e))
@@ -226,7 +226,7 @@ function Entries() {
       (next) => {
         setEntries((list) => [...(list ?? []), ...next])
         setMore(next.length === ENTRY_PAGE)
-        if (next.length < ENTRY_PAGE) setArrival(next[0]?.id ?? null)
+        if (next.length < ENTRY_PAGE) setArrival(next[0]?.id)
       },
       (e) => setError(errorMessage(e)),
     )
@@ -258,8 +258,8 @@ function Entries() {
       // Changed in place: loading again would drop the older pages shown.
       if (action === 'delete') {
         await api.deleteEntry(entry.id)
-        // The button that had focus is gone.
-        heading.current?.focus()
+        // The button that had focus is gone. The page stays where it is.
+        heading.current?.focus({ preventScroll: true })
         setEntries((list) => list?.filter((e) => e.id !== entry.id) ?? null)
       } else {
         const changed = await api.updateEntry(entry.id, { done: action === 'done' })

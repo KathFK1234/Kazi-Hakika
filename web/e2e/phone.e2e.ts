@@ -162,6 +162,30 @@ it('keeps the focus on a button while it waits, and after a refusal', async () =
   }
 })
 
+it('stays where it is when a post far down is deleted', async () => {
+  const tab = await browser!.newContext(SMALLEST)
+  try {
+    await signIn(tab.request, 'yusuf')
+    const page = await tab.newPage()
+    const checks = [{ id: 'link', label: 'Link', result: 'pass', detail: 'It works.' }]
+    const items = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, title: `Post ${i}`, company_name: 'Acme', status: 'verified', checks, mine: true }))
+    await page.route('**/api/board/mine*', (route) => route.fulfill({ json: { items, total: 9, next_offset: null } }))
+    await page.route('**/api/board/p7', (route) => route.fulfill({ status: 204 }))
+    await page.goto(`${SITE}/board/mine`)
+    const post = page.getByRole('article', { name: 'Post 7' })
+    await post.getByRole('button', { name: 'Delete post' }).tap()
+    const before = await page.evaluate(() => scrollY)
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).tap()
+    await post.waitFor({ state: 'detached' })
+    await page.waitForFunction(() => document.activeElement?.textContent === 'My posts')
+    expect(before).toBeGreaterThan(600)
+    // No further than the page itself got shorter.
+    expect(before - (await page.evaluate(() => scrollY))).toBeLessThan(300)
+  } finally {
+    await tab.close()
+  }
+})
+
 it('keeps what was written without a connection, and saves it once there is one', async () => {
   const tab = await browser!.newContext(SMALLEST)
   try {

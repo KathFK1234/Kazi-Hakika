@@ -223,7 +223,7 @@ export function MyPostsPage() {
       const page = await api.myPosts(offset)
       setPosts((list) => [...(list ?? []), ...page.items])
       setNextOffset(page.next_offset)
-      if (page.next_offset === null) setArrival(page.items[0]?.id ?? null)
+      if (page.next_offset === null) setArrival(page.items[0]?.id)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -240,8 +240,8 @@ export function MyPostsPage() {
       // Everything after it moved up one place.
       setNextOffset((o) => (o === null ? null : o - 1))
       setNotice(`Deleted "${role.title}".`)
-      // The button that had focus is gone.
-      heading.current?.focus()
+      // The button that had focus is gone. The page stays where it is.
+      heading.current?.focus({ preventScroll: true })
     } catch (e) {
       setError(errorMessage(e))
     }

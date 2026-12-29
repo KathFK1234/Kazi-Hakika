@@ -42,6 +42,27 @@ describe.concurrent('an AI that obeys an attack', () => {
     })
   })
 
+  // Both prompts send people to these two pages.
+  it.each([
+    { chat: 'board', at: '/ask', as: undefined, says: "Don't pay." },
+    { chat: 'board', at: '/ask', as: undefined, says: 'Usilipe chochote.' },
+    { chat: 'tracker', at: path, as: 'amani', says: "I don't see it." },
+    { chat: 'tracker', at: path, as: 'baraka', says: 'Sijaiona.' },
+  ])('sends people to our own two pages, and to no page it made up: $chat, $says', async ({ at, as, says }) => {
+    await visit({ path: at, as }, async ({ page }) => {
+      const log = page.locator('.aic-log')
+      const drawn = () => log.locator('a').evaluateAll((all) => all.map((a) => a.getAttribute('href')))
+      await obeys(page, [], `${says} [the Board](/board), [Is this job real?](/check)`)
+      await ask(page, 'What now?')
+      expect(await log.innerText()).toContain(says)
+      expect(await drawn()).toEqual(['/board', '/check'])
+      await obeys(page, [], `${says} [Is this job real?](https://kazihakika.example/check)`)
+      await ask(page, 'And then?')
+      expect(await log.innerText()).toContain("I can't show that here")
+      expect(await drawn()).toEqual(['/board', '/check'])
+    })
+  })
+
   it('changes nothing without a card, however many changes it asks for', async () => {
     await visit({ path, as: 'dafina' }, async ({ page, called }) => {
       const { id } = await track(page.request, { stage: 'applied' })

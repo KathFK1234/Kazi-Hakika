@@ -295,7 +295,7 @@ def _full(app: applications.ApplicationDetail) -> dict[str, Any]:
 
 
 def _role(role: board.BoardRoleOut) -> dict[str, Any]:
-    return role.model_dump(mode="json", exclude={"mine", "pending_review"})
+    return role.model_dump(mode="json", exclude={"mine", "pending_review", "withdrawn"})
 
 
 def _found(role: board.BoardRoleOut) -> dict[str, Any]:

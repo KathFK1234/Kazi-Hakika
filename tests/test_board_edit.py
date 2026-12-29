@@ -324,7 +324,7 @@ def test_who_edited_and_when_is_for_moderators_only(
     again = _edit(admin, edited, title="Data Scientist").json()["role"]
     assert again["edited"]["at"] > edited["edited"]["at"]
     admin.post(f"/api/admin/board/{role['id']}/hide")
-    [hidden] = admin.get("/api/admin/queue").json()["hidden"]
+    [hidden] = admin.get("/api/admin/queue").json()["withdrawn"]
     assert hidden["edited"] == again["edited"]
     admin.post(f"/api/admin/board/{role['id']}/restore")
     other = _second_client(admin)

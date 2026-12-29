@@ -131,6 +131,8 @@ class BoardRoleOut(BaseModel):
     mine: bool
     # Only ever true on your own posts: waiting for a moderator.
     pending_review: bool
+    # A moderator took it down; False when reports hid it.
+    withdrawn: bool
 
 
 class BoardPage(BaseModel):
@@ -172,6 +174,7 @@ def role_out(role: BoardRole, handle: str | None, viewer: uuid.UUID | None) -> B
         checked_at=role.checked_at,
         mine=mine,
         pending_review=mine and role.approved_at is None and role.status in VISIBLE_STATUSES,
+        withdrawn=role.status == "hidden" and role.withdrawn_at is not None,
     )
 
 

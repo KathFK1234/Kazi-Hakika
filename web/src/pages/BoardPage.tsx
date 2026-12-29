@@ -11,6 +11,7 @@ import { errorMessage } from '../errors'
 import { useFeatures } from '../features'
 import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
+import { withdraw } from '../withdraw'
 import { Waiting } from '../components/Loading'
 import { ActionButton } from '../components/ActionButton'
 
@@ -36,6 +37,8 @@ export function BoardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const setArrival = useArrival()
+  const [notice, setNotice] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   // Goes up to ask for the same search again after it failed.
   const [attempt, setAttempt] = useState(0)
 
@@ -112,6 +115,16 @@ export function BoardPage() {
     }
   }
 
+  function withdrawn(role: BoardRole) {
+    setRoles((list) => list.filter((r) => r.id !== role.id))
+    setTotal((n) => n && n - 1)
+    // Everything after it moved up one place.
+    setNextOffset((o) => o && o - 1)
+    setNotice(`Withdrawn: ${role.title}.`)
+    // The button that had focus is gone. The page stays where it is.
+    heading.current?.focus({ preventScroll: true })
+  }
+
   const moreActive = FILTER_KEYS.some((k) => k !== 'q' && params.get(k))
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -132,7 +145,9 @@ export function BoardPage() {
   return (
     <div className="board-page">
       <div className="toolbar">
-        <h1>Board</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Board
+        </h1>
         <div className="toolbar-actions">
           <Link className="button primary" to={me ? '/board/new' : '/login'}>
             Share a role
@@ -194,6 +209,7 @@ export function BoardPage() {
         </div>
         <div>
           <FormError message={error} />
+          {notice && <p role="status">{notice}</p>}
           <p aria-busy={loading && roles.length === 0 ? true : undefined} className="count-line" role="status" aria-live="polite">
             {loading && roles.length === 0 ? 'Loading roles…' : total !== null && `${total} role${total === 1 ? '' : 's'}`}
           </p>
@@ -209,7 +225,7 @@ export function BoardPage() {
           <ul className="role-list">
             {roles.map((role) => (
               <li key={role.id} id={role.id} tabIndex={-1}>
-                <RoleCard role={role} signedIn={Boolean(me)} admin={Boolean(me?.is_admin)} />
+                <RoleCard role={role} signedIn={Boolean(me)} onWithdrawn={me?.is_admin ? () => withdrawn(role) : undefined} />
               </li>
             ))}
           </ul>
@@ -241,7 +257,14 @@ export function RoleMeta({ role }: { role: BoardRole }) {
   return bits.length ? <p className="role-meta">{bits.join(' · ')}</p> : null
 }
 
-function RoleCard({ role, signedIn, admin }: { role: BoardRole; signedIn: boolean; admin: boolean }) {
+type CardProps = {
+  role: BoardRole
+  signedIn: boolean
+  /** Given to a moderator only, who may edit and withdraw. */
+  onWithdrawn?: () => void
+}
+
+function RoleCard({ role, signedIn, onWithdrawn }: CardProps) {
   const headingId = useId()
   const [notice, setNotice] = useState<{ text: string; to?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -260,6 +283,15 @@ function RoleCard({ role, signedIn, admin }: { role: BoardRole; signedIn: boolea
       setError(errorMessage(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function takeDown() {
+    setError(null)
+    try {
+      if (await withdraw(role)) onWithdrawn?.()
+    } catch (e) {
+      setError(errorMessage(e))
     }
   }
 
@@ -293,10 +325,15 @@ function RoleCard({ role, signedIn, admin }: { role: BoardRole; signedIn: boolea
             Report
           </button>
         )}
-        {admin && (
-          <Link className="button" to={`/board/${role.id}/edit`} aria-label={`Edit ${role.title}`}>
-            Edit
-          </Link>
+        {onWithdrawn && (
+          <>
+            <Link className="button" to={`/board/${role.id}/edit`} aria-label={`Edit ${role.title}`}>
+              Edit
+            </Link>
+            <button type="button" className="danger" aria-label={`Withdraw ${role.title}`} onClick={() => void takeDown()}>
+              Withdraw
+            </button>
+          </>
         )}
         <span className="hint shared-by">Shared by {role.posted_by}</span>
       </div>

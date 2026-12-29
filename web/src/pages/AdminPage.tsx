@@ -11,6 +11,7 @@ import { JobLink } from '../components/JobLink'
 import { errorMessage } from '../errors'
 import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
+import { withdraw } from '../withdraw'
 import { RoleMeta } from './BoardPage'
 import { chunkCsv } from '../csv'
 import { Loading } from '../components/Loading'
@@ -54,8 +55,8 @@ export function AdminPage() {
   async function act(role: AdminRole, action: Action) {
     setError(null)
     try {
-      await api.moderate(role.id, action)
-      setNotice(`${role.title}: ${action === 'approve' ? 'approved' : action === 'hide' ? 'hidden' : 'restored'}.`)
+      if (action === 'hide' ? !(await withdraw(role)) : !(await api.moderate(role.id, action))) return
+      setNotice(`${role.title}: ${DONE[action]}.`)
       // The button that had focus is gone. The page stays where it is.
       heading.current?.focus({ preventScroll: true })
       refresh()
@@ -97,7 +98,8 @@ export function AdminPage() {
       {queue && (
         <>
           <QueueSection title="Waiting for review" roles={queue.pending} actions={['approve', 'hide']} onAct={act} />
-          <QueueSection title="Hidden after reports" roles={queue.hidden} actions={['restore']} onAct={act} />
+          <QueueSection title="Hidden after reports" roles={queue.hidden} actions={['restore', 'hide']} onAct={act} />
+          <QueueSection title="Withdrawn by a moderator" roles={queue.withdrawn} actions={['restore']} onAct={act} />
           <QueueSection title="Flagged by the checks" roles={queue.flagged} actions={[]} onAct={act} />
         </>
       )}
@@ -122,7 +124,8 @@ export function AdminPage() {
   )
 }
 
-const ACTION_LABEL: Record<Action, string> = { approve: 'Approve', hide: 'Hide', restore: 'Restore' }
+const ACTION_LABEL: Record<Action, string> = { approve: 'Approve', hide: 'Withdraw', restore: 'Put back' }
+const DONE: Record<Action, string> = { approve: 'approved', hide: 'withdrawn', restore: 'put back' }
 
 function QueueSection({
   title,
@@ -179,7 +182,7 @@ function QueueSection({
                   Edit
                 </Link>
                 {actions.map((a) => (
-                  <button key={a} type="button" className={a === 'hide' ? 'danger' : ''} onClick={() => void onAct(role, a)}>
+                  <button key={a} type="button" aria-label={`${ACTION_LABEL[a]} ${role.title}`} className={a === 'hide' ? 'danger' : ''} onClick={() => void onAct(role, a)}>
                     {ACTION_LABEL[a]}
                   </button>
                 ))}

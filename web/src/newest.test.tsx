@@ -92,7 +92,7 @@ it('a deleted check-in does not come back', async () => {
 describe('the admin page', () => {
   const admin = {
     'GET /api/auth/me': { ...ME, is_admin: true },
-    'GET /api/admin/queue': { pending: [], hidden: [], flagged: [] },
+    'GET /api/admin/queue': { pending: [], hidden: [], withdrawn: [], flagged: [] },
     'GET /api/admin/nea': { total: 0, synced_at: null },
     'GET /api/admin/invites': { items: [], places_left: 50, max_places: 50 },
     'GET /api/admin/counts': () => ({ body: [] }),
@@ -124,7 +124,7 @@ describe('the admin page', () => {
       created_at: '2026-12-01T00:00:00Z',
     })
     let left = [post('p1'), post('p2')]
-    const queue = heldBack(2, () => ({ pending: left, hidden: [], flagged: [] }))
+    const queue = heldBack(2, () => ({ pending: left, hidden: [], withdrawn: [], flagged: [] }))
     const approve = (id: string) => () => {
       left = left.filter((p) => p.id !== id)
       return { body: post(id) }
@@ -140,7 +140,7 @@ describe('the admin page', () => {
     await waitFor(() => expect(queue.asked()).toBe(2))
     fireEvent.click(second)
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull())
-    await queue.late({ pending: [post('p2')], hidden: [], flagged: [] })
+    await queue.late({ pending: [post('p2')], hidden: [], withdrawn: [], flagged: [] })
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull()
   })
 })

@@ -259,7 +259,13 @@ export function MyPostsPage() {
               {role.status === 'flagged' && (
                 <p className="field-error">The checks flagged this ad, so it isn't on the board. See why below.</p>
               )}
-              {role.status === 'hidden' && <p className="hint">Reported by several people; a moderator will look at it.</p>}
+              {role.status === 'hidden' && (
+                <p className="hint">
+                  {role.withdrawn
+                    ? "A moderator withdrew this post, so it isn't on the board."
+                    : 'Reported by several people; a moderator will look at it.'}
+                </p>
+              )}
               <details className="check-details" open={role.status === 'flagged'}>
                 <summary>What the checks found</summary>
                 <CheckList checks={role.checks} />

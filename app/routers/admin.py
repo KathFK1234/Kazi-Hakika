@@ -87,7 +87,8 @@ class RoleEdited(BaseModel):
 
 class Queue(BaseModel):
     pending: list[AdminRoleOut]
-    hidden: list[AdminRoleOut]
+    hidden: list[AdminRoleOut]  # by three reports
+    withdrawn: list[AdminRoleOut]  # by a moderator
     flagged: list[AdminRoleOut]
 
 
@@ -179,7 +180,12 @@ def queue(auth: AdminDep, db: UserDb) -> Queue:
             BoardRole.approved_at.is_(None),
             BoardRole.status.in_(VISIBLE_STATUSES),
         ),
-        hidden=_roles(db, auth.user_id, BoardRole.status == "hidden"),
+        hidden=_roles(
+            db, auth.user_id, BoardRole.status == "hidden", BoardRole.withdrawn_at.is_(None)
+        ),
+        withdrawn=_roles(
+            db, auth.user_id, BoardRole.status == "hidden", BoardRole.withdrawn_at.is_not(None)
+        ),
         flagged=_roles(db, auth.user_id, BoardRole.status == "flagged"),
     )
 
@@ -218,10 +224,12 @@ def approve(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
 
 @router.post("/board/{role_id}/hide")
 def hide(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
+    """Withdraw a post, wherever it stands. Its poster sees that a moderator did."""
     role = _role(db, role_id)
     if role.status == "archived":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="That role is already archived.")
     role.status = "hidden"
+    role.withdrawn_at = role.withdrawn_at or datetime.now(UTC)
     return _done(db, role, auth.user_id)
 
 
@@ -234,6 +242,7 @@ def restore(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
     if role.status != "hidden":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Only hidden roles can be restored.")
     db.execute(delete(Report).where(Report.board_role_id == role.id))
+    role.withdrawn_at = None
     role.status = verdict(c.get("result", "") for c in role.checks)
     if role.status != "flagged":
         role.approved_at = role.approved_at or datetime.now(UTC)

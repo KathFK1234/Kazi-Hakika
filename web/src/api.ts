@@ -96,6 +96,8 @@ export type BoardRole = {
   checked_at: string
   mine: boolean
   pending_review: boolean
+  /** A moderator took it down; false when reports hid it. */
+  withdrawn: boolean
 }
 export type BoardPage = { items: BoardRole[]; total: number; next_offset: number | null }
 
@@ -124,7 +126,7 @@ export type AdminRole = BoardRole & {
   approved: boolean
   edited: { by: string | null; at: string } | null
 }
-export type ModerationQueue = { pending: AdminRole[]; hidden: AdminRole[]; flagged: AdminRole[] }
+export type ModerationQueue = { pending: AdminRole[]; hidden: AdminRole[]; withdrawn: AdminRole[]; flagged: AdminRole[] }
 export type NeaStatus = { total: number; synced_at: string | null }
 
 export type Invite = { id: string; max_uses: number; used_count: number; expires_at: string }

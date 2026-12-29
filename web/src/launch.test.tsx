@@ -60,7 +60,7 @@ describe('the admin page', () => {
   const routes = {
     'GET /api/meta': features({ invite_only: true }),
     'GET /api/auth/me': { ...ME, is_admin: true },
-    'GET /api/admin/queue': { pending: [], hidden: [], flagged: [] },
+    'GET /api/admin/queue': { pending: [], hidden: [], withdrawn: [], flagged: [] },
     'GET /api/admin/nea': { total: 0, synced_at: null },
     'GET /api/admin/invites': {
       items: [

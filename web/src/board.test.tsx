@@ -249,7 +249,7 @@ describe('moderation', () => {
     const calls = mockApi({
       'GET /api/meta': META,
       'GET /api/auth/me': { ...ME, is_admin: true },
-      'GET /api/admin/queue': { pending: [pending], hidden: [], flagged: [] },
+      'GET /api/admin/queue': { pending: [pending], hidden: [], withdrawn: [], flagged: [] },
       'GET /api/admin/nea': { total: 0, synced_at: null },
       ...LAUNCH,
       'POST /api/admin/board/p1/approve': { ...pending, approved: true },
@@ -257,7 +257,7 @@ describe('moderation', () => {
     renderAt('/admin')
     expect(await screen.findByRole('link', { name: 'Moderation' })).toBeInTheDocument()
     const card = await screen.findByRole('article', { name: 'Waiting role' })
-    await userEvent.click(within(card).getByRole('button', { name: 'Approve' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Approve Waiting role' }))
     expect(await screen.findByText('Waiting role: approved.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Moderation' })).toHaveFocus()
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/admin/board/p1/approve')).toBe(true)
@@ -275,7 +275,7 @@ describe('the NEA upload', () => {
   const admin = {
     'GET /api/meta': META,
     'GET /api/auth/me': { ...ME, is_admin: true },
-    'GET /api/admin/queue': { pending: [], hidden: [], flagged: [] },
+    'GET /api/admin/queue': { pending: [], hidden: [], withdrawn: [], flagged: [] },
     'GET /api/admin/nea': { total: 3, synced_at: null },
     ...LAUNCH,
   }

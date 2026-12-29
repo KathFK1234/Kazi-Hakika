@@ -36,7 +36,7 @@ it.each([
   ['/applications/a1', '/api/applications/a1', detail, 'SRE'],
   ['/board/mine', '/api/board/mine', page([role]), 'Analyst'],
   ['/connected-apps', '/api/connections', [], 'No apps are connected.'],
-  ['/admin', '/api/admin/queue', { pending: [], hidden: [], flagged: [] }, 'Waiting for review'],
+  ['/admin', '/api/admin/queue', { pending: [], hidden: [], withdrawn: [], flagged: [] }, 'Waiting for review'],
 ])('%s can be asked for again when it did not load', async (path, from, body, then) => {
   let up = false
   open(path, { [`GET ${from}`]: () => (up ? { body } : { status: 502 }) })

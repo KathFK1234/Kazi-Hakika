@@ -229,6 +229,7 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
                 "remote": p.remote,
                 "deadline": _iso(p.deadline),
                 "status": p.status,
+                "withdrawn_at": _iso(p.withdrawn_at),
                 "checks": p.checks,
                 "created_at": p.created_at.isoformat(),
             }

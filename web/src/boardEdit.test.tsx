@@ -23,6 +23,7 @@ const ROLE = {
   checked_at: '2026-11-27T06:00:00Z',
   mine: false,
   pending_review: false,
+  withdrawn: false,
 }
 const admin = { 'GET /api/meta': META, 'GET /api/auth/me': { ...ME, is_admin: true } }
 
@@ -108,5 +109,77 @@ describe('editing a role on the board', () => {
     renderAt('/board/r1/edit')
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit a role' })).not.toBeInTheDocument())
     expect(calls.some((c) => c.path.startsWith('/api/board/r1'))).toBe(false)
+  })
+})
+
+/** A browser's own dialog, as far as jsdom needs it. */
+function answerWith(name: string) {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+    queueMicrotask(() => within(this).getByRole('button', { name, hidden: true }).click())
+  }
+}
+
+describe('withdrawing a role', () => {
+  const other = { ...ROLE, id: 'r2', title: 'Clerk' }
+  const board = { 'GET /api/board': { items: [ROLE, other], total: 2, next_offset: null } }
+
+  it('asks first, then takes it off the page and keeps the place', async () => {
+    const calls = mockApi({ ...admin, ...board, 'POST /api/admin/board/r1/hide': { ...ROLE, status: 'hidden' } })
+    renderAt('/board')
+    const button = await screen.findByRole('button', { name: 'Withdraw Data Analyst' })
+    answerWith('Cancel')
+    await userEvent.click(button)
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    answerWith('Withdraw')
+    await userEvent.click(button)
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Data Analyst' })).not.toBeInTheDocument())
+    expect(screen.getByText('Withdrawn: Data Analyst.')).toBeInTheDocument()
+    expect(screen.getByText('1 role')).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Clerk' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Board' })).toHaveFocus()
+  })
+
+  it('leaves the role there and says so when it fails', async () => {
+    mockApi({ ...admin, ...board, 'POST /api/admin/board/r1/hide': () => ({ status: 409, body: { detail: 'That role is already archived.' } }) })
+    answerWith('Withdraw')
+    renderAt('/board')
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw Data Analyst' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('already archived')
+    expect(screen.getByRole('article', { name: 'Data Analyst' })).toBeInTheDocument()
+  })
+
+  it('is not offered to anyone else', async () => {
+    mockApi({ ...admin, ...board, 'GET /api/auth/me': ME })
+    renderAt('/board')
+    await screen.findByRole('article', { name: 'Clerk' })
+    expect(screen.queryByRole('button', { name: /^Withdraw/ })).not.toBeInTheDocument()
+  })
+
+  it('can be undone on the Moderation page', async () => {
+    const gone = { ...ROLE, status: 'hidden', withdrawn: true, report_count: 0, reports: [], approved: true, edited: null }
+    const calls = mockApi({
+      ...admin,
+      'GET /api/admin/queue': { pending: [], hidden: [], withdrawn: [gone], flagged: [] },
+      'GET /api/admin/nea': { total: 0, synced_at: null },
+      'POST /api/admin/board/r1/restore': { ...gone, status: 'verified', withdrawn: false },
+    })
+    renderAt('/admin')
+    const list = await screen.findByRole('region', { name: /Withdrawn by a moderator/ })
+    await userEvent.click(within(list).getByRole('button', { name: 'Put back Data Analyst' }))
+    expect(await screen.findByText('Data Analyst: put back.')).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/api/admin/board/r1/restore')).toBe(true)
+  })
+
+  it('tells the person who shared it who took it down', async () => {
+    const mine = { ...ROLE, mine: true, status: 'hidden' }
+    mockApi({
+      ...admin,
+      'GET /api/auth/me': ME,
+      'GET /api/board/mine': { items: [{ ...mine, withdrawn: true }, { ...mine, id: 'r2', title: 'Clerk' }], total: 2, next_offset: null },
+    })
+    renderAt('/board/mine')
+    expect(within(await screen.findByRole('article', { name: 'Data Analyst' })).getByText(/A moderator withdrew this post/)).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: 'Clerk' })).getByText(/Reported by several people/)).toBeInTheDocument()
   })
 })

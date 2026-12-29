@@ -11,11 +11,11 @@ import psycopg
 import pytest
 from sqlalchemy import make_url
 
-from app import admins, app_role, prepare, wait_db
+from app import admins, app_role, prepare, relink, wait_db
 from tests.conftest import APP_ROLE_PASSWORD
 
 ROOT = Path(__file__).parent.parent
-STEPS = ["wait", "migrate", "role", "admins"]
+STEPS = ["wait", "migrate", "role", "admins", "relink"]
 
 
 def _record(monkeypatch: pytest.MonkeyPatch, fails: str = "") -> list[str]:
@@ -29,6 +29,7 @@ def _record(monkeypatch: pytest.MonkeyPatch, fails: str = "") -> list[str]:
     monkeypatch.setattr(prepare, "migrate", lambda: step("migrate"))
     monkeypatch.setattr(app_role, "main", lambda: step("role"))
     monkeypatch.setattr(admins, "main", lambda: step("admins"))
+    monkeypatch.setattr(relink, "main", lambda: ran.append("relink"))
     return ran
 
 

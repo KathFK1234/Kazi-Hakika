@@ -112,6 +112,175 @@ def test_ats_slug_must_match_the_company() -> None:
     assert good["domain_age"].result == "pass"
 
 
+def _match(url: str, company: str) -> str:
+    return _by_id(evaluate(Ad(url, "", company), OLD, TODAY))["domain_match"].result
+
+
+# The first six are on the live board.
+NAMED = [
+    ("https://apply.workable.com/genesis-analytics/j/D68B07C457", "Genesis Analytics"),
+    ("https://palladium.csod.com/ux/ats/careersite/2/home/requisition/25866?c=palladium",
+     "Palladium"),
+    ("https://jobs.jobvite.com/prosperglobal/job/oPo3AfwA?__jvst=Job%20Board", "Prosper Global"),
+    ("https://www.ycombinator.com/companies/mixrank/jobs/Fnwsojk-junior-software-engineer",
+     "MixRank"),
+    ("https://path.wd1.myworkdayjobs.com/External/job/Kenya/Developer_JR2706", "PATH"),
+    ("https://job-boards.greenhouse.io/anthropic/jobs/5446014008", "Anthropic"),
+    ("https://palladium.csod.com/", "Palladium Kenya"),
+    ("https://genesis-analytics.workable.com/", "Genesis Analytics"),
+    ("https://APPLY.workable.com/Genesis-Analytics", "Genesis Analytics"),
+    ("https://jobs.eu.lever.co/tausi/1", "Tausi"),
+    ("https://jobs.deel.com/klarna", "Klarna"),
+    ("https://spark.teamtailor.com/jobs/1-solar-technician", "Spark"),
+    ("https://7figures.na.teamtailor.com/", "7Figures"),
+    ("https://holepunch.recruitee.com/o/senior-node-engineer", "Holepunch"),
+    ("https://kaleidos.jobs.personio.com/job/2766441", "Kaleidos"),
+    ("https://associatecareers-analysisgroup.icims.com/jobs/1/analyst/job", "Analysis Group"),
+    ("https://kenyaairways.taleo.net/careersection/external/jobsearch.ftl", "Kenya Airways"),
+    ("https://fusionauth.applytojob.com/apply/P0w/Engineer", "FusionAuth"),
+    ("https://ats.rippling.com/rippling/jobs/c8520457", "Rippling"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("url", "company"), NAMED)
+def test_a_platform_link_that_names_the_company(url: str, company: str) -> None:
+    checks = evaluate(Ad(url, "Apply on this page.", company), OLD, TODAY, frozenset({"x"}))
+    assert verdict(c.result for c in checks) == "verified"
+    # It says what the link says, not that the employer is proven.
+    assert _by_id(checks)["domain_match"].detail.endswith(f"link names {company}.")
+    assert _match(url, "Safaricom") == "warn"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://jobs.deel.com/4a9f4504-6058-403a-9cb7-5dc27b7fe85b-1789634936748/job-details/x",
+        "https://apply.workable.com/",
+        "https://apply.workable.com/j/ABC123",
+        "https://apply.workable.com/api/v1/x",
+        "https://jobs.workable.com/view/abc/analyst",
+        "https://boards.greenhouse.io/embed/job_app?for=x",
+        "https://jobs.lever.co/",
+        "https://wd5.myworkdayjobs.com/en-US/x",
+        "https://csod.com/",
+        "https://www.csod.com/",
+        "https://help.csod.com/",
+        "https://www.greenhouse.io/blog",
+        "https://www.ycombinator.com/companies/mixrank",
+        "https://careers.icims.com/jobs",
+        "https://acme.breezy.hr/p/865698971aa0-agent",
+        "https://acme.zohorecruit.com/jobs/Careers",
+        "https://egjd.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/1",
+        "https://career5.successfactors.eu/careers?company=EYHRISPRD1",
+        "https://www.brightermonday.co.ke/listings/software-developer-r8pxm5",
+        "https://www.fuzu.com/kenya/jobs/accountant-meru-green-earth",
+        "https://www.myjobmag.co.ke/job/accounts-assistant-stratostaff",
+    ],
+)
+def test_a_platform_link_that_names_nobody_is_unknown_and_hints_at_nothing(url: str) -> None:
+    for company in ("Acme", "Careers", "Jobs", "Embed", "Help"):
+        found = _by_id(evaluate(Ad(url, "", company), OLD, TODAY))["domain_match"]
+        assert found.result == "unknown", company
+        assert "scam" not in found.detail.lower()
+        assert found.detail.endswith("open it to check.")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://greenhouse.io.evil.com/safaricom/jobs/1",
+        "https://evilgreenhouse.io/safaricom",
+        "https://greenhouse-io.com/safaricom",
+        "https://workable.com.evil.com/safaricom",
+        "https://evil.com/apply.workable.com/safaricom",
+        "https://safaricom.csod.com.evil.co.ke/",
+        "https://apply.workable.com@evil.com/safaricom",
+        "https://apply.xn--workble-7fg.com/safaricom",
+        "https://objectstorage.us-ashburn-1.oraclecloud.com/n/x/hcmUI/CandidateExperience",
+    ],
+)
+def test_what_only_looks_like_a_platform_is_none(url: str) -> None:
+    link = parse_link(url)
+    assert link is not None and link.kind == "site" and link.slug is None
+    assert _match(url, "Safaricom") != "pass"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://safaricom-careers.csod.com/",
+        "https://apply.workable.com/safaricom-jobs/j/1",
+        "https://careers-safaricomjobs.icims.com/jobs/1",
+    ],
+)
+def test_a_borrowed_name_on_a_platform_warns(url: str) -> None:
+    assert _match(url, "Safaricom") == "warn"
+
+
+@pytest.mark.parametrize(
+    ("company", "slug"),
+    [
+        ("United Nations", "united"),
+        ("One Acre Fund", "one"),
+        ("Standard Chartered", "standard"),
+        ("Genesis Analytics", "genesis"),
+    ],
+)
+def test_the_first_word_alone_is_not_enough_on_a_platform(company: str, slug: str) -> None:
+    for url in (f"https://apply.workable.com/{slug}/j/1", f"https://{slug}.csod.com/"):
+        assert _match(url, company) == "unknown"
+    # A website's age is checked, so there it still counts.
+    assert _match(f"https://{slug}.com/jobs", company) == "pass"
+
+
+@pytest.mark.parametrize(
+    ("company", "slug"),
+    [
+        ("Kenya Commercial Bank", "kcb"),
+        ("Palladium Group Kenya Ltd", "palladium"),
+        ("One Acre Fund", "one-acre-fund"),
+    ],
+)
+def test_the_whole_name_its_core_or_initials_are(company: str, slug: str) -> None:
+    assert _match(f"https://apply.workable.com/{slug}/j/1", company) == "pass"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://apply.workable.com/safaricom\u0430/j/1",
+        "https://apply.workable.com/safaricom%D0%B0/j/1",
+        "https://apply.workable.com/s\u0430faricom/j/1",
+        "https://safaricom\u0430.csod.com/",
+        "https://www.linkedin.com/company/safaricom\u0430/jobs",
+    ],
+)
+def test_a_letter_of_another_alphabet_never_passes(url: str) -> None:
+    for company in ("Safaricom", "Sfaricom"):
+        assert _match(url, company) == "unknown"
+
+
+def test_a_slug_with_more_than_the_name_is_not_a_match() -> None:
+    url = "https://job-boards.greenhouse.io/canonical_managed_posts/jobs/8375471"
+    assert _match(url, "Canonical") == "warn"
+
+
+def test_a_platforms_own_jobs_on_its_own_site_still_match() -> None:
+    assert _match("https://www.deel.com/careers/1", "Deel") == "pass"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.com\\@apply.workable.com/safaricom",
+        "https://apply.workable.com/safaricom/../evil/j/1",
+        "https://apply.workable.com/safaricom/%2E%2e/evil/j/1",
+    ],
+)
+def test_a_link_a_browser_would_open_elsewhere_is_refused(url: str) -> None:
+    assert parse_link(url) is None
+
+
 def test_linkedin_job_view_cannot_be_matched() -> None:
     checks = _by_id(evaluate(Ad("https://linkedin.com/jobs/view/1", "", "Tausi"), OLD, TODAY))
     assert checks["link_host"].result == "pass"
@@ -316,7 +485,7 @@ FIXTURE = [
         "Questions: careers@tausi.co.ke. We never charge fees.", "Tausi Analytics"),
      OLD, "verified"),
     ("real: Greenhouse", Ad(
-        "https://boards.greenhouse.io/mawingu/jobs/4410",
+        "https://boards.greenhouse.io/mawingunetworks/jobs/4410",
         "Mawingu is hiring a Site Reliability Engineer (remote, Kenya).", "Mawingu Networks"),
      Lookups(link_ok=True), "verified"),
     ("real: licensed agency abroad", Ad(

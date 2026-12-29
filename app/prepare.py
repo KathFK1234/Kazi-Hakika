@@ -9,9 +9,11 @@ Python and the same libraries again took longer than the work.
 2. Migrations, up to the newest.
 3. app.app_role: kazi_app's login password.
 4. app.admins: admin rights from ADMIN_EMAILS.
+5. app.relink: today's list of hiring platforms, for the roles already posted.
 
-The first step to fail stops the start. Without MIGRATIONS_DATABASE_URL only
-the wait runs. The server is a separate process that never sees that URL.
+The first step to fail stops the start, but for the last, which only logs it.
+Without MIGRATIONS_DATABASE_URL only the wait runs. The server is a separate
+process that never sees that URL.
 """
 
 import logging
@@ -19,7 +21,7 @@ import os
 import sys
 from pathlib import Path
 
-from app import admins, app_role, wait_db
+from app import admins, app_role, relink, wait_db
 
 ALEMBIC_INI = Path(__file__).parent.parent / "alembic.ini"
 
@@ -42,7 +44,10 @@ def main() -> int:
     if not os.environ.get("MIGRATIONS_DATABASE_URL"):
         return 0
     migrate()
-    return app_role.main() or admins.main()
+    if failed := app_role.main() or admins.main():
+        return failed
+    relink.main()
+    return 0
 
 
 if __name__ == "__main__":

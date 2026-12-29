@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 # "note" says something worth knowing and never counts towards the verdict.
 Result = Literal["pass", "warn", "flag", "unknown", "skip", "note"]
@@ -26,15 +26,72 @@ NEW_DOMAIN_DAYS = 90
 MAX_HOST = 253
 MAX_TEXT = 10_000
 
-# Hiring platforms companies use; the path or subdomain names the company.
-ATS_NAMES = {
-    "greenhouse.io": "Greenhouse",
-    "lever.co": "Lever",
-    "myworkdayjobs.com": "Workday",
-    "smartrecruiters.com": "SmartRecruiters",
-    "ashbyhq.com": "Ashby",
-    "bamboohr.com": "BambooHR",
+_LABEL = r"(?P<company>[^/.]+)"  # the company as the first part of the site's name
+_STEP = r"(?P<company>[^/]+)"  # the company as a step of the path
+# Hiring platforms: name, and what a job page's host and path look like, with
+# the company where the link names it. A link to one skips the website's age (it
+# is the platform's, and old), so each is here for a reason: a paying customer
+# gets its company part, or it names nobody and the label stays unverified.
+# Every shape comes from real job links or the platform's own redirects.
+PLATFORMS: dict[str, tuple[str, re.Pattern[str]]] = {
+    domain: (name, re.compile(shape, re.IGNORECASE))
+    for domain, name, shape in (
+        # The company is named.
+        ("greenhouse.io", "Greenhouse", rf"(?:job-)?boards(?:\.eu)?\.greenhouse\.io/{_STEP}"),
+        ("lever.co", "Lever", rf"jobs(?:\.eu)?\.lever\.co/{_STEP}"),
+        ("myworkdayjobs.com", "Workday", rf"{_LABEL}(?:\.wd\d+)?\.myworkdayjobs\.com/"),
+        (
+            "smartrecruiters.com",
+            "SmartRecruiters",
+            rf"(?:jobs|careers)\.smartrecruiters\.com/{_STEP}",
+        ),
+        ("ashbyhq.com", "Ashby", rf"jobs\.ashbyhq\.com/{_STEP}"),
+        ("bamboohr.com", "BambooHR", rf"{_LABEL}\.bamboohr\.com/(?:careers|jobs)\b"),
+        (
+            "workable.com",
+            "Workable",
+            rf"(?:apply\.workable\.com/{_STEP}|(?P<company2>[^/.]+)\.workable\.com/)",
+        ),
+        ("csod.com", "Cornerstone", rf"{_LABEL}\.csod\.com/(?:$|(?:ux/)?ats/careersite\b)"),
+        ("jobvite.com", "Jobvite", rf"jobs\.jobvite\.com/{_STEP}"),
+        ("deel.com", "Deel", rf"jobs\.deel\.com/{_STEP}"),
+        ("ycombinator.com", "Y Combinator", rf"ycombinator\.com/companies/{_STEP}/jobs\b"),
+        ("teamtailor.com", "Teamtailor", rf"{_LABEL}(?:\.na)?\.teamtailor\.com/(?:$|jobs\b)"),
+        ("recruitee.com", "Recruitee", rf"{_LABEL}\.recruitee\.com/(?:$|o/)"),
+        ("personio.com", "Personio", rf"{_LABEL}\.jobs\.personio\.com/"),
+        ("personio.de", "Personio", rf"{_LABEL}\.jobs\.personio\.de/"),
+        ("icims.com", "iCIMS", r"[^/.-]*careers[^/.-]*-(?P<company>[^/.]+)\.icims\.com/jobs\b"),
+        ("taleo.net", "Taleo", rf"{_LABEL}\.taleo\.net/careersection\b"),
+        ("applytojob.com", "JazzHR", rf"{_LABEL}\.applytojob\.com/(?:$|apply\b)"),
+        ("rippling.com", "Rippling", rf"ats\.rippling\.com/{_STEP}/jobs\b"),
+        # Free to open under any name, so the company part says nothing.
+        ("breezy.hr", "Breezy", r"[^/.]+\.breezy\.hr/(?:$|p/)"),
+        ("zohorecruit.com", "Zoho Recruit", r"[^/.]+\.zohorecruit\.com/(?:jobs|careers)\b"),
+        # A code or a job's title, never the company. On oraclecloud.com only
+        # the careers sites: the rest of it is anyone's files.
+        (
+            "oraclecloud.com",
+            "Oracle Recruiting",
+            r"[a-z0-9-]+\.fa\.(?:[a-z0-9]+\.)?oraclecloud\.com/hcmUI/CandidateExperience\b",
+        ),
+        ("successfactors.com", "SuccessFactors", r"career\d+\.successfactors\.com/careers?\b"),
+        ("successfactors.eu", "SuccessFactors", r"career\d+\.successfactors\.eu/careers?\b"),
+        ("brightermonday.co.ke", "BrighterMonday", r"brightermonday\.co\.ke/listings/"),
+        ("fuzu.com", "Fuzu", r"fuzu\.com/[a-z]+/jobs/"),
+        ("myjobmag.co.ke", "MyJobMag", r"myjobmag\.co\.ke/job/"),
+    )
 }
+ANYONES = frozenset({"Breezy", "Zoho Recruit"})
+# Steps and names that are the platform's own, never a company.
+NOT_A_COMPANY = frozenset(
+    {
+        "www", "app", "login", "account", "accounts", "support", "help", "api", "embed", "apply",
+        "j", "job", "jobs", "career", "careers", "resources", "blog", "view", "search",
+    }
+)  # fmt: skip
+# Deel gives many links a long code where others have the company.
+_CODE = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", re.IGNORECASE)
+_WORKDAY_SERVER = re.compile(r"wd\d+", re.IGNORECASE)
 SHORTENERS = frozenset(
     {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "cutt.ly", "rb.gy", "shorturl.at", "is.gd"}
 )
@@ -134,6 +191,11 @@ def parse_link(url: str) -> Link | None:
         host = (parts.hostname or "").lower().rstrip(".")
     except ValueError:
         return None
+    # A browser goes where a backslash or a step back leads; the rules would
+    # read the company, or even the site, from what it skips.
+    steps = parts.path.lower().replace("%2e", ".").split("/")
+    if "\\" in url or ".." in steps:
+        return None
     # No real name is longer (RFC 1035), and the database stores no longer one.
     if parts.scheme not in ("http", "https") or not 1 <= len(host) <= MAX_HOST:
         return None
@@ -146,19 +208,19 @@ def parse_link(url: str) -> Link | None:
     host = host.removeprefix("www.")
     domain = registrable_domain(host)
     segments = [s for s in parts.path.split("/") if s]
-    first_label = host.split(".")[0]
 
     if domain == "linkedin.com":
         slug = segments[1] if len(segments) >= 2 and segments[0] == "company" else None
+        slug = slug if slug and _plain(slug) else None
         if segments and segments[0] in ("jobs", "company"):
             return Link(host, domain, "LinkedIn", slug, "platform")
-    if domain in ATS_NAMES:
-        name = ATS_NAMES[domain]
-        if domain in ("myworkdayjobs.com", "bamboohr.com"):
-            slug = first_label if host != domain else None
-        else:
-            slug = segments[0] if segments else None
-        return Link(host, domain, name, slug, "platform")
+    if domain in PLATFORMS:
+        name, shape = PLATFORMS[domain]
+        page = shape.match(f"{host}/{'/'.join(segments)}")
+        if page is None:
+            # Its blog, say: an ordinary website that we happen to know.
+            return Link(host, domain, name, None, "site")
+        return Link(host, domain, name, _named(page), "platform")
     if host in SHORTENERS or domain in SHORTENERS:
         return Link(host, domain, None, None, "shortener")
     if domain in CHAT_HOSTS or host in CHAT_HOSTS:
@@ -166,6 +228,20 @@ def parse_link(url: str) -> Link | None:
     if host in FORM_HOSTS or (host == "docs.google.com" and segments[:1] == ["forms"]):
         return Link(host, domain, None, None, "form")
     return Link(host, domain, None, None, "site")
+
+
+def _named(page: re.Match[str]) -> str | None:
+    """The company a platform's link names, if it names one."""
+    slug = next((s for s in page.groupdict().values() if s), None)
+    if slug is None or slug.lower() in NOT_A_COMPANY or not _plain(slug):
+        return None
+    return None if _CODE.match(slug) or _WORKDAY_SERVER.fullmatch(slug) else slug
+
+
+def _plain(slug: str) -> bool:
+    """Not with a letter of another alphabet, written out or as %D0%B0: it can
+    look like one of ours and would be dropped when names are compared."""
+    return unquote(slug).isascii()
 
 
 def needs_domain_lookup(link: Link | None) -> str | None:
@@ -190,11 +266,11 @@ def company_key(name: str) -> str:
     return (name_key(name) or " ".join(name.lower().split()))[:200]
 
 
-def _company_forms(company: str) -> set[str]:
+def _company_forms(company: str, first_word: bool = True) -> set[str]:
     named = [w for w in _words(company) if w not in LEGAL_WORDS]
     core = [w for w in named if w not in COMPANY_FILLER] or named
     forms = {"".join(named), "".join(core)}
-    if core:
+    if core and first_word:
         forms.add(core[0])
     if len(named) >= 2:
         forms.add("".join(w[0] for w in named))  # Kenya Commercial Bank -> kcb
@@ -404,6 +480,19 @@ def link_checks(link: Link | None, ad: Ad, lookups: Lookups, today: date) -> lis
     ]
 
 
+def relink(checks: list[dict[str, str]], url: str, company: str) -> list[dict[str, str]]:
+    """A stored post's checks under today's list of platforms: what the link
+    alone says, read again. What was looked up, and the ad's text, stand."""
+    link = parse_link(url)
+    if link is None or link.platform is None:
+        return checks
+    again = {"link_host", "domain_match"} | ({"domain_age"} if link.kind == "platform" else set())
+    fresh = {
+        c.id: c.as_dict() for c in link_checks(link, Ad(url, "", company), Lookups(), date.min)
+    }
+    return [fresh[c["id"]] if c.get("id") in again else c for c in checks]
+
+
 def _company(ad: Ad) -> str:
     return ad.company.strip() or "the company"
 
@@ -416,6 +505,9 @@ def _link_host(link: Link, ad: Ad) -> Check:
     if names_match(ad.company, link.domain.split(".")[0]):
         own = f"On what looks like {_company(ad)}'s own website ({link.domain})."
         return _check("link_host", "pass", own)
+    if link.platform:
+        elsewhere = f"On {link.platform}'s website, but not a job page we know."
+        return _check("link_host", "unknown", elsewhere)
     unknown = f"{link.domain} isn't a known job site, and we can't tell if it's {_company(ad)}'s."
     return _check("link_host", "unknown", unknown)
 
@@ -427,15 +519,32 @@ def _domain_match(link: Link, ad: Ad) -> Check:
     if link.kind == "platform":
         if link.slug is None:
             unnamed = f"This {link.platform} link doesn't name the company; open it to check."
+            if link.platform in ANYONES:
+                unnamed = (
+                    f"We can't tell from a {link.platform} link whose page it is; open it to check."
+                )
             return _check("domain_match", "unknown", unnamed)
-        if names_match(ad.company, link.slug):
-            return _check("domain_match", "pass", f"The {link.platform} page is {company}'s.")
-        other = f"The {link.platform} page belongs to \u201c{link.slug}\u201d, not {company}."
+        slug = "".join(_words(link.slug))
+        whole = _company_forms(ad.company, first_word=False)
+        if slug not in whole and slug in _company_forms(ad.company):
+            # Any company could be "united"; a website's age isn't there to help.
+            part = (
+                f"The {link.platform} link names \u201c{link.slug}\u201d, only part of {company}'s "
+                "name; open it to check."
+            )
+            return _check("domain_match", "unknown", part)
+        if slug in whole:
+            named = f"The {link.platform} link names {company}."
+            return _check("domain_match", "pass", named)
+        other = f"The {link.platform} link names \u201c{link.slug}\u201d, not {company}."
         return _check("domain_match", "warn", other)
     if link.kind != "site":
         return _check("domain_match", "skip", "Not a website we can match to a company.")
     if names_match(ad.company, link.domain.split(".")[0]):
         return _check("domain_match", "pass", f"{link.domain} matches {company}.")
+    if link.platform:
+        elsewhere = f"On {link.platform}'s website, but not a job page we know; open it to check."
+        return _check("domain_match", "unknown", elsewhere)
     mismatch = (
         f"{link.domain} doesn't match {company}. Scam ads often copy a real company's name "
         "onto another website."

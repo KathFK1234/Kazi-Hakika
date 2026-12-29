@@ -270,10 +270,13 @@ main:focus {
   letter-spacing: -0.02em;
 }
 
-/* A link alone on its line is as tall as a thumb, and takes no more room. */
-.lone a {
+/* A link alone on its line is as large as a thumb, and takes no more room. What
+   comes after it would lie over its lower edge, so it is lifted above that. */
+:is(.lone, .empty, .first-day li) > a:not(.button) {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
   min-height: 44px;
   margin-block: -0.7rem;
 }

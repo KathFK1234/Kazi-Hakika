@@ -9,6 +9,7 @@ import { ThemeChoice } from '../components/ThemeSwitch'
 import { errorMessage } from '../errors'
 import { dueLabel, formatDate } from '../dates'
 import { useFeatures } from '../features'
+import { ActionButton } from '../components/ActionButton'
 
 export type SettingsPart = 'account' | 'reminders' | 'data'
 const TITLES: Record<SettingsPart, string> = {
@@ -192,9 +193,9 @@ export function SettingsPage({ part = 'account' }: { part?: SettingsPart }) {
                 <input type="checkbox" checked={removePosts} onChange={(e) => setRemovePosts(e.target.checked)} />
                 Also delete the roles I shared on the board
               </label>
-              <button className="danger" disabled={deleting || confirm.trim().toLowerCase() !== confirmAs}>
+              <ActionButton className="danger" busy={deleting} disabled={confirm.trim().toLowerCase() !== confirmAs}>
                 {deleting ? 'Deleting…' : 'Delete my account for good'}
-              </button>
+              </ActionButton>
             </form>
           </section>
         </>

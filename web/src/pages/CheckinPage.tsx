@@ -8,6 +8,7 @@ import { useFeatures } from '../features'
 import { errorMessage, fieldError, toProblem, type Problem } from '../errors'
 import { useTitle } from '../useTitle'
 import { Loading } from '../components/Loading'
+import { ActionButton } from '../components/ActionButton'
 
 const PROMPTS = [
   { key: 'excited', label: 'What work excited you since last time?', max: 2000 },
@@ -145,9 +146,9 @@ export function CheckinPage() {
         )}
         <FormError message={problem && problem.field !== 'ideal_role' ? problem.message : null} />
         <div className="form-actions">
-          <button className="primary" disabled={busy}>
+          <ActionButton className="primary" busy={busy}>
             {busy ? 'Saving…' : 'Save check-in'}
-          </button>
+          </ActionButton>
         </div>
       </form>
       <p className="hint">

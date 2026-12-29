@@ -7,6 +7,7 @@ import { fieldError, formError, toProblem, type Problem } from '../errors'
 import { pausedText, VERDICT_TITLE } from '../checks'
 import { useFeatures } from '../features'
 import { useTitle } from '../useTitle'
+import { ActionButton } from '../components/ActionButton'
 
 const EMPTY: CheckInput = { url: null, text: '', company: '', agency: null }
 const TEXT_MAX = 10_000
@@ -87,9 +88,9 @@ export function CheckerPage() {
             </div>
           </details>
           <FormError message={formError(problem, FIELDS)} />
-          <button className="primary" disabled={busy}>
+          <ActionButton className="primary" busy={busy}>
             {busy ? 'Checking… (up to 10 seconds)' : 'Check this job'}
-          </button>
+          </ActionButton>
         </form>
 
       </div>

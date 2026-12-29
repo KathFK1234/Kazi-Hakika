@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth-context'
 import { FormError } from './Field'
+import { ActionButton } from './ActionButton'
 
 /** In place of a page that depends on who is signed in, when the server
  *  couldn't say (a weak connection, a restart). Neither the page nor the
@@ -34,9 +35,9 @@ export function Unsure() {
       <h1>We couldn't check whether you're signed in</h1>
       <p>The server didn't answer. Check your connection, then try again.</p>
       <FormError message={again ? 'Still no answer. Please try again in a moment.' : null} />
-      <button type="button" className="primary" disabled={busy} onClick={() => void retry()}>
+      <ActionButton type="button" className="primary" busy={busy} onClick={() => void retry()}>
         {busy ? 'Trying…' : 'Try again'}
-      </button>
+      </ActionButton>
     </section>
   )
 }

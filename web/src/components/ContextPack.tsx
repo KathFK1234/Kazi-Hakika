@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { api } from '../api'
 import { errorMessage } from '../errors'
+import { ActionButton } from './ActionButton'
 
 type State = { kind: 'idle' | 'busy' | 'copied' } | { kind: 'shown'; text: string } | { kind: 'error'; message: string }
 
@@ -43,9 +44,9 @@ export function ContextPackButton({ applicationId, label }: { applicationId?: st
 
   return (
     <div className="context-pack">
-      <button type="button" disabled={state.kind === 'busy'} onClick={() => void copy()}>
+      <ActionButton type="button" busy={state.kind === 'busy'} onClick={() => void copy()}>
         {state.kind === 'busy' ? 'Copying…' : label}
-      </button>
+      </ActionButton>
       <p role="status" className="context-pack-status">
         {state.kind === 'copied' &&
           (applicationId

@@ -8,6 +8,7 @@ import { useFeatures } from '../features'
 import { comeBackTo } from '../comeBack'
 import { Field, FormError } from '../components/Field'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
+import { ActionButton } from '../components/ActionButton'
 
 function useSubmit<T>(action: () => Promise<T>, onDone: (result: T) => void) {
   const [error, setError] = useState<Problem | null>(null)
@@ -48,9 +49,9 @@ export function LoginPage() {
         <Field label="Email" name="email" type="email" autoComplete="username" required value={email} error={fieldError(error, 'email')} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required value={password} error={fieldError(error, 'password')} onChange={(e) => setPassword(e.target.value)} />
         <FormError message={formError(error, ['email', 'password'])} />
-        <button className="primary" disabled={busy}>
+        <ActionButton className="primary" busy={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
-        </button>
+        </ActionButton>
       </form>
       <p className="lone">
         <Link to="/forgot-password">Forgot your password?</Link>
@@ -142,9 +143,9 @@ export function SignupPage() {
             </p>
           )}
           <FormError message={formError(error, ['email', 'password', 'invite_code'])} />
-          <button className="primary" disabled={busy}>
+          <ActionButton className="primary" busy={busy}>
             {busy ? 'Creating…' : 'Create account'}
-          </button>
+          </ActionButton>
         </form>
       </WhenKnown>
       <p>
@@ -259,9 +260,9 @@ export function ForgotPasswordPage() {
         <form onSubmit={submit} noValidate>
           <Field label="Email" name="email" type="email" autoComplete="email" required value={email} error={fieldError(error, 'email')} onChange={(e) => setEmail(e.target.value)} />
           <FormError message={formError(error, ['email'])} />
-          <button className="primary" disabled={busy}>
+          <ActionButton className="primary" busy={busy}>
             {busy ? 'Sending…' : 'Send reset link'}
-          </button>
+          </ActionButton>
         </form>
       )}
       <p className="lone">
@@ -315,9 +316,9 @@ export function ResetPasswordPage() {
           hint="At least 10 characters."
         />
         <FormError message={formError(error, ['password'])} />
-        <button className="primary" disabled={busy}>
+        <ActionButton className="primary" busy={busy}>
           {busy ? 'Saving…' : 'Save password'}
-        </button>
+        </ActionButton>
       </form>
     </section>
   )

@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useAuth } from '../auth-context'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { Field, FormError } from './Field'
+import { ActionButton } from './ActionButton'
 
 type Props = {
   /** The chosen handle, or null without one. */
@@ -112,12 +113,12 @@ function ChooseHandle({ onChosen }: { onChosen: (handle: string) => Promise<unkn
           can&apos;t change it afterwards.
         </p>
         <div className="form-actions">
-          <button type="button" className="primary" disabled={busy} onClick={save}>
+          <ActionButton type="button" className="primary" busy={busy} onClick={save}>
             {busy ? 'Saving…' : 'Yes, save it'}
-          </button>
-          <button type="button" disabled={busy} onClick={goBack}>
+          </ActionButton>
+          <ActionButton type="button" busy={busy} onClick={goBack}>
             Go back
-          </button>
+          </ActionButton>
         </div>
       </div>
     )

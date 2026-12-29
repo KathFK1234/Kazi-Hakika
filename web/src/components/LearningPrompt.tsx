@@ -3,6 +3,7 @@ import { api } from '../api'
 import { errorMessage } from '../errors'
 import { useFeatures } from '../features'
 import { FormError } from './Field'
+import { ActionButton } from './ActionButton'
 
 /** Offered once after a role moves to Rejected. Optional: Skip is as easy as Save. */
 export function LearningPrompt({
@@ -50,9 +51,9 @@ export function LearningPrompt({
       <p className="hint">Saved to your Dira learnings, only for you{connector && ' and any AI app you have allowed to read Dira'}.</p>
       <FormError message={error} />
       <div className="form-actions">
-        <button className="primary" disabled={busy}>
+        <ActionButton className="primary" busy={busy}>
           Save learning
-        </button>
+        </ActionButton>
         <button type="button" onClick={() => onDone(false)}>
           Skip
         </button>

@@ -108,6 +108,36 @@ describe.each(PAGES)('every page of %s', (_, person, paths) => {
   })
 })
 
+// Only a real browser drops the focus from a button that gets disabled.
+it('keeps the focus on a button while it waits, and after a refusal', async () => {
+  const tab = await browser!.newContext(SMALLEST)
+  try {
+    const page = await tab.newPage()
+    let answer = () => {}
+    const asked = new Promise<void>((tell) => {
+      void page.route('**/api/auth/login', async (route) => {
+        tell()
+        await new Promise<void>((go) => (answer = go))
+        await route.fulfill({ status: 401, json: { detail: 'Wrong email or password.' } })
+      })
+    })
+    await page.goto(`${SITE}/login`)
+    await page.getByLabel('Email').fill('yusuf@example.com')
+    await page.getByLabel('Password', { exact: true }).fill('not this one') // pragma: allowlist secret
+    const focused = () => page.evaluate(() => document.activeElement?.textContent)
+    await page.getByRole('button', { name: 'Sign in' }).focus()
+    await page.keyboard.press('Enter')
+    await asked
+    await page.getByRole('button', { name: 'Signing in…', disabled: true }).waitFor()
+    expect(await focused()).toBe('Signing in…')
+    answer()
+    await page.getByText('Wrong email or password.').waitFor()
+    expect(await focused()).toBe('Sign in')
+  } finally {
+    await tab.close()
+  }
+})
+
 it('keeps what was written without a connection, and saves it once there is one', async () => {
   const tab = await browser!.newContext(SMALLEST)
   try {

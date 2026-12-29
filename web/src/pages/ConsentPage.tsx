@@ -9,6 +9,7 @@ import { leaveTo } from '../leave'
 import { useSettled } from '../useSettled'
 import { useTitle } from '../useTitle'
 import { Loading } from '../components/Loading'
+import { ActionButton } from '../components/ActionButton'
 
 const NAMES = [
   'client_id',
@@ -218,18 +219,18 @@ function Consent({ info, params }: { info: ConsentInfo; params: ConsentParams })
         </p>
         <FormError message={error} />
         <div className="form-actions">
-          <button type="button" disabled={busy} onClick={() => void decide(false)}>
+          <ActionButton type="button" busy={busy} onClick={() => void decide(false)}>
             Don&apos;t allow
-          </button>
+          </ActionButton>
           {/* aria-disabled, not disabled: a disabled button drops keyboard focus. */}
-          <button
+          <ActionButton
             className="primary"
-            disabled={busy}
+            busy={busy}
             aria-disabled={!settled || ticked.length === 0}
             aria-describedby={ticked.length === 0 ? needId : undefined}
           >
             {busy ? 'Connecting…' : 'Allow'}
-          </button>
+          </ActionButton>
         </div>
       </form>
       <p className="hint">

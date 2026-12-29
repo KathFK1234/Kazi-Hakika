@@ -14,6 +14,7 @@ import { useFeatures } from '../features'
 import { parseTags } from '../tags'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { Loading } from '../components/Loading'
+import { ActionButton } from '../components/ActionButton'
 
 const EMPTY: ApplicationInput = {
   role_title: '',
@@ -255,9 +256,9 @@ export function ApplicationPage() {
           </details>
           <FormError message={error ?? formError(problem, FIELD_NAMES)} />
           <div className="form-actions">
-            <button className="primary" disabled={busy}>
+            <ActionButton className="primary" busy={busy}>
               {busy ? 'Saving…' : isNew ? 'Add role' : 'Save changes'}
-            </button>
+            </ActionButton>
             {!isNew && (
               <button type="button" className="danger" onClick={remove}>
                 Delete

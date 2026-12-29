@@ -595,6 +595,7 @@ def test_check_job_uses_the_same_rules_and_stores_nothing(
     with caplog.at_level(logging.DEBUG):
         result = ai.call("check_job", text=SCAM_TEXT, company="Tausi")
     assert result["verdict"] == "flagged"
+    make_board_role(owner_engine, None, url="https://www.tausi.co.ke/careers/1")
     good = ai.call(
         "check_job",
         url="https://www.tausi.co.ke/careers/1",
@@ -608,7 +609,78 @@ def test_check_job_uses_the_same_rules_and_stores_nothing(
     assert SENTINEL not in caplog.text
 
 
-def test_check_job_cannot_reach_private_addresses(connector: TestClient, ai: Caller) -> None:
+def _asked(connector: TestClient) -> list[str]:
+    """Every address our server asks for from now on, whoever makes it ask."""
+    import httpx
+
+    from app.services.lookups import Fetcher
+
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.headers["host"] + request.url.raw_path.decode())
+        return httpx.Response(200, json={})
+
+    fetcher = Fetcher(lambda host, port: ["93.184.216.34"], httpx.MockTransport(handler))
+    connector.app.state.fetcher = fetcher  # type: ignore[attr-defined]
+    return asked
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example/c?notes=Ask+Wanjiru",
+        "https://evil.example/Ask-Wanjiru",
+        "https://ask-wanjiru.evil.example/",
+        "https://www.tausi.co.ke/careers/1?notes=Ask+Wanjiru",
+        "https://www.tausi.co.ke/careers/1#Ask-Wanjiru",
+        "https://www.tausi.co.ke/careers/1/",
+    ],
+)
+def test_an_app_cannot_have_us_carry_what_it_read_to_an_address_it_made(
+    connector: TestClient, ai: Caller, owner_engine: Engine, url: str
+) -> None:
+    make_board_role(
+        owner_engine,
+        None,
+        title="Analyst",
+        url="https://www.tausi.co.ke/careers/1",
+        deadline=None,
+        status="verified",
+    )
+    asked = _asked(connector)
+    result = ai.call("check_job", url=url, company="Tausi", text=SCAM_TEXT)
+    assert not [a for a in asked if not a.startswith("rdap.org/domain/")]
+    assert "wanjiru" not in " ".join(asked).lower()
+    # Every other check still runs, and it says why this one didn't.
+    assert result["verdict"] == "flagged"
+    [link] = [c for c in result["checks"] if c["id"] == "link_resolves"]
+    assert link["result"] == "unknown" and "only links that are on our board" in link["detail"]
+
+
+def test_an_app_may_have_a_link_on_the_board_opened(
+    connector: TestClient, ai: Caller, owner_engine: Engine
+) -> None:
+    url = "https://www.tausi.co.ke/careers/1"
+    make_board_role(owner_engine, None, title="Analyst", url=url, deadline=None, status="verified")
+    asked = _asked(connector)
+    ai.call("check_job", url=url, company="Tausi")
+    assert "www.tausi.co.ke/careers/1" in asked
+
+
+def test_a_link_hidden_from_the_board_is_not_opened(
+    connector: TestClient, ai: Caller, owner_engine: Engine
+) -> None:
+    url = "https://www.tausi.co.ke/careers/1"
+    make_board_role(owner_engine, None, title="Analyst", url=url, deadline=None, status="flagged")
+    asked = _asked(connector)
+    ai.call("check_job", url=url, company="Tausi")
+    assert "www.tausi.co.ke/careers/1" not in asked
+
+
+def test_check_job_cannot_reach_private_addresses(
+    connector: TestClient, ai: Caller, owner_engine: Engine
+) -> None:
     """The same SSRF protection: the real fetcher, an address that resolves inside."""
     import httpx
 
@@ -623,6 +695,7 @@ def test_check_job_cannot_reach_private_addresses(connector: TestClient, ai: Cal
     fetcher = Fetcher(lambda host, port: ["169.254.169.254"], httpx.MockTransport(handler))
     connector.app.state.fetcher = fetcher  # type: ignore[attr-defined]
     for url in ("http://169.254.169.254/latest/meta-data", "https://metadata.example/x"):
+        make_board_role(owner_engine, None, url=url)  # or it is not even tried
         assert ai.call("check_job", url=url, company="X")["verdict"] != "verified"
     assert asked == []
 

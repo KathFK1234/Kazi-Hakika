@@ -73,7 +73,13 @@ def check_job(body: CheckIn, request: Request, db: SystemDb, fetcher: FetcherDep
 
 
 def check_ad(
-    db: Session, fetcher: Fetcher, limiter: RateLimiter, actor: str, body: CheckIn
+    db: Session,
+    fetcher: Fetcher,
+    limiter: RateLimiter,
+    actor: str,
+    body: CheckIn,
+    *,
+    open_link: bool = True,
 ) -> CheckResult:
     """The one way a job is checked: here, and by the connector's check_job."""
     if not body.url and not body.text.strip():
@@ -82,7 +88,7 @@ def check_ad(
             detail="Paste the job link, the ad's text, or both.",
         )
     ad = Ad(body.url, body.text, body.company, body.agency)
-    run = run_checks(db, fetcher, limiter, actor, ad, today_eat())
+    run = run_checks(db, fetcher, limiter, actor, ad, today_eat(), open_link=open_link)
     return CheckResult(
         verdict=run.verdict,
         summary=SUMMARIES[run.verdict],

@@ -177,6 +177,7 @@ class ChatContext(ToolContext):
     """The person signed in, and the key of the call they made."""
 
     key: str | None = None
+    page_guards_links = True
 
 
 def _list(ctx: ToolContext, args: ListArgs) -> dict[str, Any]:

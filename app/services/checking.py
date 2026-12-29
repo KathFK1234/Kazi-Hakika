@@ -10,7 +10,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal
 
@@ -76,7 +76,14 @@ def nea_keys(db: Session) -> frozenset[str]:
 
 
 def run_checks(
-    db: Session, fetcher: Fetcher, limiter: RateLimiter, actor: str, ad: Ad, today: date
+    db: Session,
+    fetcher: Fetcher,
+    limiter: RateLimiter,
+    actor: str,
+    ad: Ad,
+    today: date,
+    *,
+    open_link: bool = True,
 ) -> CheckRun:
     link = parse_link(ad.url) if ad.url else None
     facts = Lookups()
@@ -92,9 +99,11 @@ def run_checks(
             paused = "busy"
         else:
             try:
-                facts = _look_up(db, fetcher, link, ad.url)
+                facts = _look_up(db, fetcher, link, ad.url if open_link else None)
             finally:
                 _lookup_slots.release()
+    if not open_link:
+        facts = replace(facts, link_held=True)
     keys = nea_keys(db)
     # Read-only from here: give the connection back, so the caller can count
     # or use another session without holding two connections at once.
@@ -103,14 +112,14 @@ def run_checks(
     return CheckRun(checks, verdict_of(c.result for c in checks), paused)
 
 
-def _look_up(db: Session, fetcher: Fetcher, link: Link, url: str) -> Lookups:
+def _look_up(db: Session, fetcher: Fetcher, link: Link, url: str | None) -> Lookups:
     # The link check and the RDAP lookup run side by side: one 5 s wait, not two.
-    pending = _link_pool.submit(fetcher.link_opens, url)
+    pending = _link_pool.submit(fetcher.link_opens, url) if url else None
     domain = needs_domain_lookup(link)
     registered_on = lookups.domain_facts(db, fetcher, domain) if domain else None
     db.rollback()  # as in domain_facts: no connection held while waiting
     try:
-        link_ok = pending.result(timeout=lookups.TIMEOUT_SECONDS + 1)
+        link_ok = pending.result(timeout=lookups.TIMEOUT_SECONDS + 1) if pending else None
     except FutureTimeout:
         link_ok = None
     return Lookups(registered_on=registered_on, link_ok=link_ok)

@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import set_session_user
-from app.models import NOTES_MAX, User
+from app.models import NOTES_MAX, BoardRole, User
 from app.routers import applications, board, checker, dira, maps
 from app.services import metrics
 from app.services.digest import ACTIVE_STAGES, today_eat
@@ -77,6 +77,9 @@ class CallContext(ABC):
     fetcher: Fetcher
     limiter: RateLimiter
     counting: bool = field(default=False, kw_only=True)  # DAILY_COUNTS_ENABLED
+    # Only our own chats' page lets through just the links a person typed or we
+    # returned. An outside app has no such page: see check_job.
+    page_guards_links: ClassVar[bool] = False
 
     @property
     @abstractmethod
@@ -135,6 +138,7 @@ class VisitorContext(CallContext):
     address does on the public pages, so this is no way around their limits."""
 
     address: str
+    page_guards_links = True
 
     @property
     def counted_as(self) -> str:
@@ -408,11 +412,20 @@ def search_board(ctx: CallContext, args: SearchArgs) -> dict[str, Any]:
     }
 
 
+def _on_board(db: Session, url: str) -> bool:
+    """Exactly this address, on a role anyone can see (row-level security)."""
+    live = select(BoardRole.id).where(BoardRole.job_url == url, BoardRole.archived_at.is_(None))
+    return db.scalar(live.limit(1)) is not None
+
+
 def check_job(ctx: CallContext, args: CheckArgs) -> dict[str, Any]:
     ctx.limit(ctx.checks)
     body = checker.CheckIn(**args.model_dump())
     with ctx.system_db() as db:
-        result = checker.check_ad(db, ctx.fetcher, ctx.limiter, ctx.actor, body)
+        # An ad can tell an AI to put what it read in the tracker into an address
+        # and have us open it. So for an outside app, only what is on the board.
+        safe = ctx.page_guards_links or not args.url or _on_board(db, args.url)
+        result = checker.check_ad(db, ctx.fetcher, ctx.limiter, ctx.actor, body, open_link=safe)
     return result.model_dump(mode="json")
 
 

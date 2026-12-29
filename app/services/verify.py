@@ -112,6 +112,8 @@ class Lookups:
 
     registered_on: date | None = None
     link_ok: bool | None = None
+    # An AI app sent it, and it isn't on the board: not opened, on purpose.
+    link_held: bool = False
 
 
 # --- parsing -------------------------------------------------------------
@@ -431,6 +433,12 @@ def _domain_age(link: Link, lookups: Lookups, today: date) -> Check:
 
 
 def _link_resolves(lookups: Lookups) -> Check:
+    if lookups.link_held:
+        held = (
+            "Not opened. When an AI app asks, we open only links that are on our board. "
+            "To have this one opened, check it on Kazi Hakika's own page."
+        )
+        return _check("link_resolves", "unknown", held)
     if lookups.link_ok is True:
         return _check("link_resolves", "pass", "The link opened.")
     if lookups.link_ok is False:

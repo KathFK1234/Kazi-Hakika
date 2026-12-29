@@ -22,11 +22,13 @@ async function onEach(paths: string[], as: string | undefined, faults: (page: Pa
     if (as) {
       await signIn(tab.request, as)
       const { csrf_token } = (await (await tab.request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
-      const answer = await tab.request.post(`${SITE}/api/applications`, {
-        data: { role_title: 'Data Analyst', company_name: 'Twiga Foods' },
-        headers: { origin: SITE, 'x-csrf-token': csrf_token },
-      })
-      expect(answer.ok()).toBe(true)
+      for (const stage of ['saved', 'rejected']) {
+        const answer = await tab.request.post(`${SITE}/api/applications`, {
+          data: { role_title: 'Data Analyst', company_name: 'Twiga Foods', stage },
+          headers: { origin: SITE, 'x-csrf-token': csrf_token },
+        })
+        expect(answer.ok()).toBe(true)
+      }
     }
     const page = await tab.newPage()
     for (const path of paths) {
@@ -48,7 +50,8 @@ const smallThings = (page: Page) =>
     const alone = [...document.querySelectorAll<HTMLElement>(':is(p, dt) > a:only-child')].filter(
       (a) => a.innerText.trim() === a.parentElement!.innerText.trim(),
     )
-    const places = [...document.querySelectorAll('nav.places a')]
+    // And others with nothing but their own line to be hit on.
+    const places = [...document.querySelectorAll('nav.places a, .hero-promise a, button.link')]
     return [
       ...fields
         .filter((e) => seen(e) && parseFloat(getComputedStyle(e).fontSize) < 16)

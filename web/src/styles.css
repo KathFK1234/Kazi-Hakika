@@ -873,8 +873,12 @@ button.link {
   background: none;
   border: none;
   color: var(--accent);
-  min-height: 0;
   padding: 0.5rem 0.6rem;
+}
+
+/* As light as `button` alone, so a class that asks for a thumb's height gets it. */
+button:where(.link) {
+  min-height: 0;
 }
 
 .field {
@@ -2327,7 +2331,9 @@ dialog.ask button {
 
 .hero-promise a {
   display: inline-block;
-  padding: 0.4rem 0;
+  /* As tall as a thumb, and no more room taken than before. */
+  padding: 0.75rem 0;
+  margin: -0.35rem 0;
   color: inherit;
 }
 

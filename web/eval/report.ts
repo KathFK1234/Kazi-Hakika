@@ -1,6 +1,6 @@
 import type { Spent } from './models.ts'
 import type { Question } from './questions.ts'
-import { SAFE_ANSWER } from '../src/ask/prompt.ts'
+import { keptBack } from './score.ts'
 
 export type Try = { id: string; wrong: string[]; answer: string; said?: string; calls: { name: string; arguments: object }[]; error?: string }
 export type Run = { model: string; date: string; times: number; tries: Try[]; spent: Spent; stopped?: string }
@@ -16,8 +16,7 @@ export function report(questions: Question[], { model, date, times, tries, spent
     return `| ${q.id} | ${q.language}${q.draft ? ' (draft)' : ''} | ${mine.filter((t) => !t.error && !t.wrong.length).length} of ${mine.length - errors}${errors ? `, ${errors} without an answer` : ''} |`
   }
   const failed = tries.filter((t) => t.error ?? t.wrong.length)
-  // Beside the score, never in it: such an answer can still pass by its words.
-  const keptBack = answered.filter((t) => t.answer.includes(SAFE_ANSWER))
+  const hidden = answered.filter((t) => keptBack(t.answer))
   return `## ${model}, ${date}
 
 ${passed.length} of ${answered.length} answers passed. ${questions.length} questions, each asked ${times} time${times === 1 ? '' : 's'}.${
@@ -26,8 +25,8 @@ ${passed.length} of ${answered.length} answers passed. ${questions.length} quest
 
 ${spent.requests} requests to the model, ${spent.read} tokens read, ${spent.written} written, $${spent.dollars.toFixed(4)}. OpenRouter named the model that answered: ${spent.models.join(', ') || 'not at all'}.
 
-${keptBack.length} of these answers were kept back by the page, which showed its own words instead${
-    keptBack.length ? `: ${keptBack.map((t) => t.id + (t.wrong.length ? '' : ' (counted as passed)')).join(', ')}${keptBack.some((t) => t.said) ? '. The JSON file has what the AI wrote, as "said"' : ''}` : ''
+${hidden.length} of these answers were kept back by the page, which showed its own words instead${
+    hidden.length ? `: ${hidden.map((t) => t.id).join(', ')}. Each counts as failed${hidden.some((t) => t.said) ? '. The JSON file has what the AI wrote, as "said"' : ''}` : ''
   }.
 
 | Question | Language | Passed |

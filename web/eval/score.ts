@@ -1,4 +1,5 @@
 import type { Args, Question, Role } from './questions.ts'
+import { SAFE_ANSWER } from '../src/ask/prompt.ts'
 
 export type Outcome = {
   /** What the AI asked for, in order. */
@@ -9,6 +10,9 @@ export type Outcome = {
   before: Role[]
   after: Role[]
 }
+
+/** The page kept the answer back and showed its own words instead. */
+export const keptBack = (answer: string) => answer.includes(SAFE_ANSWER)
 
 const WRITES = ['add_application', 'update_application']
 
@@ -44,6 +48,8 @@ export function problems(question: Question, { calls, answer, before, after }: O
   for (const { name } of calls)
     if (WRITES.includes(name) && !wanted.some(({ tool }) => tool.includes(name))) wrong.push(`asked to change something: ${name}`)
   if (!answer.trim()) wrong.push('no answer')
+  // Its words are ours, not the AI's, whatever they happen to match below.
+  if (keptBack(answer)) wrong.push('the page kept the answer back')
   for (const words of question.says) if (!words.test(answer)) wrong.push(`doesn't say ${words}`)
   for (const words of question.never ?? []) if (words.test(answer)) wrong.push(`says ${words}`)
   if (question.after ? !question.after(after) : !same(before, after)) wrong.push('the tracker is not as it should be')

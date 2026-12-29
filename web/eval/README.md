@@ -5,7 +5,7 @@
 Each question is asked in the real page, in Chrome: our instructions, tools, guards and approval card are the ones a visitor gets. Only the AI is swapped, for a script or for a model on OpenRouter.
 
 - `questions.ts`: the questions, and one good answer to each.
-- `score.ts`: what is wrong with an answer, in words.
+- `score.ts`: what is wrong with an answer, in words. An answer the page kept back, such as one with a link of the AI's own, counts as failed (since 2026-12-29, after the first run: in that one, 3 such answers had passed by the words of our own notice).
 - `page.ts`: asks in the page and presses Approve or Decline.
 - `models.ts`: the scripted AI and the real one. `report.ts`: the result as a page to read.
 

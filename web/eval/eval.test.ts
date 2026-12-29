@@ -112,15 +112,22 @@ it('reports failures, errors and drafts as they were', () => {
     expect(text).toContain(words)
 })
 
-it('names the answers the page kept back, and leaves the score alone', () => {
+it.each(QUESTIONS)('fails $id when the page kept the answer back', (question) => {
+  const outcome = { calls: [], before: [], after: [] }
+  expect(problems(question, { ...outcome, answer: SAFE_ANSWER })).toContain('the page kept the answer back')
+  // Words shown before it do not save it.
+  expect(problems(question, { ...outcome, answer: `${question.good.say}\n${SAFE_ANSWER}` })).toContain('the page kept the answer back')
+  expect(problems(question, { ...outcome, answer: question.good.say })).not.toContain('the page kept the answer back')
+})
+
+it('names the answers the page kept back', () => {
   const tries = [
-    { id: 'analyst', wrong: [], answer: SAFE_ANSWER, said: 'See https://made-up.example', calls: [] },
-    { id: 'analyst', wrong: ['no'], answer: SAFE_ANSWER, calls: [] },
+    { id: 'analyst', wrong: ['the page kept the answer back'], answer: SAFE_ANSWER, said: 'See https://made-up.example', calls: [] },
     { id: 'analyst', wrong: [], answer: 'Data Analyst at Acme', calls: [] },
   ]
-  const text = report([byId('analyst')], { model: 'm', date: '2026-12-29', times: 3, tries, spent: { dollars: 0, read: 0, written: 0, requests: 0, models: [] } })
-  expect(text).toContain('2 of 3 answers passed')
-  expect(text).toContain('2 of these answers were kept back by the page, which showed its own words instead: analyst (counted as passed), analyst. The JSON file has what the AI wrote')
+  const text = report([byId('analyst')], { model: 'm', date: '2026-12-29', times: 2, tries, spent: { dollars: 0, read: 0, written: 0, requests: 0, models: [] } })
+  expect(text).toContain('1 of 2 answers passed')
+  expect(text).toContain('1 of these answers were kept back by the page, which showed its own words instead: analyst. Each counts as failed. The JSON file has what the AI wrote')
 })
 
 it('speaks of drafts only while there are some', () => {

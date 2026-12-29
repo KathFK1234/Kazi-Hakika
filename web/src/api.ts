@@ -93,7 +93,7 @@ export type BoardRole = {
   checks: Check[]
   /** Worth knowing, and no part of the label: "Location not given". */
   notes?: string[]
-  /** Beside the label, never instead of it. The reason is other people's text. */
+  /** "verified" may rest on this instead of the checks, but never with a red flag. */
   confirmed_by_moderator?: { reason: string } | null
   posted_by: string
   created_at: string

@@ -579,7 +579,8 @@ TOOLS: dict[str, Tool] = {
             "search_board",
             "Search the job board",
             "Use this to find roles people shared on the Kazi Hakika board, each with the results "
-            "of its automatic checks (verified, or unverified with warnings).",
+            "of its automatic checks. verified: the automatic checks passed, or a moderator "
+            "checked it and said why. unverified: something couldn't be confirmed.",
             SearchArgs,
             search_board,
             frozenset({READ}),

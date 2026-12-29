@@ -135,7 +135,8 @@ class BoardRoleOut(BaseModel):
     checks: list[CheckOut]
     # Worth knowing, and no part of the label: "Location not given".
     notes: list[str]
-    # A moderator looked at it themselves. Beside the label, never instead of it.
+    # A moderator looked at it themselves. Unless there is a red flag, "verified"
+    # may rest on this: the checks still say what didn't pass.
     confirmed_by_moderator: ConfirmedOut | None
     posted_by: str
     created_at: datetime
@@ -189,7 +190,7 @@ def role_out(role: BoardRole, handle: str | None, viewer: uuid.UUID | None) -> B
         location=role.location,
         remote=role.remote,
         deadline=role.deadline,
-        status=role.status,
+        status=role.label,
         checks=checks,
         notes=notes,
         confirmed_by_moderator=(
@@ -258,9 +259,11 @@ def search_board(
     today = today_eat()
     query: Select[BoardRole] = select(BoardRole).where(
         BoardRole.approved_at.is_not(None),
-        BoardRole.status.in_(("verified",) if verified_only else VISIBLE_STATUSES),
+        BoardRole.status.in_(VISIBLE_STATUSES),
         or_(BoardRole.deadline.is_(None), BoardRole.deadline >= today),
     )
+    if verified_only:
+        query = query.where(BoardRole.label == "verified")
     if remote is not None:
         query = query.where(BoardRole.remote.is_(remote))
     if location and location.strip():

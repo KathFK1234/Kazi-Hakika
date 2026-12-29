@@ -443,6 +443,15 @@ def test_a_moderators_confirmation_is_told_without_who(page: Page, owner_engine:
     confirm_role(owner_engine, role, moderator, "I called their HR office.")
     found = page.call("search_board")
     assert found["notice"]
-    assert found["roles"][0]["status"] == "unverified"
+    assert found["roles"][0]["status"] == "verified"
     assert found["roles"][0]["confirmed_by_moderator"] == {"reason": "I called their HR office."}
     assert str(moderator) not in json.dumps(found)
+    with owner_engine.begin() as c:
+        c.execute(
+            text(
+                'UPDATE board_roles SET checks = \'[{"id": "no_fees", "label": "x", '
+                '"result": "flag", "detail": "y"}]\''
+            )
+        )
+    assert page.call("search_board")["roles"][0]["status"] == "unverified"
+    assert page.call("search_board", verified_only=True)["roles"] == []

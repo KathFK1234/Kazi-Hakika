@@ -4,8 +4,8 @@ import { api, type AdminRole, type ModerationQueue, type NeaStatus, type Reporte
 import { useAuth } from '../auth-context'
 import { CountsPanel, InvitesPanel } from '../components/AdminLaunch'
 import { WhenKnown } from '../components/WhenKnown'
-import { CheckList, StatusBadge } from '../components/Checks'
-import { Confirmed, ConfirmRole } from '../components/Confirmation'
+import { StatusBadge } from '../components/Checks'
+import { Confirmed, ConfirmRole, RoleChecks } from '../components/Confirmation'
 import { FormError } from '../components/Field'
 import { LoadFailed } from '../components/LoadFailed'
 import { JobLink } from '../components/JobLink'
@@ -258,7 +258,7 @@ function QueueSection({
               <Reports reports={role.reports} />
               <details className="check-details">
                 <summary>Checks</summary>
-                <CheckList checks={role.checks} notes={role.notes} />
+                <RoleChecks role={role} />
               </details>
               {role.confirmed_by_moderator ? (
                 <ConfirmRole role={role} onDone={onConfirm} />

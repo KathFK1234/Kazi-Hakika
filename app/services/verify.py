@@ -738,11 +738,22 @@ def verdict(results: Iterable[str]) -> Verdict:
 def label_for(old: list[dict[str, str]], new: list[dict[str, str]], confirmed: bool) -> Verdict:
     """The label a post has once its checks go from old to new. What a
     moderator looked at and confirmed (the link and company unchanged) doesn't
-    flag it again; anything the checks newly find does."""
+    flag it again, while the confirmation stands."""
     label = verdict(c.get("result", "") for c in new)
-    if label == "flagged" and confirmed and _flags(new) <= _flags(old):
+    if label == "flagged" and confirmed and still_stands(old, new):
         return "unverified"
     return label
+
+
+def still_stands(old: list[dict[str, str]], new: list[dict[str, str]]) -> bool:
+    """Whether a moderator's confirmation covers the new checks too. Not a red
+    flag or a warning they never saw, such as a link that has died since; what
+    couldn't be looked up this time says nothing against it."""
+    return _flags(new) <= _flags(old) and _warned(new) <= _warned(old)
+
+
+def _warned(checks: list[dict[str, str]]) -> set[str]:
+    return {c["id"] for c in checks if c.get("result") == "warn"}
 
 
 def _flags(checks: list[dict[str, str]]) -> set[tuple[str, str]]:

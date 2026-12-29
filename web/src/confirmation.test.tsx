@@ -20,7 +20,7 @@ const ROLE = {
 }
 const EXTRA = { report_count: 0, reports: [], approved: true, edited: null, confirmed: { by: 'kazimod', at: '2026-12-29T13:00:00Z' } }
 const REASON = 'I called their HR office.'
-const DONE = { ...ROLE, ...EXTRA, confirmed_by_moderator: { reason: REASON } }
+const DONE = { ...ROLE, ...EXTRA, status: 'verified', confirmed_by_moderator: { reason: REASON } }
 const admin = { 'GET /api/meta': META, 'GET /api/auth/me': { ...ME, is_admin: true } }
 
 function renderAt(path: string) {
@@ -51,11 +51,12 @@ describe('a moderator confirms a role', () => {
     await userEvent.clear(within(part).getByLabelText("Why it's real"))
     await userEvent.type(within(part).getByLabelText("Why it's real"), REASON)
     await userEvent.click(confirm)
-    expect(await screen.findByText(/on the board as Unverified, with your reason/)).toBeInTheDocument()
+    expect(await screen.findByText(/on the board as Verified, with your reason/)).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       reason: REASON, job_url: ROLE.job_url, company_name: 'Tausi', flags: [],
     })
     expect(within(part).getByText(/Confirmed by kazimod/)).toBeInTheDocument()
+    expect(within(part).getByText("Couldn't be verified automatically")).toBeInTheDocument()
   })
 
   it('asks again, naming what was found, for a role flagged as a likely scam', async () => {
@@ -64,7 +65,7 @@ describe('a moderator confirms a role', () => {
       ...admin,
       'GET /api/admin/queue': { pending: [], reported: [], companies: [], hidden: [], withdrawn: [], flagged: [flagged] },
       'GET /api/admin/nea': { total: 0, synced_at: null },
-      'POST /api/admin/board/r1/confirm': DONE,
+      'POST /api/admin/board/r1/confirm': { ...flagged, status: 'unverified', confirmed_by_moderator: { reason: REASON } },
     })
     renderAt('/admin')
     const card = await screen.findByRole('article', { name: 'Data Analyst' })
@@ -77,7 +78,7 @@ describe('a moderator confirms a role', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
     await userEvent.click(within(card).getByRole('button', { name: 'Confirm Data Analyst' }))
     await answer('Confirm it anyway')
-    expect(await screen.findByText(/Data Analyst: confirmed/)).toBeInTheDocument()
+    expect(await screen.findByText(/Data Analyst: confirmed\. It's on the board as Unverified, with the red flag and your reason/)).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ flags: ['no_fees'] })
   })
 
@@ -89,6 +90,20 @@ describe('a moderator confirms a role', () => {
     expect(await screen.findByText('Data Analyst: confirmation taken back.')).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
     expect(screen.getByRole('button', { name: 'Confirm Data Analyst' })).toBeInTheDocument()
+  })
+
+  it('is shown as Verified, with what could not be verified apart from what passed', async () => {
+    const shown = { ...ROLE, status: 'verified', confirmed_by_moderator: { reason: REASON } }
+    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': ME, 'GET /api/board': { items: [shown], total: 1, next_offset: null } })
+    renderAt('/board')
+    const card = await screen.findByRole('article', { name: 'Data Analyst' })
+    expect(within(card).getByText('Verified')).toBeInTheDocument()
+    expect(within(card).getByText('Checks: confirmed by a moderator, 1 not verified automatically')).toBeInTheDocument()
+    const inOrder = ["Couldn't be verified automatically", 'Open it to check.', 'A moderator checked and confirmed this role.', REASON, 'Passed automatically', 'A link was given.']
+    const text = card.textContent ?? ''
+    const places = inOrder.map((words) => text.indexOf(words))
+    expect(places).not.toContain(-1)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 
   it('is shown to everyone with the label and the red flag, and without who', async () => {

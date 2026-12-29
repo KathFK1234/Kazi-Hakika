@@ -46,7 +46,15 @@ from app.services import invites, metrics
 from app.services.checking import Recheck, is_licensed, look_again
 from app.services.digest import today_eat
 from app.services.maps import one_line
-from app.services.verify import Ad, company_key, label_for, name_key, parse_link, recheck
+from app.services.verify import (
+    Ad,
+    company_key,
+    label_for,
+    name_key,
+    parse_link,
+    recheck,
+    still_stands,
+)
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -358,9 +366,9 @@ def restore(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
 @router.post("/board/{role_id}/confirm")
 def confirm(role_id: uuid.UUID, body: ConfirmIn, auth: AdminDep, db: UserDb) -> AdminRoleOut:
     """A moderator has looked at a role the checks didn't pass, and says why it
-    is real. The checks stay as they are and it is never "verified" by this. It
-    is on the board from then on, a flagged one too: unverified, with what was
-    found."""
+    is real. The checks and the stored status stay as they are; it is shown as
+    verified (BoardRole.label) while this stands. A flagged one goes on the
+    board too, but as unverified, with what was found."""
     role = _role(db, role_id)
     if role.status in ("hidden", "archived"):
         raise HTTPException(
@@ -436,7 +444,7 @@ def edit(
     db.rollback()
     role = _role(db, role_id)
     _refuse_stale(role, body.before)
-    label = role.status
+    label, confirmed = role.label, role.confirmed_reason is not None
     for name, value in new.items():
         setattr(role, name, value)
     if again is not None:
@@ -447,9 +455,9 @@ def edit(
         fresh = recheck(role.checks, was, now, again.facts, today_eat(), again.keys)
         same = not moved and was.company == now.company
         earned = label_for(role.checks, fresh, same and role.confirmed_reason is not None)
-        role.checks = fresh
-        if earned == "flagged":  # also while hidden, where the label doesn't show it
+        if not still_stands(role.checks, fresh):  # also while the role is hidden
             role.confirmed_reason = None
+        role.checks = fresh
         if moved:
             role.checked_at = datetime.now(UTC)
         if role.status != "hidden":  # Restore gives a hidden one its label
@@ -460,19 +468,21 @@ def edit(
     except IntegrityError:
         db.rollback()
         raise already_posted() from None
-    return RoleEdited(role=saved, message=_edit_message(saved, label, again))
+    return RoleEdited(role=saved, message=_edit_message(saved, label, confirmed, again))
 
 
-def _edit_message(role: AdminRoleOut, label: str, again: Recheck | None) -> str:
+def _edit_message(role: AdminRoleOut, label: str, confirmed: bool, again: Recheck | None) -> str:
     if again is None:
         return "Saved."
     said = "Saved, and the checks that depend on what you changed ran again."
     if again.paused:
         said += " The new link couldn't be looked up just now: the daily check opens it again."
+    if confirmed and role.confirmed_by_moderator is None:
+        said += " The moderator's confirmation ended with this."
     if role.status == label:
         return said
     if role.status == "flagged":
-        return f"{said} They flagged it as a likely scam, so it's off the board."
+        return f"{said} The checks flagged it as a likely scam, so it's off the board."
     where = "" if role.approved else " It waits for approval on the Moderation page."
     return f"{said} Its label is now {role.status.capitalize()}.{where}"
 

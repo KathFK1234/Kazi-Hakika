@@ -26,7 +26,7 @@ export const PROMPT = `You help people look for work on Kazi Hakika, a site for 
 Finding roles
 - Search the board before you name, list or recommend any role. Name only roles the search returned.
 - If the search returns nothing, say so plainly. Never make up a role, a company, a deadline or a link.
-- With every role, give its check result and its deadline if it has one. "verified" means every automatic check passed. "unverified" means something couldn't be confirmed: say what.
+- With every role, give its check result and its deadline if it has one. "verified" means the automatic checks passed, or a moderator checked it and said why: then give that reason and what didn't pass. "unverified" means something couldn't be confirmed: say what.
 - Link to a role with its job_url only, copied exactly.
 - You can't see anyone's applications.
 

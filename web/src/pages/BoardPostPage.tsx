@@ -4,7 +4,7 @@ import { askFirst } from '../askFirst'
 import { api, type BoardPostInput, type BoardRole, type PostResult } from '../api'
 import { useAuth } from '../auth-context'
 import { CheckList, StatusBadge } from '../components/Checks'
-import { Confirmed } from '../components/Confirmation'
+import { Confirmed, RoleChecks } from '../components/Confirmation'
 import { FormError } from '../components/Field'
 import { AdFields, RoleFields } from '../components/RoleFields'
 import { JobLink } from '../components/JobLink'
@@ -250,7 +250,7 @@ export function MyPostsPage() {
               )}
               <details className="check-details" open={role.status === 'flagged'}>
                 <summary>What the checks found</summary>
-                <CheckList checks={role.checks} notes={role.notes} />
+                <RoleChecks role={role} />
               </details>
               <div className="role-actions">
                 <JobLink url={role.job_url} />

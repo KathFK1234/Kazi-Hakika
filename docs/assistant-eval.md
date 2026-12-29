@@ -64,6 +64,8 @@ The link guard is as strict as before. The fix has been tried only with a script
 - Words are checked by pattern. An answer can pass and still read badly, and a good one can fail.
 - The same AI wrote the questions, the scoring and much of the code they test.
 
+- After the run, what the chat is told "verified" means changed: the automatic checks passed, or a moderator checked it and said why.
+
 ## Next step
 
 A second run on the fixed version, with both models. It wasn't done because it needs more credit. In one terminal, a scratch site with made-up people:

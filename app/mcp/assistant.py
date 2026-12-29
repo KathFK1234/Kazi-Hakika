@@ -101,7 +101,8 @@ DESCRIPTIONS = {
     "location": "A place in the role's location, such as Nairobi. Leave out for anywhere.",
     "remote": "true for remote roles only, false for on-site only. Leave out for both.",
     "due_within_days": "Only roles whose deadline is within this many days. Leave out for all.",
-    "verified_only": "true for only the roles that passed every check.",
+    "verified_only": "true for only verified roles: the automatic checks passed, or a "
+    "moderator checked it and said why.",
     "sort": "By deadline, soonest first, or by what changed last.",
     "role_title": "The job's title, as the ad gives it.",
     "company_name": "The company that is hiring.",

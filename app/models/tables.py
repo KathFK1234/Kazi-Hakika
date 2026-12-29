@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    ColumnElement,
     Date,
     DateTime,
     ForeignKey,
@@ -15,11 +16,14 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    and_,
+    case,
     func,
     text,
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamps, UUIDPk
@@ -247,6 +251,26 @@ class BoardRole(UUIDPk, Timestamps, Base):
     # moderator set it, and ends it with the link, the company or a new flag.
     confirmed_reason: Mapped[str | None] = mapped_column(String(300))
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @hybrid_property
+    def label(self) -> str:
+        """The status everyone is shown. `status` is what the checks earned, and
+        stays that: what a moderator confirmed is shown as verified only while
+        the confirmation stands, and never with a red flag."""
+        flagged = any(c.get("result") == "flag" for c in self.checks)
+        if self.status == "unverified" and self.confirmed_reason and not flagged:
+            return "verified"
+        return self.status
+
+    @label.inplace.expression
+    @classmethod
+    def _label_sql(cls) -> ColumnElement[str]:
+        confirmed = and_(
+            cls.status == "unverified",
+            cls.confirmed_reason.is_not(None),
+            ~cls.checks.contains([{"result": "flag"}]),
+        )
+        return case((confirmed, "verified"), else_=cls.status)
 
 
 class Report(UUIDPk, Timestamps, Base):

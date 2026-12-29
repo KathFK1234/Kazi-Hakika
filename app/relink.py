@@ -13,7 +13,7 @@ import os
 import psycopg
 from psycopg.types.json import Jsonb
 
-from app.services.verify import label_for, relink
+from app.services.verify import label_for, relink, still_stands
 
 log = logging.getLogger("kazi.relink")
 VISIBLE = ("verified", "unverified")
@@ -37,10 +37,20 @@ def apply(owner_url: str) -> int:
             label = label_for(checks, fresh, confirmed) if status in VISIBLE else status
             # Only if nobody changed the role in between; the next start sees to it.
             changed += conn.execute(
-                "UPDATE board_roles SET checks = %s, status = %s, updated_at = now() "
+                "UPDATE board_roles SET checks = %s, status = %s, updated_at = now(), "
+                "confirmed_reason = CASE WHEN %s THEN confirmed_reason END "
                 "WHERE id = %s AND checks = %s AND status = %s AND job_url = %s "
                 "AND company_name = %s",
-                (Jsonb(fresh), label, role_id, Jsonb(checks), status, url, company),
+                (
+                    Jsonb(fresh),
+                    label,
+                    still_stands(checks, fresh),
+                    role_id,
+                    Jsonb(checks),
+                    status,
+                    url,
+                    company,
+                ),
             ).rowcount
     return changed
 

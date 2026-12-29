@@ -8,15 +8,43 @@ import { FormError } from './Field'
 
 const flagsOf = (role: BoardRole) => role.checks.filter((c) => c.result === 'flag')
 
-/** On a role a moderator confirmed, for everyone: beside the label, which stays
- *  as the checks left it, and with any red flag in sight. */
+const SAID = 'A moderator checked and confirmed this role.'
+
+/** What the checks of a role on the board found. If a moderator confirmed it, what
+ *  didn't pass comes first and apart, with their word on it: it never looks passed. */
+export function RoleChecks({ role }: { role: BoardRole }) {
+  const reason = role.confirmed_by_moderator?.reason
+  if (!reason || flagsOf(role).length > 0) return <CheckList checks={role.checks} notes={role.notes} />
+  const open = role.checks.filter((c) => c.result !== 'pass')
+  return (
+    <>
+      {open.length > 0 && (
+        <>
+          <p>
+            <strong>Couldn&apos;t be verified automatically</strong>
+          </p>
+          <CheckList checks={open} />
+        </>
+      )}
+      <p className="notice">
+        <strong>{SAID}</strong> Their reason: {reason}
+      </p>
+      <p>
+        <strong>Passed automatically</strong>
+      </p>
+      <CheckList checks={role.checks.filter((c) => c.result === 'pass')} notes={role.notes} />
+    </>
+  )
+}
+
+/** A confirmed role with a red flag stays unverified, and both are in sight without opening anything. */
 export function Confirmed({ role }: { role: BoardRole }) {
   const reason = role.confirmed_by_moderator?.reason
-  if (!reason) return null
+  if (!reason || flagsOf(role).length === 0) return null
   return (
     <div className="notice">
       <p>
-        <strong>A moderator checked and confirmed this role.</strong> Their reason: {reason}
+        <strong>{SAID}</strong> Their reason: {reason}
       </p>
       {flagsOf(role).map((c) => (
         <p key={c.id}>
@@ -45,11 +73,12 @@ export function ConfirmRole({
 
   if (!confirmed && role.status !== 'unverified' && role.status !== 'flagged') return null
 
-  async function send(change: () => Promise<AdminRole>, message: string) {
+  async function send(change: () => Promise<AdminRole>, message: (now: AdminRole) => string) {
     setError(null)
     setBusy(true)
     try {
-      onDone(await change(), message)
+      const now = await change()
+      onDone(now, message(now))
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -63,10 +92,10 @@ export function ConfirmRole({
       text:
         flags.length > 0 && role.status !== 'hidden'
           ? `"${role.title}" is flagged again and goes from the board.`
-          : `"${role.title}" keeps its label, without the line about a moderator.`,
+          : `"${role.title}" goes back to the label its automatic checks gave it.`,
       yes: 'Take it back',
     })
-    if (sure) await send(() => api.takeBackConfirmation(role.id), `${role.title}: confirmation taken back.`)
+    if (sure) await send(() => api.takeBackConfirmation(role.id), () => `${role.title}: confirmation taken back.`)
   }
 
   async function confirm(event: FormEvent) {
@@ -83,7 +112,11 @@ export function ConfirmRole({
       })
       if (!sure) return
     }
-    await send(() => api.confirmRole(role, why), `${role.title}: confirmed. It's on the board as Unverified, with your reason.`)
+    await send(
+      () => api.confirmRole(role, why),
+      (now) =>
+        `${role.title}: confirmed. It's on the board as ${now.status === 'verified' ? 'Verified, with' : 'Unverified, with the red flag and'} your reason.`,
+    )
   }
 
   if (confirmed) {
@@ -121,7 +154,10 @@ export function ConfirmRole({
           aria-describedby={`${id}-hint`}
         />
         <p className="hint" id={`${id}-hint`}>
-          This reason is public, without your name. 10 to 300 characters. The label and the checks stay as they are.
+          This reason is public, without your name. 10 to 300 characters.{' '}
+          {flags.length > 0
+            ? 'With a red flag the role stays Unverified, and everyone sees the flag.'
+            : "The role is then shown as Verified, with your reason beside what couldn't be verified automatically."}
         </p>
       </div>
       <FormError message={error} />

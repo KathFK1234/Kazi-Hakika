@@ -17,8 +17,8 @@ export function TermsPage() {
         <li>A free tracker for your job applications, a shared board of roles, and a checker for suspicious job ads.</li>
         <li>It isn&apos;t an employer, a recruiter or an employment agency. It never applies for you and never promises a job.</li>
         <li>
-          The checks follow fixed rules and can be wrong both ways. &ldquo;Verified&rdquo; means every check passed. It
-          isn&apos;t a guarantee that a job is real, and a warning isn&apos;t proof that one is fake.
+          The checks follow fixed rules and can be wrong both ways. &ldquo;Verified&rdquo; means the automatic
+          checks passed, or a moderator checked it and said why. It isn&apos;t a guarantee that a job is real, and a warning isn&apos;t proof that one is fake.
         </li>
         <li>Dira is for reflection. It isn&apos;t career, medical or legal advice.</li>
       </ul>

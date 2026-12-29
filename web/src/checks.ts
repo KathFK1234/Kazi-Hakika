@@ -1,4 +1,4 @@
-import type { Check } from './api'
+import type { BoardRole, Check } from './api'
 
 export const VERDICT_TITLE = {
   flagged: 'Likely a scam',
@@ -14,6 +14,13 @@ export function checkSummary(checks: Check[]): string {
   if (flags) parts.push(`${flags} red flag${flags === 1 ? '' : 's'}`)
   if (warns) parts.push(`${warns} warning${warns === 1 ? '' : 's'}`)
   return parts.length ? parts.join(', ') : 'no warnings'
+}
+
+/** The same for a role on the board: what a moderator confirmed didn't pass by itself. */
+export function roleCheckSummary({ checks, confirmed_by_moderator }: BoardRole): string {
+  if (!confirmed_by_moderator || checks.some((c) => c.result === 'flag')) return checkSummary(checks)
+  const open = checks.filter((c) => c.result !== 'pass').length
+  return open ? `confirmed by a moderator, ${open} not verified automatically` : 'confirmed by a moderator'
 }
 
 /** Why the website lookups were skipped this time. */

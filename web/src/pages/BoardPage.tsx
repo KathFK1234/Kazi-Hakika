@@ -2,8 +2,8 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { Link, useSearchParams } from 'react-router'
 import { api, type BoardRole, type ReportAbout, type ReportReason } from '../api'
 import { useAuth } from '../auth-context'
-import { checkSummary } from '../checks'
-import { CheckList, StatusBadge } from '../components/Checks'
+import { roleCheckSummary } from '../checks'
+import { StatusBadge } from '../components/Checks'
 import { FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
 import { dueLabel } from '../dates'
@@ -13,7 +13,7 @@ import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
 import { withdraw } from '../withdraw'
 import { Waiting } from '../components/Loading'
-import { Confirmed } from '../components/Confirmation'
+import { Confirmed, RoleChecks } from '../components/Confirmation'
 import { ActionButton } from '../components/ActionButton'
 
 const REASONS: { value: ReportReason; label: string }[] = [
@@ -238,7 +238,8 @@ export function BoardPage() {
           </form>
           <div className="board-notes">
             <p>
-              Every post goes through the same automatic checks as <Link to="/check">Is this job real?</Link> A label is
+              Every post goes through the same automatic checks as <Link to="/check">Is this job real?</Link>{' '}
+              &ldquo;Verified&rdquo; means the automatic checks passed, or a moderator checked it and said why. A label is
               a guide, not a guarantee: never pay to apply.
             </p>
             {assistant && (
@@ -351,8 +352,8 @@ function RoleCard({ role, signedIn, onWithdrawn }: CardProps) {
       <RoleMeta role={role} />
       <Confirmed role={role} />
       <details className="check-details">
-        <summary>Checks: {checkSummary(role.checks)}</summary>
-        <CheckList checks={role.checks} notes={role.notes} />
+        <summary>Checks: {roleCheckSummary(role)}</summary>
+        <RoleChecks role={role} />
       </details>
       <div className="role-actions">
         <JobLink url={role.job_url} />

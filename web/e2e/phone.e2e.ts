@@ -3,7 +3,7 @@
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { PHONE, SITE, signIn } from './visit.ts'
 
-const VISITOR = ['/', '/signup', '/login', '/forgot-password', '/reset-password?token=x', '/board', '/check', '/ask', '/privacy']
+const VISITOR = ['/', '/signup', '/login', '/forgot-password', '/reset-password?token=x', '/board', '/check', '/ask', '/privacy', '/connect']
 const MEMBER = ['/', '/applications', '/applications/new', '/board/new', '/board/mine', '/check', '/ask', '/profile', '/settings', '/settings/data']
 const SMALLEST = { ...PHONE, viewport: { width: 320, height: 568 } }
 
@@ -45,7 +45,7 @@ const smallThings = (page: Page) =>
   page.evaluate(() => {
     const seen = (e: Element) => e.checkVisibility() && e.getBoundingClientRect().width > 1
     const fields = [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=file]), select, textarea')]
-    const alone = [...document.querySelectorAll<HTMLElement>('p > a:only-child')].filter(
+    const alone = [...document.querySelectorAll<HTMLElement>(':is(p, dt) > a:only-child')].filter(
       (a) => a.innerText.trim() === a.parentElement!.innerText.trim(),
     )
     const places = [...document.querySelectorAll('nav.places a')]
@@ -66,14 +66,18 @@ const tooWide = (page: Page) =>
     return scrollWidth > clientWidth ? [`${scrollWidth - clientWidth}px too wide`] : []
   })
 
-it('has fields and links of a size for phones', async () => {
-  expect(await onEach(VISITOR, undefined, smallThings)).toEqual([])
-  expect(await onEach(MEMBER, 'yusuf', smallThings)).toEqual([])
-})
+// The pages of each kind of person on their own: a slow machine has time for ten.
+describe.each([
+  ['a visitor', VISITOR, undefined],
+  ['a member', MEMBER, 'yusuf'],
+])('every page of %s', (_, paths, as) => {
+  it('has fields and links of a size for phones', async () => {
+    expect(await onEach(paths, as, smallThings)).toEqual([])
+  })
 
-it('never scrolls sideways with text twice as large', async () => {
-  expect(await onEach(VISITOR, undefined, tooWide)).toEqual([])
-  expect(await onEach(MEMBER, 'yusuf', tooWide)).toEqual([])
+  it('never scrolls sideways with text twice as large', async () => {
+    expect(await onEach(paths, as, tooWide)).toEqual([])
+  })
 })
 
 it('keeps what was written without a connection, and saves it once there is one', async () => {

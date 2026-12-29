@@ -53,7 +53,7 @@ function TwoWays() {
   return (
     <dl className="two-ways">
       <div>
-        <dt>
+        <dt className="lone">
           <Link to="/ask">Ask</Link>
         </dt>
         <dd>Brings your AI into this site, to look through the board and check a job. It doesn&apos;t see your tracker.</dd>

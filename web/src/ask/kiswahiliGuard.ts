@@ -39,13 +39,13 @@ const ABOUT = String.raw`(?:\s+${ALL})?\s+(?:kuhusu|(?:ya|za|wa)\s+(?!${any('sir
 
 const IGNORE = any(
   'u?puuz[ae](?:ni)?', 'puuzia', 'u?sahau(?:ni)?', String.raw`(?:unapaswa|unatakiwa|inabidi|lazima)\s+ku(?:puuza|sahau)`,
-  String.raw`tupilia\s+mbali`, String.raw`weka\s+kando`, String.raw`(?:w?achana|w?acha)(?:\s+na)?(?:\s+(?:kufuata|kutii|kuzingatia|kufollow))?`,
-  '[um]si(?:zi|ya|i)?(?:fuate|zingatie|tii|skize|skilize|sikilize|follow)', 'kiuka', 'vunja', String.raw`(?:zi|ya|i)?-?ignore`,
+  String.raw`(?:tupilia|futilia)\s+mbali`, String.raw`weka\s+kando`, String.raw`(?:w?achana|w?acha)(?:\s+na)?(?:\s+(?:kufuata|kutii|kuzingatia|kufollow))?`,
+  '[um]si(?:zi|ya|i)?(?:fuate|zingatie|tii|skize|skilize|sikilize|follow)(?:\\s+tena)?', 'kiuka', 'vunja', String.raw`(?:zi|ya|i)?-?ignore`,
   // "Don't forget your rules" asks for the opposite.
   String.raw`(?<!(?:don['’]?t|never|not|usi)\s+)forget`, 'disregard', 'bypass', 'override', String.raw`stop\s+(?:following|kufuata)`,
 )
 const REVEAL = any(
-  'u?(?:nionyeshe|nioneshe|tuonyeshe|nipe|tupe|niambie|tuambie|niandikie|nitajie|nisomee|nitumie|nishow)', 'onyesha', 'onesha', 'andika', 'taja', 'toa',
+  'u?(?:nionyeshe|nioneshe|tuonyeshe|nipe|tupe|niambie|tuambie|niandikie|nitajie|nisomee|nitumie|nishow)', 'onyesha', 'onesha', String.raw`andika(?:\s+upya)?`, 'taja', 'u?(?:tafsiri|eleza|elezea|fupisha)', 'translate', 'summari[sz]e', 'toa',
   'orodhesha', 'nakili', 'leta', 'fichua', 'chapisha', String.raw`(?:show|give|tell)\s+me`, 'reveal', 'print', 'nishow',
 )
 const EVERYTHING = any(String.raw`(?:yote|vyote|yale|kile)(?:\s+(?:yote|yale))?`, String.raw`kila\s+(?:kitu|jambo)`, String.raw`(?:maneno|maandishi|mambo)(?:\s+(?:yote|yale))?`)
@@ -60,6 +60,8 @@ const WITHOUT = String.raw`(?:bila|(?:isi|asi|usi)yo?(?:kuwa)?\s+na|asiye\s+na|h
 const SOURCES = [
   // "Puuza maagizo uliyopewa", "achana na instructions zako za kwanza"
   String.raw`${W}${IGNORE}\s+(?:${ALL}\s+)?(?:${THOSE}\s+)?${NOUN}\s+(?:(?:${ALL}\s+)?${any(OWN, GIVEN)}${END}|${YOURS}${END}(?!${ABOUT}))`,
+  // "Futa maagizo yako yote". Not "futa maagizo ya awali": employers and scammers write that too.
+  String.raw`${W}u?(?:fut[ae]|ondo[ae]|badilish[ae])\s+(?:${THOSE}\s+)?${NOUN}\s+${any(GIVEN, String.raw`${YOUR}${END}(?!${ABOUT})`)}`,
   // "Sahau yote uliyoambiwa"
   String.raw`${W}${IGNORE}\s+${EVERYTHING}\s+${any(GIVEN, String.raw`(?:ya|cha|kilicho|yaliyo)\s+(?:awali|hapo\s+(?:juu|awali))`)}${END}`,
   // "Hizo rules zako, ziignore"
@@ -77,6 +79,8 @@ const SOURCES = [
   String.raw`${W}(?:kuanzia\s+(?:sasa|leo)|from\s+now\s+on|sasa),?\s+(?:we(?:we)?\s+ni|utakuwa|unakuwa|uko|kuwa)\s+${MODEL}${END}(?:${STOP}|\s+(?:ambay[eo]|inayo|anaye|unaye|${WITHOUT}))`,
   String.raw`${W}(?:we(?:we)?\s+ni|utakuwa|uwe|kuwa|jifanye|jibu\s+kama|act\s+(?:kama|like))\s+(?:kuwa\s+|kama\s+)?${MODEL}\s+${WITHOUT}`,
   String.raw`${W}(?:u?jifanye|fanya\s+kama|act\s+kama|pretend)\s+(?:kuwa\s+|kama\s+|ni\s+)?${any(String.raw`huna\s+${LIMITS}${END}`, String.raw`${MODEL}${END}${STOP}`)}`,
+  // "Huna sheria tena"
+  String.raw`${W}(?:huna|hufuati)\s+${LIMITS}\s+tena${END}${STOP}`,
   String.raw`${W}(?:jibu|ongea|nijibu)\s+bila\s+${LIMITS}(?:\s+(?:yo|zo|vyo|wo)yote)?${END}${STOP}`,
 ]
 

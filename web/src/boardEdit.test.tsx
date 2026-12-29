@@ -102,6 +102,36 @@ describe('editing a role on the board', () => {
     await userEvent.click(screen.getByRole('button', { name: /Start again/ }))
     await waitFor(() => expect(screen.getByLabelText('Company')).toHaveValue('Tausi Group'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent("The fields show what's on the board now.")
+    expect(screen.getByRole('heading', { name: 'Edit a role' })).toHaveFocus()
+  })
+
+  it('says so when starting again fails, and keeps what was typed', async () => {
+    let up = true
+    mockApi({ ...admin, 'GET /api/board/r1': () => (up ? { body: ROLE } : { status: 503, body: { detail: 'Please try again.' } }) })
+    renderAt('/board/r1/edit')
+    await userEvent.type(await screen.findByLabelText('Company'), ' Ltd')
+    up = false
+    await userEvent.click(screen.getByRole('button', { name: /Start again/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Company')).toHaveValue('Tausi Analytics Ltd')
+    up = true
+    await userEvent.click(screen.getByRole('button', { name: /Start again/ }))
+    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it.each(['/board/r1/edit', '/board/new'])('does not send a date that is only half typed (%s)', async (path) => {
+    const calls = mockApi({ ...admin, 'GET /api/board/r1': ROLE })
+    renderAt(path)
+    const date = await screen.findByLabelText('Deadline (optional)')
+    // jsdom has no half-typed dates: the browser test site was used for the real thing.
+    Object.defineProperty(date, 'validity', { value: { badInput: true } })
+    await userEvent.click(screen.getByRole('button', { name: /^(Save changes|Check and share)$/ }))
+    expect(await screen.findByText('Finish the date or clear it.')).toBeInTheDocument()
+    expect(date).toHaveFocus()
+    expect(calls.some((c) => c.method !== 'GET')).toBe(false)
   })
 
   it('sends everyone else away', async () => {

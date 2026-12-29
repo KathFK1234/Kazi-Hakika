@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { api, type AdminRole, type BoardRole, type RoleInput } from '../api'
 import { useAuth } from '../auth-context'
@@ -9,7 +9,7 @@ import { LoadFailed } from '../components/LoadFailed'
 import { Loading } from '../components/Loading'
 import { RoleFields } from '../components/RoleFields'
 import { errorMessage, formError, toProblem, type Problem } from '../errors'
-import { ROLE_FIELDS } from '../roleFields'
+import { halfTypedDate, ROLE_FIELDS } from '../roleFields'
 import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
 import { RoleSummary } from './BoardPostPage'
@@ -30,33 +30,62 @@ export function BoardEditPage() {
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ role: AdminRole; message: string } | null>(null)
+  // Goes up when the fields are filled in anew: a date somebody only half typed
+  // is something the browser keeps to itself, so its field has to be a new one.
+  const [filled, setFilled] = useState(0)
+  const [resetting, setResetting] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const newest = useNewest()
 
   const load = useCallback(
     () =>
-      void newest(
+      newest(
         api.boardRole(id),
         (role) => {
           setBefore(fieldsOf(role))
           setForm(fieldsOf(role))
+          setFilled((n) => n + 1)
           setFailed(null)
           setProblem(null)
         },
-        (e) => setFailed(errorMessage(e)),
+        (e) => {
+          setFailed(errorMessage(e))
+          throw e
+        },
+      ).then(
+        () => true,
+        () => false,
       ),
     [id, newest],
   )
   useEffect(() => {
-    if (me?.is_admin) load()
+    if (me?.is_admin) void load()
   }, [me?.is_admin, load])
 
   if (!me?.is_admin) return <Navigate to="/" replace />
 
-  async function submit(event: FormEvent) {
+  async function startAgain() {
+    setNotice(null)
+    setFailed(null)
+    setResetting(true)
+    if (await load()) {
+      setNotice("The fields show what's on the board now. Nothing you typed was saved.")
+      // The fields are above the button, on a phone out of sight.
+      heading.current?.focus()
+    }
+    setResetting(false)
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!form || !before) return
+    setNotice(null)
+    const half = halfTypedDate(event.currentTarget)
+    if (half) return setProblem(half)
     setBusy(true)
     setProblem(null)
+    setFailed(null)
     try {
       setResult(await api.editRole(id, form, before))
     } catch (e) {
@@ -88,12 +117,15 @@ export function BoardEditPage() {
   return (
     <section className="form-page">
       {back}
-      <h1>Edit a role</h1>
-      {failed && !form && <LoadFailed message={failed} onRetry={load} />}
+      <h1 ref={heading} tabIndex={-1}>
+        Edit a role
+      </h1>
+      {notice && <p role="status">{notice}</p>}
+      {failed && !form && <LoadFailed message={failed} onRetry={() => void load()} />}
       {!failed && !form && <Loading />}
       {form && (
         <form onSubmit={submit} noValidate>
-          <RoleFields form={form} onChange={(change) => setForm((f) => f && { ...f, ...change })} problem={problem} />
+          <RoleFields key={filled} form={form} onChange={(change) => setForm((f) => f && { ...f, ...change })} problem={problem} />
           <p className="hint">
             The label comes from the checks. If you change the link or the company, the checks that depend on it run again.
             Roles people saved to their own tracker stay as they are.
@@ -103,9 +135,9 @@ export function BoardEditPage() {
             <ActionButton className="primary" busy={busy}>
               {busy ? 'Saving… (up to 10 seconds)' : 'Save changes'}
             </ActionButton>
-            <button type="button" onClick={load}>
-              Start again from what&apos;s on the board
-            </button>
+            <ActionButton type="button" busy={resetting || busy} onClick={() => void startAgain()}>
+              {resetting ? 'Loading…' : "Start again from what's on the board"}
+            </ActionButton>
           </div>
         </form>
       )}

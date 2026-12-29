@@ -7,7 +7,7 @@ import { CheckList, StatusBadge } from '../components/Checks'
 import { Field, FormError } from '../components/Field'
 import { RoleFields } from '../components/RoleFields'
 import { JobLink } from '../components/JobLink'
-import { orNull, ROLE_FIELDS } from '../roleFields'
+import { halfTypedDate, orNull, ROLE_FIELDS } from '../roleFields'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
@@ -42,8 +42,10 @@ export function BoardPostPage() {
     setForm((f) => ({ ...f, [key]: value }))
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const half = halfTypedDate(event.currentTarget)
+    if (half) return setProblem(half)
     setBusy(true)
     setProblem(null)
     try {

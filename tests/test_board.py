@@ -456,6 +456,93 @@ def test_reports_are_limited_per_person(
     assert other.post(f"/api/board/{role_id}/report", json={"reason": "fake"}).status_code == 201
 
 
+def _about_company(c: TestClient, role_id: str, reason: str = "fake") -> httpx2.Response:
+    body = {"about": "company", "reason": reason, "note": "odd"}
+    return c.post(f"/api/board/{role_id}/report", json=body)
+
+
+def test_company_reports_reach_admins_only_and_change_no_role(
+    board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    poster = _join(board_client, outbox, "regular")
+    _established(owner_engine, "regular")
+    url = "https://www.tausi.co.ke/careers"
+    first = _post(poster, job_url=f"{url}/1").json()["role"]["id"]
+    same = _post(poster, job_url=f"{url}/2", company_name="TAUSI ANALYTICS Ltd.").json()["role"]
+    _post(poster, job_url="https://acme.co.ke/1", company_name="Acme")
+    assert _about_company(poster, first).status_code == 400  # not through your own post
+
+    people = [_join(_second_client(board_client), outbox, f"reporter{i}") for i in range(3)]
+    for person in people:
+        r = _about_company(person, first)
+        assert r.status_code == 201 and "moderator" in r.json()["detail"], r.text
+    # Once per person per company, whichever role it is reported from.
+    again = _about_company(people[0], same["id"], "fee")
+    assert again.status_code == 409 and "this company" in again.json()["detail"]
+    # The role itself can still be reported, by the same person.
+    r = people[0].post(f"/api/board/{first}/report", json={"reason": "fee"})
+    assert r.status_code == 201
+
+    # Three reports about a company hide nothing and are shown to nobody else.
+    assert len(_public(_second_client(board_client))) == 3
+    for viewer in (poster, people[0], _second_client(board_client)):
+        shown = viewer.get(f"/api/board/{first}").json()
+        assert not {k for k in shown if "report" in k} and shown["status"] == "verified"
+    assert people[0].get("/api/admin/queue").status_code == 404
+    done = {"company_key": "tausianalytics", "seen_until": "2100-01-01T00:00:00Z"}
+    assert people[0].post("/api/admin/companies/done", json=done).status_code == 404
+    assert _second_client(board_client).post(
+        "/api/admin/companies/done", json=done
+    ).status_code in (401, 403)
+
+    admin = _join(_second_client(board_client), outbox, "kazimod")
+    _make_admin(owner_engine, "kazimod")
+    queue = admin.get("/api/admin/queue").json()
+    [company] = queue["companies"]
+    assert company["company_name"] == "Tausi Analytics"
+    assert [r["reason"] for r in company["reports"]] == ["fake"] * 3
+    assert {r["id"] for r in company["roles"]} == {first, same["id"]}
+    # A role is there from its first report, and still on the board.
+    assert [(r["id"], r["report_count"]) for r in queue["reported"]] == [(first, 1)]
+
+    assert admin.post(f"/api/admin/board/{first}/hide").status_code == 200
+    queue = admin.get("/api/admin/queue").json()
+    assert [r["id"] for r in queue["companies"][0]["roles"]] == [same["id"]]
+    assert queue["reported"] == []
+
+    # Done clears what the admin saw, and not a report that came after it.
+    done["seen_until"] = company["reports"][1]["created_at"]
+    assert admin.post("/api/admin/companies/done", json=done).status_code == 204
+    [left] = admin.get("/api/admin/queue").json()["companies"]
+    assert [r["created_at"] for r in left["reports"]] == [company["reports"][2]["created_at"]]
+    done["seen_until"] = company["reports"][2]["created_at"]
+    assert admin.post("/api/admin/companies/done", json=done).status_code == 204
+    assert admin.get("/api/admin/queue").json()["companies"] == []
+    with owner_engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM company_reports")).scalar_one() == 0
+
+
+def test_company_reports_need_a_confirmed_email_and_share_the_daily_limit(
+    board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    poster = _join(board_client, outbox, "regular")
+    _established(owner_engine, "regular")
+    role_id = _post(poster).json()["role"]["id"]
+    busy = _join(_second_client(board_client), outbox, "busyreporter")
+    limiter = board_client.app.state.limiter  # type: ignore[attr-defined]
+    me = busy.get("/api/auth/me").json()["id"]
+    for _ in range(REPORTS_PER_USER.count - 1):
+        limiter.hit(REPORTS_PER_USER, me)
+    assert _about_company(busy, role_id).status_code == 201
+    r = busy.post(f"/api/board/{role_id}/report", json={"reason": "fake"})
+    assert r.status_code == 429
+    other = _join(_second_client(board_client), outbox, "unconfirmed")
+    with owner_engine.begin() as c:
+        c.execute(text("UPDATE users SET email_verified_at = NULL WHERE handle = 'unconfirmed'"))
+    assert _about_company(other, role_id).status_code == 403
+    assert _about_company(_second_client(board_client), role_id).status_code in (401, 403)
+
+
 def test_bad_report_reason(board_client: TestClient, outbox: list[EmailMessage]) -> None:
     me = _join(board_client, outbox, "someone")
     r = me.post("/api/board/00000000-0000-0000-0000-000000000000/report", json={"reason": "boring"})

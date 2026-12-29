@@ -285,6 +285,15 @@ def test_notes_never_change_the_verdict(results: list[str]) -> None:
     assert verdict(["note", *results, "note"]) == verdict(results)
 
 
+def test_companies_are_compared_as_names_are() -> None:
+    key = verify.company_key
+    assert key("Tausi Analytics Ltd.") == key(" TAUSI  analytics") == "tausianalytics"
+    # Names nothing is left of stay apart, and are never empty.
+    assert key("\u516c\u53f8") != key("\u5de5\u5382")
+    assert key("The Company") == key("the  company") != ""
+    assert len(key("\u0130" * 200)) <= 200
+
+
 def test_verdict_rules() -> None:
     assert verdict(["pass", "pass"]) == "verified"
     assert verdict(["pass", "warn"]) == "unverified"

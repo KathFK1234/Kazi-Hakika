@@ -280,6 +280,25 @@ class BoardEdit(UUIDPk, Timestamps, Base):
     )
 
 
+class CompanyReport(UUIDPk, Timestamps, Base):
+    """One per user per company, named as on the role it was reported from.
+    Only its reporter and admins see it; it never changes a role."""
+
+    __tablename__ = "company_reports"
+    __table_args__ = (
+        CheckConstraint(_in("reason", REPORT_REASONS), name="reason_valid"),
+        UniqueConstraint("company_key", "reported_by", name="uq_company_reports_key_reporter"),
+    )
+
+    company_key: Mapped[str] = mapped_column(String(200))
+    company_name: Mapped[str] = mapped_column(String(200))
+    reported_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    reason: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str | None] = mapped_column(String(300))
+
+
 class DomainCheck(Timestamps, Base):
     """Cached lookups per registrable domain, kept 7 days."""
 

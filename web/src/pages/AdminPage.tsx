@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { Link, Navigate } from 'react-router'
-import { api, type AdminRole, type ModerationQueue, type NeaStatus } from '../api'
+import { api, type AdminRole, type ModerationQueue, type NeaStatus, type Reported, type ReportedCompany } from '../api'
 import { useAuth } from '../auth-context'
 import { CountsPanel, InvitesPanel } from '../components/AdminLaunch'
 import { WhenKnown } from '../components/WhenKnown'
@@ -65,6 +65,18 @@ export function AdminPage() {
     }
   }
 
+  async function companyDone(company: ReportedCompany) {
+    setError(null)
+    try {
+      await api.companyDone(company.company_key, company.reports.at(-1)?.created_at ?? '')
+      setNotice(`${company.company_name}: reports cleared.`)
+      heading.current?.focus({ preventScroll: true })
+      refresh()
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
+
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
@@ -98,6 +110,8 @@ export function AdminPage() {
       {queue && (
         <>
           <QueueSection title="Waiting for review" roles={queue.pending} actions={['approve', 'hide']} onAct={act} />
+          <QueueSection title="Reported, still on the board" roles={queue.reported} actions={['hide']} onAct={act} />
+          <CompanySection companies={queue.companies} onAct={act} onDone={companyDone} />
           <QueueSection title="Hidden after reports" roles={queue.hidden} actions={['restore', 'hide']} onAct={act} />
           <QueueSection title="Withdrawn by a moderator" roles={queue.withdrawn} actions={['restore']} onAct={act} />
           <QueueSection title="Flagged by the checks" roles={queue.flagged} actions={[]} onAct={act} />
@@ -126,6 +140,74 @@ export function AdminPage() {
 
 const ACTION_LABEL: Record<Action, string> = { approve: 'Approve', hide: 'Withdraw', restore: 'Put back' }
 const DONE: Record<Action, string> = { approve: 'approved', hide: 'withdrawn', restore: 'put back' }
+
+function Reports({ reports }: { reports: Reported[] }) {
+  if (reports.length === 0) return null
+  return (
+    <ul className="reports">
+      {reports.map((r, i) => (
+        <li key={`${i}:${r.created_at}`}>
+          Reported: {r.reason}
+          {r.note ? `: ${r.note}` : ''}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function CompanySection({
+  companies,
+  onAct,
+  onDone,
+}: {
+  companies: ReportedCompany[]
+  onAct: (role: AdminRole, action: Action) => Promise<void>
+  onDone: (company: ReportedCompany) => Promise<void>
+}) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="queue">
+      <h2 id={id}>
+        Reported companies <span className="count">({companies.length})</span>
+      </h2>
+      {companies.length === 0 ? (
+        <p className="muted">Nothing here.</p>
+      ) : (
+        <p className="hint">
+          The company may not be behind these: anyone can post a role under its name. Look at the link first.
+        </p>
+      )}
+      <ul className="role-list">
+        {companies.map((company) => (
+          <li key={company.company_key}>
+            <article className="role-card" aria-label={company.company_name}>
+              <h3 className="role-title">{company.company_name}</h3>
+              <p className="card-company">
+                {company.reports.length} report{company.reports.length === 1 ? '' : 's'} ·{' '}
+                {company.roles.length || 'no'} role{company.roles.length === 1 ? '' : 's'} on the board
+              </p>
+              <Reports reports={company.reports} />
+              {company.roles.map((role) => (
+                <div key={role.id} className="role-actions">
+                  <span>{role.title}</span>
+                  <JobLink url={role.job_url} />
+                  <button type="button" aria-label={`Withdraw ${role.title}`} className="danger" onClick={() => void onAct(role, 'hide')}>
+                    Withdraw
+                  </button>
+                </div>
+              ))}
+              <div className="role-actions">
+                <button type="button" aria-label={`Done with the reports about ${company.company_name}`} onClick={() => void onDone(company)}>
+                  Done
+                </button>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 function QueueSection({
   title,
@@ -162,16 +244,7 @@ function QueueSection({
                   Edited by {role.edited.by ?? 'a moderator who has left'} on {new Date(role.edited.at).toLocaleString()}
                 </p>
               )}
-              {role.reports.length > 0 && (
-                <ul className="reports">
-                  {role.reports.map((r) => (
-                    <li key={r.created_at}>
-                      Reported: {r.reason}
-                      {r.note ? `: ${r.note}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <Reports reports={role.reports} />
               <details className="check-details">
                 <summary>Checks</summary>
                 <CheckList checks={role.checks} notes={role.notes} />

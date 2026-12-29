@@ -45,7 +45,11 @@ export function PrivacyPage() {
             These are public, shown with your handle (never your name or email). The ad text and agency name you paste to
             run the checks are used once and not saved.
           </li>
-          <li>Reports you file about board roles: the reason and your note, seen only by you and the moderators.</li>
+          <li>
+            Reports you file about board roles, or about the company behind one: the reason, your note and, for a company,
+            its name, seen only by you and the moderators. Reports about a company are deleted when a moderator has dealt
+            with them, or 180 days after you send them.
+          </li>
           <li>
             If you are a moderator and edit a role on the board: that it was you, and when, seen only by moderators.
           </li>

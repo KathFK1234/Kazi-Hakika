@@ -160,7 +160,7 @@ describe('withdrawing a role', () => {
     const gone = { ...ROLE, status: 'hidden', withdrawn: true, report_count: 0, reports: [], approved: true, edited: null }
     const calls = mockApi({
       ...admin,
-      'GET /api/admin/queue': { pending: [], hidden: [], withdrawn: [gone], flagged: [] },
+      'GET /api/admin/queue': { pending: [], reported: [], companies: [], hidden: [], withdrawn: [gone], flagged: [] },
       'GET /api/admin/nea': { total: 0, synced_at: null },
       'POST /api/admin/board/r1/restore': { ...gone, status: 'verified', withdrawn: false },
     })

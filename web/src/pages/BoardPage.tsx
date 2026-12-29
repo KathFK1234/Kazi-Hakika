@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, type BoardRole, type ReportReason } from '../api'
+import { api, type BoardRole, type ReportAbout, type ReportReason } from '../api'
 import { useAuth } from '../auth-context'
 import { checkSummary } from '../checks'
 import { CheckList, StatusBadge } from '../components/Checks'
@@ -388,7 +388,7 @@ function RoleCard({ role, signedIn, onWithdrawn }: CardProps) {
       <FormError message={error} />
       {reporting && (
         <ReportForm
-          roleId={role.id}
+          role={role}
           onDone={(text) => {
             setReporting(false)
             setReportClosed(true)
@@ -400,9 +400,11 @@ function RoleCard({ role, signedIn, onWithdrawn }: CardProps) {
   )
 }
 
-function ReportForm({ roleId, onDone }: { roleId: string; onDone: (message: string | null) => void }) {
+function ReportForm({ role, onDone }: { role: BoardRole; onDone: (message: string | null) => void }) {
+  const aboutId = useId()
   const reasonId = useId()
   const noteId = useId()
+  const [about, setAbout] = useState<ReportAbout>('role')
   const [reason, setReason] = useState<ReportReason>('fee')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -413,7 +415,7 @@ function ReportForm({ roleId, onDone }: { roleId: string; onDone: (message: stri
     setBusy(true)
     setError(null)
     try {
-      const result = await api.reportRole(roleId, reason, note.trim() || null)
+      const result = await api.reportRole(role.id, about, reason, note.trim() || null)
       onDone(result.detail)
     } catch (e) {
       setError(errorMessage(e))
@@ -422,10 +424,17 @@ function ReportForm({ roleId, onDone }: { roleId: string; onDone: (message: stri
   }
 
   return (
-    <form className="report-form" onSubmit={submit} aria-label="Report this role">
+    <form className="report-form" onSubmit={submit} aria-label="Report this role or its company">
+      <div className="field">
+        <label htmlFor={aboutId}>What is it about?</label>
+        <select id={aboutId} autoFocus value={about} onChange={(e) => setAbout(e.target.value as ReportAbout)}>
+          <option value="role">This role</option>
+          <option value="company">The company, {role.company_name}</option>
+        </select>
+      </div>
       <div className="field">
         <label htmlFor={reasonId}>What's wrong?</label>
-        <select id={reasonId} autoFocus value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
+        <select id={reasonId} value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
           {REASONS.map((r) => (
             <option key={r.value} value={r.value}>
               {r.label}

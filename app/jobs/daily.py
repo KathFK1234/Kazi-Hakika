@@ -7,10 +7,10 @@ next 3 days (oldest sign-ups first if the email budget runs short), clears
 expired sessions and tokens, deletes accounts still unconfirmed and empty
 30 days after sign-up, looks after the board (re-checks up to 200 links,
 archives roles past their deadline or 60 days old without one, deletes
-archived roles after 180 days), clears expired connections to AI apps and
-registrations nobody uses and day-old records of changes made from the chat, frees
-the handles of accounts deleted 12 months ago, logs counts and exits. No loops, no
-scheduler.
+archived roles and reports about companies after 180 days), clears expired
+connections to AI apps and registrations nobody uses and day-old records of
+changes made from the chat, frees the handles of accounts deleted 12 months
+ago, logs counts and exits. No loops, no scheduler.
 """
 
 import logging
@@ -37,6 +37,7 @@ from app.models import (
     BoardRole,
     CareerMap,
     Checkin,
+    CompanyReport,
     DomainCheck,
     Entry,
     MapSuggestion,
@@ -69,6 +70,7 @@ RECHECK_WORKERS = 4
 RECHECK_AFTER_HOURS = 20
 UNDATED_ROLE_DAYS = 60
 ARCHIVE_PURGE_DAYS = 180
+COMPANY_REPORT_DAYS = 180  # the policy lets the job see only these
 # As /privacy says, and as long as SPEC lets a lookup be reused.
 DOMAIN_CACHE_PURGE_DAYS = 7
 
@@ -91,6 +93,7 @@ class Counts:
     roles_relabelled: int = 0
     roles_archived: int = 0
     roles_purged: int = 0
+    company_reports_purged: int = 0
     domain_cache_purged: int = 0
     oauth_rows_purged: int = 0
     assistant_writes_purged: int = 0
@@ -316,6 +319,7 @@ def purge_unconfirmed_empty_accounts(
                     (MapSuggestion.id, MapSuggestion.user_id),
                     (OAuthGrant.id, OAuthGrant.user_id),
                     (Report.id, Report.reported_by),
+                    (CompanyReport.id, CompanyReport.reported_by),
                     (BoardRole.id, BoardRole.posted_by),
                 )
             )
@@ -418,6 +422,11 @@ def tidy_board(sessions: sessionmaker[Session], today: date, counts: Counts) -> 
         counts.roles_purged = db.execute(
             delete(BoardRole).where(
                 BoardRole.archived_at < now - timedelta(days=ARCHIVE_PURGE_DAYS)
+            )
+        ).rowcount  # type: ignore[attr-defined]
+        counts.company_reports_purged = db.execute(
+            delete(CompanyReport).where(
+                CompanyReport.created_at < now - timedelta(days=COMPANY_REPORT_DAYS)
             )
         ).rowcount  # type: ignore[attr-defined]
         counts.domain_cache_purged = db.execute(

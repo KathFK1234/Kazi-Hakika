@@ -109,17 +109,22 @@ describe('board', () => {
 
     // The focus never goes to the top of the page when what had it goes away.
     await userEvent.click(within(card).getByRole('button', { name: 'Report' }))
-    expect(within(card).getByLabelText("What's wrong?")).toHaveFocus()
+    expect(within(card).getByLabelText('What is it about?')).toHaveFocus()
     await userEvent.click(within(card).getByRole('button', { name: 'Cancel' }))
     expect(within(card).getByRole('button', { name: 'Report' })).toHaveFocus()
     await userEvent.click(within(card).getByRole('button', { name: 'Report' }))
-    const form = within(card).getByRole('form', { name: 'Report this role' })
+    const form = within(card).getByRole('form', { name: 'Report this role or its company' })
     await userEvent.selectOptions(within(form).getByLabelText("What's wrong?"), 'fake')
     await userEvent.type(within(form).getByLabelText(/Anything a moderator/), 'No such company')
     await userEvent.click(within(form).getByRole('button', { name: 'Send report' }))
     expect(await within(card).findByText(/Three reports take a role off/)).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Report' })).toHaveFocus()
-    expect(calls.find((c) => c.path === '/api/board/r1/report')?.body).toEqual({ reason: 'fake', note: 'No such company' })
+    expect(calls.find((c) => c.path === '/api/board/r1/report')?.body).toEqual({ about: 'role', reason: 'fake', note: 'No such company' })
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Report' }))
+    await userEvent.selectOptions(within(card).getByLabelText('What is it about?'), 'The company, Tausi Analytics')
+    await userEvent.click(within(card).getByRole('button', { name: 'Send report' }))
+    await waitFor(() => expect(calls.at(-1)?.body).toEqual({ about: 'company', reason: 'fee', note: null }))
   })
 })
 
@@ -259,7 +264,7 @@ describe('moderation', () => {
     const calls = mockApi({
       'GET /api/meta': META,
       'GET /api/auth/me': { ...ME, is_admin: true },
-      'GET /api/admin/queue': { pending: [pending], hidden: [], withdrawn: [], flagged: [] },
+      'GET /api/admin/queue': { pending: [pending], reported: [], companies: [], hidden: [], withdrawn: [], flagged: [] },
       'GET /api/admin/nea': { total: 0, synced_at: null },
       ...LAUNCH,
       'POST /api/admin/board/p1/approve': { ...pending, approved: true },
@@ -275,6 +280,42 @@ describe('moderation', () => {
   })
 })
 
+it('shows an admin the reported companies, their roles, and clears the reports seen', async () => {
+  const live = { ...role({ id: 'l1', title: 'Live role' }), report_count: 0, reports: [], approved: true, edited: null, withdrawn: false }
+  const filed = (at: string, note: string | null) => ({ reason: 'fake', note, created_at: at })
+  const company = {
+    company_key: 'tausianalytics',
+    company_name: 'Tausi Analytics',
+    reports: [filed('2026-12-29T09:00:00.000001Z', 'No office'), filed('2026-12-29T10:00:00.123456Z', null)],
+    roles: [live],
+  }
+  const first = { ...live, id: 'l2', title: 'Reported once', report_count: 1, reports: [filed('2026-12-29T09:00:00Z', 'Odd')] }
+  const calls = mockApi({
+    'GET /api/meta': META,
+    'GET /api/auth/me': { ...ME, is_admin: true },
+    'GET /api/admin/queue': { pending: [], reported: [first], companies: [company], hidden: [], withdrawn: [], flagged: [] },
+    'GET /api/admin/nea': { total: 0, synced_at: null },
+    ...LAUNCH,
+    'POST /api/admin/companies/done': () => ({ status: 204 }),
+    'POST /api/admin/board/l1/hide': { ...live, status: 'hidden' },
+  })
+  renderAt('/admin')
+  expect(await screen.findByRole('article', { name: 'Reported once' })).toHaveTextContent('Reported: fake: Odd')
+  const card = screen.getByRole('article', { name: 'Tausi Analytics' })
+  expect(card).toHaveTextContent('2 reports · 1 role on the board')
+  expect(card).toHaveTextContent('Reported: fake: No office')
+  await userEvent.click(within(card).getByRole('button', { name: 'Withdraw Live role' }))
+  await answer('Withdraw')
+  expect(await screen.findByText('Live role: withdrawn.')).toBeInTheDocument()
+  expect(calls.some((c) => c.method === 'POST' && c.path === '/api/admin/board/l1/hide')).toBe(true)
+  await userEvent.click(within(card).getByRole('button', { name: 'Done with the reports about Tausi Analytics' }))
+  expect(await screen.findByText('Tausi Analytics: reports cleared.')).toBeInTheDocument()
+  expect(calls.find((c) => c.path === '/api/admin/companies/done')?.body).toEqual({
+    company_key: 'tausianalytics',
+    seen_until: '2026-12-29T10:00:00.123456Z',
+  })
+})
+
 // The admin page's invite and counts panels (Phase 4) load these too.
 const LAUNCH = {
   'GET /api/admin/invites': { items: [], places_left: 50, max_places: 50 },
@@ -285,7 +326,7 @@ describe('the NEA upload', () => {
   const admin = {
     'GET /api/meta': META,
     'GET /api/auth/me': { ...ME, is_admin: true },
-    'GET /api/admin/queue': { pending: [], hidden: [], withdrawn: [], flagged: [] },
+    'GET /api/admin/queue': { pending: [], reported: [], companies: [], hidden: [], withdrawn: [], flagged: [] },
     'GET /api/admin/nea': { total: 3, synced_at: null },
     ...LAUNCH,
   }

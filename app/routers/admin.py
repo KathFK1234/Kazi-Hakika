@@ -14,7 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, delete, func, insert, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -22,7 +22,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.deps import AdminDep, FetcherDep, UserDb, get_limiter
-from app.models import VISIBLE_STATUSES, BoardEdit, BoardRole, Invite, NeaAgency, Report, User
+from app.models import (
+    VISIBLE_STATUSES,
+    BoardEdit,
+    BoardRole,
+    CompanyReport,
+    Invite,
+    NeaAgency,
+    Report,
+    User,
+)
 from app.routers.board import (
     BoardRoleOut,
     RoleFields,
@@ -33,12 +42,13 @@ from app.routers.board import (
 from app.services import invites, metrics
 from app.services.checking import Recheck, is_licensed, look_again
 from app.services.digest import today_eat
-from app.services.verify import Ad, name_key, parse_link, recheck, verdict
+from app.services.verify import Ad, company_key, name_key, parse_link, recheck, verdict
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 QUEUE_LIMIT = 100
+ON_BOARD = (BoardRole.approved_at.is_not(None), BoardRole.status.in_(VISIBLE_STATUSES))
 NEA_MAX_ROWS = 5000
 NEA_MAX_PARTS = 200
 NEA_CHUNK_MAX = 60_000  # characters per upload; the page splits bigger files
@@ -85,11 +95,30 @@ class RoleEdited(BaseModel):
     message: str
 
 
+class ReportedCompany(BaseModel):
+    company_key: str
+    company_name: str
+    reports: list[ReportOut]
+    # On the board now, under a name that compares the same.
+    roles: list[AdminRoleOut]
+
+
 class Queue(BaseModel):
     pending: list[AdminRoleOut]
+    # Still on the board, with one or two reports.
+    reported: list[AdminRoleOut]
+    companies: list[ReportedCompany]
     hidden: list[AdminRoleOut]  # by three reports
     withdrawn: list[AdminRoleOut]  # by a moderator
     flagged: list[AdminRoleOut]
+
+
+class CompanyDone(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company_key: str = Field(min_length=1, max_length=200)
+    # The newest report the admin was shown: a later one stays.
+    seen_until: datetime
 
 
 class NeaUpload(BaseModel):
@@ -171,6 +200,42 @@ def _roles(db: Session, admin: uuid.UUID, *where: ColumnElement[bool]) -> list[A
     ]
 
 
+def _companies(db: Session, admin: uuid.UUID) -> list[ReportedCompany]:
+    keys = (
+        select(CompanyReport.company_key)
+        .group_by(CompanyReport.company_key)
+        .order_by(func.min(CompanyReport.created_at), CompanyReport.company_key)
+        .limit(QUEUE_LIMIT)
+    )
+    reports: dict[str, list[CompanyReport]] = {key: [] for key in db.scalars(keys)}
+    if not reports:
+        return []
+    for report in db.scalars(
+        select(CompanyReport)
+        .where(CompanyReport.company_key.in_(reports))
+        .order_by(CompanyReport.created_at, CompanyReport.id)
+    ):
+        reports[report.company_key].append(report)
+    # Names are compared in Python, so every live one is read, without its role.
+    live = db.execute(select(BoardRole.id, BoardRole.company_name).where(*ON_BOARD)).all()
+    ids = [role_id for role_id, name in live if company_key(name) in reports]
+    roles: dict[str, list[AdminRoleOut]] = defaultdict(list)
+    for role in _roles(db, admin, BoardRole.id.in_(ids)) if ids else []:
+        roles[company_key(role.company_name)].append(role)
+    return [
+        ReportedCompany(
+            company_key=key,
+            company_name=filed[-1].company_name,
+            reports=[
+                ReportOut(reason=r.reason, note=r.note, created_at=r.created_at) for r in filed
+            ],
+            roles=roles[key],
+        )
+        for key, filed in reports.items()
+        if filed  # none left if another admin cleared them in between
+    ]
+
+
 @router.get("/queue")
 def queue(auth: AdminDep, db: UserDb) -> Queue:
     return Queue(
@@ -180,6 +245,8 @@ def queue(auth: AdminDep, db: UserDb) -> Queue:
             BoardRole.approved_at.is_(None),
             BoardRole.status.in_(VISIBLE_STATUSES),
         ),
+        reported=_roles(db, auth.user_id, *ON_BOARD, BoardRole.report_count > 0),
+        companies=_companies(db, auth.user_id),
         hidden=_roles(
             db, auth.user_id, BoardRole.status == "hidden", BoardRole.withdrawn_at.is_(None)
         ),
@@ -324,6 +391,19 @@ def _edit_message(role: AdminRoleOut, label: str, again: Recheck | None) -> str:
         return f"{said} They flagged it as a likely scam, so it's off the board."
     where = "" if role.approved else " It waits for approval on the Moderation page."
     return f"{said} Its label is now {role.status.capitalize()}.{where}"
+
+
+@router.post("/companies/done", status_code=status.HTTP_204_NO_CONTENT)
+def company_done(body: CompanyDone, auth: AdminDep, db: UserDb) -> Response:
+    """Its reports have been dealt with. Its roles stay as they are."""
+    db.execute(
+        delete(CompanyReport).where(
+            CompanyReport.company_key == body.company_key,
+            CompanyReport.created_at <= body.seen_until,
+        )
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def parse_nea_csv(content: str) -> list[tuple[str, str]]:

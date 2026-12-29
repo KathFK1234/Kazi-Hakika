@@ -19,6 +19,7 @@ from app.models import (
     BoardRole,
     CareerMap,
     Checkin,
+    CompanyReport,
     Entry,
     MapSnapshot,
     MapSuggestion,
@@ -141,6 +142,11 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
         select(BoardEdit.board_role_id, BoardEdit.created_at)
         .where(BoardEdit.edited_by == auth.user_id)
         .order_by(BoardEdit.created_at)
+    ).all()
+    company_reports = user_db.scalars(
+        select(CompanyReport)
+        .where(CompanyReport.reported_by == auth.user_id)
+        .order_by(CompanyReport.created_at)
     ).all()
     checkins = user_db.scalars(
         select(Checkin).where(Checkin.user_id == auth.user_id).order_by(Checkin.on_date)
@@ -294,6 +300,15 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
         # As a moderator: which roles on the board they edited, and when.
         "board_edits": [
             {"board_role_id": str(e.board_role_id), "at": e.created_at.isoformat()} for e in edits
+        ],
+        "company_reports": [
+            {
+                "company_name": c.company_name,
+                "reason": c.reason,
+                "note": c.note,
+                "created_at": c.created_at.isoformat(),
+            }
+            for c in company_reports
         ],
     }
 

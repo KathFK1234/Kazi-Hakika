@@ -183,6 +183,40 @@ def test_reports_are_seen_by_the_reporter_and_admins_only(
             )
 
 
+FILE_COMPANY = (
+    "INSERT INTO company_reports (company_key, company_name, reported_by, reason) "
+    "VALUES ('acme', 'Acme', :u, 'fee') RETURNING id"
+)
+
+
+def test_company_reports_are_the_reporters_and_admins_only(
+    owner_engine: Engine, app_sessions: sessionmaker[Session]
+) -> None:
+    poster, reporter, other = (make_user(owner_engine) for _ in range(3))
+    make_board_role(owner_engine, poster)
+    admin = make_user(owner_engine, admin=True, verified=True)
+    unconfirmed_admin = make_user(owner_engine, admin=True)
+    _scalar(app_sessions, reporter, FILE_COMPANY, {"u": reporter}, commit=True)
+    count = "SELECT count(*) FROM company_reports"
+    seen = [_scalar(app_sessions, u, count) for u in (reporter, admin)]
+    assert seen == [1, 1]
+    for nobody in (poster, other, unconfirmed_admin, None):
+        assert _scalar(app_sessions, nobody, count) == 0
+    # In someone else's name. Without RETURNING, which the read policy would refuse.
+    with app_sessions() as s:
+        set_session_user(s, other)
+        with pytest.raises(DBAPIError, match="row-level security"):
+            s.execute(text(FILE_COMPANY.removesuffix(" RETURNING id")), {"u": reporter})
+    with pytest.raises(DBAPIError, match="uq_company_reports_key_reporter"):
+        _scalar(app_sessions, reporter, FILE_COMPANY, {"u": reporter})
+    with pytest.raises(DBAPIError, match="permission denied"):
+        _scalar(app_sessions, admin, "UPDATE company_reports SET reason = 'fake' RETURNING 1")
+    clear = "DELETE FROM company_reports RETURNING 1"
+    assert _scalar(app_sessions, reporter, clear, commit=True) is None
+    assert _scalar(app_sessions, None, clear, job=True, commit=True) is None  # not 180 days old
+    assert _scalar(app_sessions, admin, clear, commit=True) == 1
+
+
 def test_only_admins_change_the_nea_list(
     owner_engine: Engine, app_sessions: sessionmaker[Session]
 ) -> None:

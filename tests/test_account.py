@@ -168,6 +168,21 @@ def test_export_includes_board_posts_and_reports(
     assert [(r["board_role_id"], r["reason"]) for r in data["reports"]] == [(reported, "fee")]
 
 
+def test_company_reports_are_exported_and_go_with_the_account(
+    client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    me = signed_in(client, outbox, "reporter")
+    _, reported = _post_and_report(me, owner_engine)
+    body = {"about": "company", "reason": "fake", "note": "No office"}
+    assert me.post(f"/api/board/{reported}/report", json=body).status_code == 201
+    [mine] = me.get("/api/account/export").json()["company_reports"]
+    assert (mine["company_name"], mine["reason"], mine["note"]) == ("Acme", "fake", "No office")
+    r = me.request("DELETE", "/api/account", json={"confirm_handle": "reporter"})
+    assert r.status_code == 204
+    with owner_engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM company_reports")).scalar_one() == 0
+
+
 def test_deleted_users_posts_stay_up_as_deleted_user_unless_removed(
     client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
 ) -> None:

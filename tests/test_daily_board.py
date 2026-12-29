@@ -197,6 +197,24 @@ def test_archived_roles_are_deleted_after_180_days(
     assert _row(owner_engine, old) is None and _row(owner_engine, recent) is not None
 
 
+def test_company_reports_are_deleted_after_180_days(
+    owner_engine: Engine, app_sessions: sessionmaker[Session], settings: Settings
+) -> None:
+    with owner_engine.begin() as c:
+        for key, days in (("old", 181), ("recent", 179)):
+            c.execute(
+                text(
+                    "INSERT INTO company_reports (company_key, company_name, reported_by, reason, "
+                    "created_at) VALUES (:k, :k, :u, 'fake', now() - make_interval(days => :d))"
+                ),
+                {"k": key, "u": make_user(owner_engine), "d": days},
+            )
+    assert _run(app_sessions, settings, fetcher_answering(200)).company_reports_purged == 1
+    with owner_engine.connect() as c:
+        left = c.execute(text("SELECT company_key FROM company_reports")).scalars().all()
+    assert left == ["recent"]
+
+
 def test_users_cannot_act_as_the_job(
     owner_engine: Engine, app_sessions: sessionmaker[Session]
 ) -> None:

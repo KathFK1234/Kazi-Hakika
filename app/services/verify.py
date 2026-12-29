@@ -184,6 +184,12 @@ def name_key(name: str) -> str:
     return "".join(w for w in _words(name) if w not in LEGAL_WORDS)
 
 
+def company_key(name: str) -> str:
+    """As name_key; a name it leaves nothing of (another alphabet, or only
+    legal words) is compared as written, so two such names stay apart."""
+    return (name_key(name) or " ".join(name.lower().split()))[:200]
+
+
 def _company_forms(company: str) -> set[str]:
     named = [w for w in _words(company) if w not in LEGAL_WORDS]
     core = [w for w in named if w not in COMPANY_FILLER] or named

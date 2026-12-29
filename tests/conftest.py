@@ -36,6 +36,7 @@ TABLES = (
     "entries",
     "checkins",
     "reports",
+    "company_reports",
     "stage_events",
     "applications",
     "board_roles",

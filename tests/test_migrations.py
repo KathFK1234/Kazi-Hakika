@@ -61,6 +61,7 @@ def test_upgrade_downgrade_upgrade(scratch_db: str) -> None:
             "assistant_writes",
             "board_edits",
             "checkins",
+            "company_reports",
             "entries",
             "handle_blocks",
             "invites",

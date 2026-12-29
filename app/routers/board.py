@@ -26,7 +26,7 @@ from app.deps import (
     get_limiter,
     optional_auth,
 )
-from app.models import VISIBLE_STATUSES, Application, BoardRole, Report, User
+from app.models import VISIBLE_STATUSES, Application, BoardRole, CompanyReport, Report, User
 from app.routers.applications import ApplicationDetail, add_application, detail, one_at_a_time
 from app.services import metrics
 from app.services.checking import run_checks
@@ -34,7 +34,7 @@ from app.services.digest import today_eat
 from app.services.handles import is_placeholder
 from app.services.lookups import Fetcher
 from app.services.ratelimit import Limit, RateLimiter
-from app.services.verify import Ad, parse_link
+from app.services.verify import Ad, company_key, parse_link
 
 router = APIRouter(prefix="/api/board", tags=["board"])
 
@@ -155,6 +155,7 @@ class ReportIn(BaseModel):
 
     reason: Reason
     note: str | None = Field(default=None, max_length=300)
+    about: Literal["role", "company"] = "role"
 
     _note = field_validator("note", mode="before")(_blank_to_none)
 
@@ -507,14 +508,23 @@ def report_role(
             status.HTTP_400_BAD_REQUEST,
             detail="You can't report your own post. You can delete it instead.",
         )
-    db.add(Report(board_role_id=role.id, reported_by=auth.user_id, **body.model_dump()))
+    about_company = body.about == "company"
+    filed = {"reported_by": auth.user_id, "reason": body.reason, "note": body.note}
+    if about_company:
+        name = role.company_name
+        db.add(CompanyReport(company_key=company_key(name), company_name=name, **filed))
+    else:
+        db.add(Report(board_role_id=role.id, **filed))
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="You've already reported this role. Thank you."
+            status.HTTP_409_CONFLICT,
+            detail=f"You've already reported this {body.about}. Thank you.",
         ) from None
+    if about_company:
+        return {"detail": "Thank you. A moderator will look at this company."}
     return {
         "detail": "Thank you. Three reports take a role off the board until a moderator checks it."
     }

@@ -31,7 +31,7 @@ function open(path: string, signedIn: boolean, meta: () => unknown) {
     'GET /api/meta': meta as () => { status?: number; body?: unknown },
     'GET /api/auth/me': () => (signedIn ? { body: { ...ME, is_admin: true } } : { status: 401, body: { detail: 'Please sign in.' } }),
     'GET /api/connections': [],
-    'GET /api/admin/queue': { pending: [], hidden: [], withdrawn: [], flagged: [] },
+    'GET /api/admin/queue': { pending: [], reported: [], companies: [], hidden: [], withdrawn: [], flagged: [] },
     'GET /api/admin/nea': { total: 0, synced_at: null },
     'GET /api/admin/invites': { items: [], places_left: 50, max_places: 50 },
     'GET /api/admin/counts': () => ({ body: [] }),

@@ -117,6 +117,7 @@ export type BoardPostInput = RoleInput & {
   agency_name: string | null
 }
 export type PostResult = { role: BoardRole; message: string; lookups_paused: boolean; paused_reason?: 'limit' | 'busy' | null }
+export type ReportAbout = 'role' | 'company'
 export type ReportReason = 'fee' | 'fake' | 'expired' | 'duplicate' | 'other'
 
 export type CheckInput = { url: string | null; text: string; company: string; agency: string | null }
@@ -128,7 +129,9 @@ export type AdminRole = BoardRole & {
   approved: boolean
   edited: { by: string | null; at: string } | null
 }
-export type ModerationQueue = { pending: AdminRole[]; hidden: AdminRole[]; withdrawn: AdminRole[]; flagged: AdminRole[] }
+export type Reported = AdminRole['reports'][number]
+export type ReportedCompany = { company_key: string; company_name: string; reports: Reported[]; roles: AdminRole[] }
+export type ModerationQueue = { pending: AdminRole[]; reported: AdminRole[]; companies: ReportedCompany[]; hidden: AdminRole[]; withdrawn: AdminRole[]; flagged: AdminRole[] }
 export type NeaStatus = { total: number; synced_at: string | null }
 
 export type Invite = { id: string; max_uses: number; used_count: number; expires_at: string }
@@ -421,8 +424,8 @@ export const api = {
   deletePost: (id: string) => request<void>('DELETE', `/api/board/${encodeURIComponent(id)}`),
   saveRole: (id: string) =>
     request<ApplicationDetail>('POST', `/api/board/${encodeURIComponent(id)}/save`),
-  reportRole: (id: string, reason: ReportReason, note: string | null) =>
-    request<{ detail: string }>('POST', `/api/board/${encodeURIComponent(id)}/report`, { reason, note }),
+  reportRole: (id: string, about: ReportAbout, reason: ReportReason, note: string | null) =>
+    request<{ detail: string }>('POST', `/api/board/${encodeURIComponent(id)}/report`, { about, reason, note }),
   checkJob: (input: CheckInput) => request<CheckerResult>('POST', '/api/check', input),
 
   dira: () => getJson<DiraOverview>('/api/dira'),
@@ -463,6 +466,8 @@ export const api = {
   boardRole: (id: string) => getJson<BoardRole>(`/api/board/${encodeURIComponent(id)}`),
   editRole: (id: string, role: RoleInput, before: RoleInput) =>
     request<{ role: AdminRole; message: string }>('PATCH', `/api/admin/board/${encodeURIComponent(id)}`, { ...role, before }),
+  companyDone: (company_key: string, seen_until: string) =>
+    request<void>('POST', '/api/admin/companies/done', { company_key, seen_until }),
   moderationQueue: () => getJson<ModerationQueue>('/api/admin/queue'),
   moderate: (id: string, action: 'approve' | 'hide' | 'restore') =>
     request<AdminRole>('POST', `/api/admin/board/${encodeURIComponent(id)}/${action}`),

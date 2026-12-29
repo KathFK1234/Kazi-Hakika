@@ -74,6 +74,24 @@ describe.concurrent('the chat on /ask', () => {
     })
   })
 
+  it('has the tools ready before a question, and asks which there are only once', async () => {
+    const asked: string[] = []
+    const before = (tab: BrowserContext) => {
+      tab.on('request', (r) => {
+        if (r.url() === `${SITE}${TOOLS}`) asked.push((r.postDataJSON() as { method: string }).method)
+      })
+      return Promise.resolve()
+    }
+    await visit({ before }, async ({ page, outside }) => {
+      await vi.waitFor(() => expect(asked).toEqual(['server/discover', 'tools/list']), 5000)
+      expect(outside).toEqual([])
+      await page.getByRole('textbox').click()
+      await ask(page, 'Which roles are open now?')
+      await ask(page, 'Any pilot jobs?')
+      expect(asked.slice(2)).toEqual(['tools/call', 'tools/call'])
+    })
+  })
+
   it('says so when nothing on the board matches', async () => {
     await visit({}, async ({ page }) => {
       await ask(page, 'Any pilot jobs?')

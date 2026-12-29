@@ -8,7 +8,7 @@ export const NOT_THEIR_LINK =
   "That address wasn't typed by the person or found on the board, so it wasn't opened. Check the ad's text " +
   'without it, or ask them to paste the link themselves.'
 
-export const boardTools = () => siteTools(ENDPOINT)
+export const boardTools = () => ready(siteTools(ENDPOINT))
 
 /** The tracker's too, for the person whose sign-in has this token. `refused`
  *  hears that the server no longer takes it. */
@@ -71,6 +71,63 @@ function siteTools(endpoint: string, send?: Send): ToolSource {
   return {
     listTools: async (options) => (await connected()).listTools(options),
     callTool: async (name, args, options) => (await connected()).callTool(name, args, options),
+  }
+}
+
+/** `warmUp` gets the tools ready before the first question. */
+export type SiteTools = ToolSource & { warmUp?: () => void }
+
+/**
+ * The same tools, whose list is read once for the page's life, if wanted ahead
+ * of any question. Loading the MCP client and the list would otherwise hold up
+ * the first question by over a second, and the list each one after it. After
+ * any failure the list is asked for again: the server may have changed.
+ */
+function ready(tools: ToolSource): SiteTools {
+  let list: ReturnType<ToolSource['listTools']> | null = null
+  let warmed = false
+  // True until a question waits for the list.
+  let warming = false
+
+  // Without the signal of the question that asked: stopping one must not take
+  // the list from the next. AI Connect itself stops waiting for it at once.
+  function listed() {
+    if (list) return list
+    const asked = tools.listTools()
+    list = asked
+    asked.catch(() => {
+      if (list === asked) list = null
+    })
+    return asked
+  }
+
+  return {
+    warmUp() {
+      if (warmed) return
+      warmed = warming = true
+      const done = () => {
+        warming = false
+      }
+      listed().then(done, done) // if it failed, the first question asks again
+    },
+    async listTools() {
+      const early = warming
+      warming = false
+      try {
+        return await listed()
+      } catch (error) {
+        if (!early) throw error
+        return listed()
+      }
+    },
+    async callTool(name, args, options) {
+      try {
+        return await tools.callTool(name, args, options)
+      } catch (error) {
+        list = null
+        throw error
+      }
+    },
   }
 }
 

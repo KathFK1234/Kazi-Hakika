@@ -196,6 +196,20 @@ def test_answers_are_json_with_the_notice_as_a_field(page: Page, owner_engine: E
     assert page.call("check_job", text=GOOD_TEXT)["notice"] == tools.NOTICE
 
 
+def test_a_found_role_holds_what_an_answer_needs_and_no_more(
+    page: Page, owner_engine: Engine
+) -> None:
+    """The visitor's AI reads all of it first."""
+    make_board_role(owner_engine, None, url="https://acme.co.ke/jobs/1")
+    found = page.call("search_board")
+    assert set(found) == {"notice", "today", "roles", "total", "next_offset"}
+    kept = {"title", "company_name", "job_url", "location", "remote", "deadline", "status"}
+    kept |= {"notes", "confirmed_by_moderator", "checks"}
+    assert set(found["roles"][0]) == kept
+    # The chat on the tracker still gets all of it.
+    assert assistant.PRIVATE_TOOLS["search_board"].run is assistant._search
+
+
 def test_every_answer_says_which_day_it_is_in_kenya(
     page: Page, monkeypatch: pytest.MonkeyPatch
 ) -> None:

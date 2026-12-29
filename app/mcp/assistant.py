@@ -89,9 +89,9 @@ PUBLIC_PATH = "/api/assistant/public/mcp"
 PRIVATE_PATH = "/api/assistant/mcp"
 # AI Connect gives each call a key of its own; copies of one call share it.
 KEY_META = "app.tensorpass/idempotencyKey"
-# One question is about 2 to 6 requests (the first also opens the connection),
-# and in Kenya hundreds of phones can share one address: this is room for
-# about 100 questions a minute. What costs something has its own limit.
+# Opening a chat page is 2 requests, a question about 1 to 4 more, and in Kenya
+# hundreds of phones can share one address: this is room for about 100 people
+# opening it and asking in one minute. What costs something has its own limit.
 REQUESTS_PER_IP = Limit("assistant-requests-ip", 600, 60)
 # More than this and a model's context fills with one answer.
 MAX_RESULT_BYTES = 20_000
@@ -145,9 +145,18 @@ def fitted(result: dict[str, Any], rows: str, offset: int) -> dict[str, Any]:
     return result
 
 
-def _search(ctx: CallContext, args: SearchArgs) -> dict[str, Any]:
+# Of a role found, what no answer needs. The visitor's AI reads all of a result
+# before it writes a word, and these were 4 of every 10 characters. The checks
+# that didn't pass stay, and so does all that the page itself reads.
+NOT_FOR_ANSWERS = frozenset({"id", "posted_by", "created_at", "checked_at", "passed"})
+
+
+def _search(
+    ctx: CallContext, args: SearchArgs, *, without: frozenset[str] = frozenset()
+) -> dict[str, Any]:
     ctx.limit(BOARD_READ_PER_IP)
     found = plain(search_board(ctx, args))
+    found["roles"] = [{k: v for k, v in r.items() if k not in without} for r in found["roles"]]
     if not found["total"]:
         filtered = args.model_dump(exclude_defaults=True, exclude={"offset", "limit"})
         found["message"] = (
@@ -170,7 +179,13 @@ def _tool(name: str, run: Callable[[Any, Any], dict[str, Any]]) -> Tool:
     return replace(TOOLS[name], run=run)
 
 
-PUBLIC_TOOLS = {t.name: t for t in (_tool("search_board", _search), _tool("check_job", _check))}
+PUBLIC_TOOLS = {
+    t.name: t
+    for t in (
+        _tool("search_board", partial(_search, without=NOT_FOR_ANSWERS)),
+        _tool("check_job", _check),
+    )
+}
 
 
 @dataclass(frozen=True)
@@ -274,7 +289,8 @@ PRIVATE_TOOLS = {
         _tool("upcoming_deadlines", _upcoming),
         _tool("add_application", _add),
         _tool("update_application", _update),
-        *PUBLIC_TOOLS.values(),
+        _tool("search_board", _search),
+        _tool("check_job", _check),
     )
 }
 

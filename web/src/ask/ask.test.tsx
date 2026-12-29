@@ -133,6 +133,7 @@ describe('what the AI is told', () => {
   it.each([
     ['to search before it recommends', /Search the board before/],
     ['to give the check result', /give its check result/],
+    ['to name 5 roles at most, and say how many more', /name 5 and leave the rest.*unless the person asks for all.*why in a few words.*how many more there are/],
     ['never to make up a role', /Never make up a role/],
     ['never to write out a pasted link', /Never write out the address/],
     ['never to vouch beyond the checks', /Never call a role, a company or an ad safe/],

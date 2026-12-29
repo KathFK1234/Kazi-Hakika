@@ -49,6 +49,8 @@ Changed after the run:
 
 The link guard is as strict as before. The fix has been tried only with a scripted AI, which writes what the test tells it to. That shows that answers with our two addresses are shown and answers with made-up ones are still stopped. It doesn't show what a real model will write.
 
+The instructions and the board's results changed again later that day, to make answers shorter and quicker: at most 5 roles in a list, and fewer details for each. This run says nothing about those either.
+
 ## Gemini 3.5 Flash-Lite: not completed
 
 `google/gemini-3.5-flash-lite`, 11:20 UTC, the same version. It stopped after 5 answers because the credit ran out (error 402), at a cost of $0.0079. Those 5 passed. That is not a score, and it can't be compared with the run above.

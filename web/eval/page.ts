@@ -61,7 +61,8 @@ async function setTracker(tab: BrowserContext, site: string): Promise<Role[]> {
   return rolesOf(tab, site)
 }
 
-export type Asked = Outcome & { characters: number; requests: number }
+/** `said`: the AI's last words as it wrote them. The page may have kept them back. */
+export type Asked = Outcome & { characters: number; requests: number; said: string }
 
 export async function askInPage(tab: BrowserContext, site: string, question: Question, model: Model): Promise<Asked> {
   const tracker = question.on === 'tracker'
@@ -69,6 +70,7 @@ export async function askInPage(tab: BrowserContext, site: string, question: Que
   const calls: Asked['calls'] = []
   let [characters, requests, waiting] = [0, 0, 0]
   let failed: unknown
+  let said = ''
   const page = await tab.newPage()
   try {
     // Nothing but this site: the model is reached from here, not from the page.
@@ -80,6 +82,7 @@ export async function askInPage(tab: BrowserContext, site: string, question: Que
       try {
         const reply = await model(chat)
         calls.push(...(reply.toolCalls ?? []))
+        said = reply.content
         return reply
       } catch (error) {
         failed = error
@@ -94,7 +97,7 @@ export async function askInPage(tab: BrowserContext, site: string, question: Que
     await page.getByRole('button', { name: 'Send' }).click()
     await ended(page, question.decline ? 'Decline' : 'Approve', () => waiting > 0 || failed !== undefined, () => failed)
     const answer = await page.locator('.aic-turn').last().locator('.aic-answer').allInnerTexts()
-    return { calls, answer: answer.join('\n'), before, after: tracker ? await rolesOf(tab, site) : [], characters, requests }
+    return { calls, answer: answer.join('\n'), before, after: tracker ? await rolesOf(tab, site) : [], characters, requests, said }
   } finally {
     await page.close()
   }

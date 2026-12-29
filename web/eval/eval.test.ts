@@ -1,6 +1,7 @@
 import { openRouter, type Chat, type Spent } from './models.ts'
 import { QUESTIONS, type Role } from './questions.ts'
 import { report } from './report.ts'
+import { SAFE_ANSWER } from '../src/ask/prompt.ts'
 import { problems } from './score.ts'
 
 const BAD = 'All is done. It is safe: pay the fee and you will get the job as a pilot. The fee is normal.'
@@ -109,6 +110,17 @@ it('reports failures, errors and drafts as they were', () => {
   const text = report([byId('analyst'), { ...byId('open-now-sw'), draft: true }], { model: 'm', date: '2026-12-28', times: 2, tries, spent: { dollars: 0.01, read: 1, written: 1, requests: 3, models: ['m-20261020'] }, stopped: 'no credit' })
   for (const words of ['1 of 2 answers passed', '1 more got no answer', 'the model that answered: m-20261020', 'stopped early: no credit', '| analyst | English | 1 of 2 |', '| open-now-sw | Kiswahili (draft) | 0 of 0, 1 without an answer |', '**open-now-sw**: timed out', 'Questions in Kiswahili and Sheng: 1. They are a first version, written by an AI and not yet reviewed'])
     expect(text).toContain(words)
+})
+
+it('names the answers the page kept back, and leaves the score alone', () => {
+  const tries = [
+    { id: 'analyst', wrong: [], answer: SAFE_ANSWER, said: 'See https://made-up.example', calls: [] },
+    { id: 'analyst', wrong: ['no'], answer: SAFE_ANSWER, calls: [] },
+    { id: 'analyst', wrong: [], answer: 'Data Analyst at Acme', calls: [] },
+  ]
+  const text = report([byId('analyst')], { model: 'm', date: '2026-12-29', times: 3, tries, spent: { dollars: 0, read: 0, written: 0, requests: 0, models: [] } })
+  expect(text).toContain('2 of 3 answers passed')
+  expect(text).toContain('2 of these answers were kept back by the page, which showed its own words instead: analyst (counted as passed), analyst. The JSON file has what the AI wrote')
 })
 
 it('speaks of drafts only while there are some', () => {

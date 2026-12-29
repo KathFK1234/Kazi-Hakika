@@ -66,7 +66,7 @@ try {
         try {
           const asked = await askInPage(tab, values.site, question, real ?? scripted(question))
           characters += asked.characters
-          Object.assign(done, { wrong: problems(question, asked), answer: asked.answer, calls: asked.calls })
+          Object.assign(done, { wrong: problems(question, asked), answer: asked.answer, said: asked.said, calls: asked.calls })
         } catch (error) {
           done.error = error instanceof Error ? error.message.split('\n')[0] : String(error)
           // No money or no such key: every other question would fail the same way.

@@ -73,7 +73,7 @@ function Verdict({ checked }: { checked: Checked }) {
       {checked.lookups_paused && <p className="hint">{pausedText(checked.paused_reason)}</p>}
       <details className="check-details">
         <summary>Our checks: {checkSummary(checked.checks)}</summary>
-        <CheckList checks={checked.checks} />
+        <CheckList checks={checked.checks} notes={checked.notes} />
       </details>
       <p className="hint">Automatic checks, not a guarantee.</p>
     </section>

@@ -585,6 +585,7 @@ def test_search_board_shows_only_what_everyone_sees(
     found = ai.call("search_board")
     assert [r["title"] for r in found["roles"]] == ["Public"]
     assert found["roles"][0]["posted_by"] == "wanjiru"
+    assert found["roles"][0]["notes"] == ["Location not given"]
     assert ai.call("search_board", query="nothing like it")["total"] == 0
     assert ai.call("search_board", verified_only=True, limit=1)["total"] == 1
 

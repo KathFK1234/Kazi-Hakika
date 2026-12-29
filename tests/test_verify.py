@@ -258,6 +258,33 @@ def test_no_text_skips_the_text_checks() -> None:
 # --- verdicts and the fixture --------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("text", "noted"),
+    [
+        ("Send your CV and cover letter to hr@tausi.co.ke by Friday.", True),
+        ("How to apply\nEmail careers@tausi.co.ke", True),
+        ("Applications: jobs@tausi.co.ke. Questions: info@tausi.co.ke", True),
+        ("Apply on our careers page. Questions: hr@tausi.co.ke", False),
+        ("We do not take applications at info@tausi.co.ke", False),
+        ("Write to info@tausi.co.ke for more.", False),
+        ("Send your CV to tausi.jobs@gmail.com", False),
+        ("Send your CV to hr@tausi.co.ke or tausi.jobs@gmail.com", False),
+    ],
+)
+def test_applying_by_company_email_is_a_note(text: str, noted: bool) -> None:
+    checks = evaluate(Ad("https://tausi.co.ke/jobs/1", text, "Tausi"), OLD, TODAY, frozenset({"x"}))
+    assert [c.label for c in checks if c.result == "note"] == ["Apply by email"] * noted
+    # Never the label's business: only a personal address takes "verified" away.
+    label = verdict(c.result for c in checks)
+    assert label == ("unverified" if "gmail" in text else "verified")
+    assert label == verdict(c.result for c in checks if c.result != "note")
+
+
+@pytest.mark.parametrize("results", [[], ["pass"], ["pass", "warn"], ["skip"], ["pass", "flag"]])
+def test_notes_never_change_the_verdict(results: list[str]) -> None:
+    assert verdict(["note", *results, "note"]) == verdict(results)
+
+
 def test_verdict_rules() -> None:
     assert verdict(["pass", "pass"]) == "verified"
     assert verdict(["pass", "warn"]) == "unverified"

@@ -362,6 +362,29 @@ def test_filters(
     assert "Unverified" not in titles("?verified_only=true")
 
 
+def test_notes_are_beside_the_checks_and_not_in_the_label(
+    board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    me = _join(board_client, outbox, "regular")
+    _established(owner_engine, "regular")
+    by_email = f"Send your CV to hr@tausi.co.ke. {SENTINEL}"
+    url = "https://www.tausi.co.ke/careers"
+    noted = _post(me, job_url=f"{url}/1", location=None, ad_text=by_email).json()["role"]
+    assert noted["notes"] == ["Location not given", "Apply by email"]
+    assert noted["status"] == "verified"
+    assert "note" not in {c["result"] for c in noted["checks"]}
+    remote = _post(me, job_url=f"{url}/2", location=None, remote=True).json()["role"]
+    assert remote["notes"] == []
+    assert _post(me, job_url=f"{url}/3").json()["role"]["notes"] == []
+    # A role from before the notes, with nothing stored about them.
+    with owner_engine.begin() as c:
+        c.execute(text("UPDATE board_roles SET checks = '[]' WHERE id = :r"), {"r": noted["id"]})
+    assert me.get(f"/api/board/{noted['id']}").json()["notes"] == ["Location not given"]
+
+    checked = me.post("/api/check", json={"text": by_email, "company": "Tausi"}).json()
+    assert checked["notes"] == ["Apply by email"]
+
+
 def test_save_to_tracker(
     board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
 ) -> None:

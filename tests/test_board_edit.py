@@ -160,6 +160,15 @@ def test_what_only_the_ads_text_could_answer_again_says_so(admin: TestClient) ->
     assert (contact["result"], contact["detail"]) == ("skip", NOT_AGAIN)
 
 
+def test_a_note_outlives_an_edit_and_a_given_location_ends_its_own(admin: TestClient) -> None:
+    role = _posted(admin, location=None, ad_text="Send your CV to hr@tausi.co.ke.")
+    assert role["notes"] == ["Location not given", "Apply by email"]
+    url = "https://www.tausi.co.ke/careers/moved"
+    edited = _edit(admin, role, job_url=url, location="Nairobi").json()["role"]
+    assert edited["notes"] == ["Apply by email"]
+    assert edited["status"] == "verified"
+
+
 def test_a_red_flag_about_an_agency_is_not_edited_away(admin: TestClient) -> None:
     nea = {"csv": "Name,Status\nSafari Recruiters Ltd,Licensed\n"}
     assert admin.post("/api/admin/nea", json=nea).status_code == 200

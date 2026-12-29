@@ -80,7 +80,7 @@ export function BoardEditPage() {
         <p role="status">{result.message}</p>
         <RoleSummary role={result.role} />
         <h2>What the checks found</h2>
-        <CheckList checks={result.role.checks} />
+        <CheckList checks={result.role.checks} notes={result.role.notes} />
       </section>
     )
   }

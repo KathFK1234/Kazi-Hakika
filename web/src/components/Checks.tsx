@@ -12,7 +12,7 @@ const RESULT: Record<CheckResult, { word: string; symbol: string }> = {
 // Red flags first, then warnings, so the important lines come first.
 const ORDER: CheckResult[] = ['flag', 'warn', 'unknown', 'skip', 'pass']
 
-export function CheckList({ checks }: { checks: Check[] }) {
+export function CheckList({ checks, notes = [] }: { checks: Check[]; notes?: string[] }) {
   const sorted = [...checks].sort((a, b) => ORDER.indexOf(a.result) - ORDER.indexOf(b.result))
   return (
     <ul className="checks">
@@ -24,6 +24,14 @@ export function CheckList({ checks }: { checks: Check[] }) {
           <span className="check-text">
             <strong>{c.label}.</strong> {c.detail}
           </span>
+        </li>
+      ))}
+      {notes.map((note) => (
+        <li key={note} className="check-item">
+          <span className="check-result">
+            <span aria-hidden="true">i</span> Note
+          </span>
+          <span className="check-text">{note}.</span>
         </li>
       ))}
     </ul>

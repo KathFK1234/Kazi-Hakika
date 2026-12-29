@@ -82,6 +82,24 @@ def test_broken_link_turns_verified_into_unverified(
     assert link["result"] == "warn"
 
 
+def test_a_note_outlives_the_recheck_and_leaves_the_label(
+    owner_engine: Engine,
+    app_sessions: sessionmaker[Session],
+    settings: Settings,
+    stale_role: uuid.UUID,
+) -> None:
+    note = {"id": "apply_by_email", "label": "Apply by email", "result": "note", "detail": "z"}
+    with owner_engine.begin() as c:
+        c.execute(
+            text("UPDATE board_roles SET checks = CAST(:c AS jsonb) WHERE id = :r"),
+            {"c": json.dumps([LINK_PASS, OTHER_PASS, note]), "r": stale_role},
+        )
+    assert _run(app_sessions, settings, fetcher_answering(200)).links_rechecked == 1
+    row = _row(owner_engine, stale_role)
+    assert row is not None and row["status"] == "verified"
+    assert note in row["checks"]  # type: ignore[operator]
+
+
 def test_link_working_again_restores_verified(
     owner_engine: Engine,
     app_sessions: sessionmaker[Session],

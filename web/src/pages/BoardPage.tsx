@@ -291,9 +291,12 @@ export function BoardPage() {
 }
 
 export function RoleMeta({ role }: { role: BoardRole }) {
-  const bits = [role.location, role.remote ? 'Remote' : null, role.deadline ? dueLabel(role.deadline) : null].filter(
-    Boolean,
-  )
+  const bits = [
+    role.location,
+    role.remote ? 'Remote' : null,
+    role.deadline ? dueLabel(role.deadline) : null,
+    ...(role.notes ?? []),
+  ].filter(Boolean)
   return bits.length ? <p className="role-meta">{bits.join(' · ')}</p> : null
 }
 
@@ -347,7 +350,7 @@ function RoleCard({ role, signedIn, onWithdrawn }: CardProps) {
       <RoleMeta role={role} />
       <details className="check-details">
         <summary>Checks: {checkSummary(role.checks)}</summary>
-        <CheckList checks={role.checks} />
+        <CheckList checks={role.checks} notes={role.notes} />
       </details>
       <div className="role-actions">
         <JobLink url={role.job_url} />

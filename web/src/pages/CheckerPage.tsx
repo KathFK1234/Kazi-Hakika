@@ -115,7 +115,7 @@ export function CheckerPage() {
             {result.lookups_paused && (
               <p className="hint">{pausedText(result.paused_reason)}</p>
             )}
-            <CheckList checks={result.checks} />
+            <CheckList checks={result.checks} notes={result.notes} />
             <p className="hint">
               These are automatic checks, not a guarantee. Real employers never ask you to pay to apply, train or get a
               medical. See also the <Link to="/board">board</Link> of roles others have shared.

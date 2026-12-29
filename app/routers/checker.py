@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_sessionmaker
 from app.deps import FetcherDep, SystemDb, client_ip, enforce, get_limiter
-from app.routers.board import CheckOut
+from app.routers.board import CheckOut, split_notes
 from app.services import metrics
 from app.services.checking import run_checks
 from app.services.digest import today_eat
@@ -57,6 +57,7 @@ class CheckResult(BaseModel):
     verdict: Literal["verified", "unverified", "flagged"]
     summary: str
     checks: list[CheckOut]
+    notes: list[str]
     lookups_paused: bool
     paused_reason: Literal["limit", "busy"] | None
 
@@ -89,10 +90,12 @@ def check_ad(
         )
     ad = Ad(body.url, body.text, body.company, body.agency)
     run = run_checks(db, fetcher, limiter, actor, ad, today_eat(), open_link=open_link)
+    checks, notes = split_notes([c.as_dict() for c in run.checks])
     return CheckResult(
         verdict=run.verdict,
         summary=SUMMARIES[run.verdict],
-        checks=[CheckOut.model_validate(c.as_dict()) for c in run.checks],
+        checks=checks,
+        notes=notes,
         lookups_paused=run.lookups_paused,
         paused_reason=run.paused,
     )

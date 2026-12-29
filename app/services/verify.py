@@ -18,7 +18,8 @@ from datetime import date
 from typing import Literal
 from urllib.parse import urlsplit
 
-Result = Literal["pass", "warn", "flag", "unknown", "skip"]
+# "note" says something worth knowing and never counts towards the verdict.
+Result = Literal["pass", "warn", "flag", "unknown", "skip", "note"]
 Verdict = Literal["verified", "unverified", "flagged"]
 
 NEW_DOMAIN_DAYS = 90
@@ -327,7 +328,30 @@ def is_overseas_recruitment(text: str | Readings) -> bool:
     return any(OVERSEAS_RE.search(t) and RECRUIT_RE.search(t) for t in _readings(text))
 
 
+_APPLY_RE = re.compile(
+    r"\b(?:apply|applications?|applicants?|cvs?|resumes?|cover letters?|curriculum vitae)\b"
+)
+_NOT_RE = re.compile(r"\b(?:not|never|don.?t|won.?t|cannot|can.?t)\b")
+_SENTENCE_END = re.compile(r"[.!?]\s")
+
+
+def applies_by_company_email(text: str | Readings) -> bool:
+    """The ad says to apply to an email address, and has no personal one. Only
+    the words before the address, in its own sentence, are looked at."""
+    readings = _readings(text)
+    if any(d in PERSONAL_EMAIL_DOMAINS for d in email_domains(readings)):
+        return False
+    for t in readings:
+        for found in EMAIL_RE.finditer(t):
+            before = _SENTENCE_END.split(t[max(0, found.start() - 200) : found.start() + 1])[-1]
+            if _APPLY_RE.search(before) and not _NOT_RE.search(before):
+                return True
+    return False
+
+
 # --- the checks ----------------------------------------------------------
+
+BY_EMAIL = Check("apply_by_email", "Apply by email", "note", "The ad says to apply by email.")
 
 LINK_LABELS = {
     "link_present": "Link to the job",
@@ -523,7 +547,7 @@ def recheck(
             elif id_ == "overseas_recruiter" and now.company != before.company:
                 check = _agency_again(check, now.company, keys)
         out.append(check)
-    return out
+    return out + [c for c in old if c["result"] == "note"]
 
 
 def _has_web(link: Link | None) -> bool:
@@ -581,12 +605,14 @@ def evaluate(
     ad: Ad, lookups: Lookups, today: date, nea_keys: frozenset[str] | None = None
 ) -> list[Check]:
     link = parse_link(ad.url) if ad.url else None
-    return link_checks(link, ad, lookups, today) + text_checks(ad, nea_keys, link)
+    notes = [BY_EMAIL] if applies_by_company_email(ad.text) else []
+    return link_checks(link, ad, lookups, today) + text_checks(ad, nea_keys, link) + notes
 
 
 def verdict(results: Iterable[str]) -> Verdict:
-    """Any flag: flagged. Every check passed: verified. Otherwise unverified."""
-    values = list(results)
+    """Any flag: flagged. Every check passed: verified. Otherwise unverified.
+    Notes don't count."""
+    values = [r for r in results if r != "note"]
     if "flag" in values:
         return "flagged"
     if values and all(r == "pass" for r in values):

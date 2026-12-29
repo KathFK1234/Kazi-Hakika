@@ -91,6 +91,8 @@ export type BoardRole = {
   deadline: string | null
   status: BoardStatus
   checks: Check[]
+  /** Worth knowing, and no part of the label: "Location not given". */
+  notes?: string[]
   posted_by: string
   created_at: string
   checked_at: string
@@ -118,7 +120,7 @@ export type PostResult = { role: BoardRole; message: string; lookups_paused: boo
 export type ReportReason = 'fee' | 'fake' | 'expired' | 'duplicate' | 'other'
 
 export type CheckInput = { url: string | null; text: string; company: string; agency: string | null }
-export type CheckerResult = { verdict: Verdict; summary: string; checks: Check[]; lookups_paused: boolean; paused_reason?: 'limit' | 'busy' | null }
+export type CheckerResult = { verdict: Verdict; summary: string; checks: Check[]; notes?: string[]; lookups_paused: boolean; paused_reason?: 'limit' | 'busy' | null }
 
 export type AdminRole = BoardRole & {
   report_count: number

@@ -64,6 +64,16 @@ describe('board', () => {
     expect(screen.getByRole('status')).toHaveTextContent('1 role')
   })
 
+  it('says what a role leaves out, without calling it a warning', async () => {
+    const quiet = role({ location: null, checks: [CHECKS[0]], notes: ['Location not given', 'Apply by email'] })
+    mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut, 'GET /api/board': page([quiet]) })
+    renderAt('/board')
+    const card = await screen.findByRole('article', { name: 'Data Analyst' })
+    expect(within(card).getByText('Location not given · Apply by email')).toBeInTheDocument()
+    expect(within(card).getByText('Checks: no warnings')).toBeInTheDocument()
+    expect(within(card).getAllByRole('listitem').at(-1)).toHaveTextContent(/Note\s*Apply by email\./)
+  })
+
   it('sends the filters and keeps them in the address', async () => {
     const calls = mockApi({ 'GET /api/meta': META, 'GET /api/auth/me': signedOut, 'GET /api/board': page([]) })
     renderAt('/board')

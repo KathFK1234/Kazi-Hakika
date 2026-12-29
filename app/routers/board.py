@@ -125,6 +125,8 @@ class BoardRoleOut(BaseModel):
     deadline: date | None
     status: str
     checks: list[CheckOut]
+    # Worth knowing, and no part of the label: "Location not given".
+    notes: list[str]
     posted_by: str
     created_at: datetime
     checked_at: datetime
@@ -157,8 +159,17 @@ class ReportIn(BaseModel):
     _note = field_validator("note", mode="before")(_blank_to_none)
 
 
+def split_notes(checks: list[dict[str, str]]) -> tuple[list[CheckOut], list[str]]:
+    """The checks, and the notes kept beside them."""
+    kept = [CheckOut.model_validate(c) for c in checks if c.get("result") != "note"]
+    return kept, [c["label"] for c in checks if c.get("result") == "note"]
+
+
 def role_out(role: BoardRole, handle: str | None, viewer: uuid.UUID | None) -> BoardRoleOut:
     mine = viewer is not None and role.posted_by == viewer
+    checks, notes = split_notes(role.checks)
+    if not role.location and not role.remote:
+        notes.insert(0, "Location not given")
     return BoardRoleOut(
         id=role.id,
         title=role.title,
@@ -168,7 +179,8 @@ def role_out(role: BoardRole, handle: str | None, viewer: uuid.UUID | None) -> B
         remote=role.remote,
         deadline=role.deadline,
         status=role.status,
-        checks=[CheckOut.model_validate(c) for c in role.checks],
+        checks=checks,
+        notes=notes,
         posted_by=handle or DELETED_HANDLE,
         created_at=role.created_at,
         checked_at=role.checked_at,

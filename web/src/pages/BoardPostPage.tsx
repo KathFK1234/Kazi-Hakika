@@ -70,7 +70,7 @@ export function BoardPostPage() {
         )}
         <RoleSummary role={result.role} />
         <h2>What the checks found</h2>
-        <CheckList checks={result.role.checks} />
+        <CheckList checks={result.role.checks} notes={result.role.notes} />
         <div className="form-actions">
           <Link className="button primary" to="/board/mine">
             See my posts
@@ -268,7 +268,7 @@ export function MyPostsPage() {
               )}
               <details className="check-details" open={role.status === 'flagged'}>
                 <summary>What the checks found</summary>
-                <CheckList checks={role.checks} />
+                <CheckList checks={role.checks} notes={role.notes} />
               </details>
               <div className="role-actions">
                 <JobLink url={role.job_url} />

@@ -174,7 +174,7 @@ function QueueSection({
               )}
               <details className="check-details">
                 <summary>Checks</summary>
-                <CheckList checks={role.checks} />
+                <CheckList checks={role.checks} notes={role.notes} />
               </details>
               <div className="role-actions">
                 <JobLink url={role.job_url} />

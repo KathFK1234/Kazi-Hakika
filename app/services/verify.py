@@ -733,3 +733,17 @@ def verdict(results: Iterable[str]) -> Verdict:
     if values and all(r == "pass" for r in values):
         return "verified"
     return "unverified"
+
+
+def label_for(old: list[dict[str, str]], new: list[dict[str, str]], confirmed: bool) -> Verdict:
+    """The label a post has once its checks go from old to new. What a
+    moderator looked at and confirmed (the link and company unchanged) doesn't
+    flag it again; anything the checks newly find does."""
+    label = verdict(c.get("result", "") for c in new)
+    if label == "flagged" and confirmed and _flags(new) <= _flags(old):
+        return "unverified"
+    return label
+
+
+def _flags(checks: list[dict[str, str]]) -> set[tuple[str, str]]:
+    return {(c["id"], c["detail"]) for c in checks if c.get("result") == "flag"}

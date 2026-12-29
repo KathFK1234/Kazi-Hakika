@@ -93,6 +93,8 @@ export type BoardRole = {
   checks: Check[]
   /** Worth knowing, and no part of the label: "Location not given". */
   notes?: string[]
+  /** Beside the label, never instead of it. The reason is other people's text. */
+  confirmed_by_moderator?: { reason: string } | null
   posted_by: string
   created_at: string
   checked_at: string
@@ -127,6 +129,7 @@ export type AdminRole = BoardRole & {
   reports: { reason: ReportReason; note: string | null; created_at: string }[]
   approved: boolean
   edited: { by: string | null; at: string } | null
+  confirmed?: { by: string | null; at: string } | null
 }
 export type Reported = AdminRole['reports'][number]
 export type ReportedCompany = { company_key: string; company_name: string; reports: Reported[]; roles: AdminRole[] }
@@ -465,6 +468,14 @@ export const api = {
   boardRole: (id: string) => getJson<BoardRole>(`/api/board/${encodeURIComponent(id)}`),
   editRole: (id: string, role: BoardPostInput, before: RoleInput) =>
     request<{ role: AdminRole; message: string }>('PATCH', `/api/admin/board/${encodeURIComponent(id)}`, { ...role, before }),
+  confirmRole: (role: BoardRole, reason: string) =>
+    request<AdminRole>('POST', `/api/admin/board/${encodeURIComponent(role.id)}/confirm`, {
+      reason,
+      job_url: role.job_url,
+      company_name: role.company_name,
+      flags: role.checks.filter((c) => c.result === 'flag').map((c) => c.id),
+    }),
+  takeBackConfirmation: (id: string) => request<AdminRole>('DELETE', `/api/admin/board/${encodeURIComponent(id)}/confirm`),
   companyDone: (company_key: string, seen_until: string) =>
     request<void>('POST', '/api/admin/companies/done', { company_key, seen_until }),
   moderationQueue: () => getJson<ModerationQueue>('/api/admin/queue'),

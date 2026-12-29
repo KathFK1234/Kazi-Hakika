@@ -13,9 +13,10 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import ColumnElement, delete, func, insert, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
@@ -24,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.deps import AdminDep, FetcherDep, UserDb, get_limiter
 from app.models import (
     VISIBLE_STATUSES,
+    BoardConfirmation,
     BoardEdit,
     BoardRole,
     CompanyReport,
@@ -43,7 +45,8 @@ from app.routers.board import (
 from app.services import invites, metrics
 from app.services.checking import Recheck, is_licensed, look_again
 from app.services.digest import today_eat
-from app.services.verify import Ad, company_key, name_key, parse_link, recheck, verdict
+from app.services.maps import one_line
+from app.services.verify import Ad, company_key, label_for, name_key, parse_link, recheck
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -72,6 +75,8 @@ class AdminRoleOut(BoardRoleOut):
     reports: list[ReportOut]
     approved: bool
     edited: EditOut | None
+    # The confirmation in force; None too when there is none.
+    confirmed: EditOut | None
 
 
 class RoleBefore(BaseModel):
@@ -94,6 +99,19 @@ class RoleEditIn(RoleFields, AdFields):
 class RoleEdited(BaseModel):
     role: AdminRoleOut
     message: str
+
+
+class ConfirmIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=10, max_length=300)
+    # What the moderator looked at. "flags" are the red flags they were asked
+    # about by name, and said yes to.
+    job_url: str = Field(max_length=2048)
+    company_name: str = Field(max_length=200)
+    flags: list[Annotated[str, Field(max_length=40)]] = Field(max_length=20)
+
+    _reason = field_validator("reason", mode="before")(one_line)
 
 
 class ReportedCompany(BaseModel):
@@ -168,12 +186,27 @@ def _edits_for(db: Session, role_ids: list[uuid.UUID]) -> dict[uuid.UUID, EditOu
     return {r.board_role_id: EditOut(by=r.handle, at=r.created_at) for r in rows}
 
 
+def _confirmations_for(db: Session, role_ids: list[uuid.UUID]) -> dict[uuid.UUID, EditOut]:
+    """The last confirmation of every listed role, in one query."""
+    if not role_ids:
+        return {}
+    rows = db.execute(
+        select(BoardConfirmation.board_role_id, User.handle, BoardConfirmation.created_at)
+        .outerjoin(User, User.id == BoardConfirmation.confirmed_by)
+        .where(BoardConfirmation.board_role_id.in_(role_ids))
+        .ext(distinct_on(BoardConfirmation.board_role_id))
+        .order_by(BoardConfirmation.board_role_id, BoardConfirmation.created_at.desc())
+    ).all()
+    return {r.board_role_id: EditOut(by=r.handle, at=r.created_at) for r in rows}
+
+
 def _admin_out(
     role: BoardRole,
     handle: str | None,
     admin: uuid.UUID,
     reports: list[ReportOut],
     edited: EditOut | None,
+    confirmed: EditOut | None,
 ) -> AdminRoleOut:
     base = role_out(role, handle, admin).model_dump()
     return AdminRoleOut(
@@ -182,6 +215,7 @@ def _admin_out(
         reports=reports,
         approved=role.approved_at is not None,
         edited=edited,
+        confirmed=confirmed if role.confirmed_reason else None,
     )
 
 
@@ -195,8 +229,11 @@ def _roles(db: Session, admin: uuid.UUID, *where: ColumnElement[bool]) -> list[A
     ).all()
     ids = [role.id for role, _ in rows]
     reports, edits = _reports_for(db, ids), _edits_for(db, ids)
+    confirmed = _confirmations_for(db, ids)
     return [
-        _admin_out(role, handle, admin, reports[role.id], edits.get(role.id))
+        _admin_out(
+            role, handle, admin, reports[role.id], edits.get(role.id), confirmed.get(role.id)
+        )
         for role, handle in rows
     ]
 
@@ -276,7 +313,8 @@ def _done(db: Session, role: BoardRole, admin: uuid.UUID) -> AdminRoleOut:
     db.refresh(role)
     handle = db.scalar(select(User.handle).where(User.id == role.posted_by))
     reports, edits = _reports_for(db, [role.id]), _edits_for(db, [role.id])
-    return _admin_out(role, handle, admin, reports[role.id], edits.get(role.id))
+    confirmed = _confirmations_for(db, [role.id]).get(role.id)
+    return _admin_out(role, handle, admin, reports[role.id], edits.get(role.id), confirmed)
 
 
 @router.post("/board/{role_id}/approve")
@@ -304,16 +342,55 @@ def hide(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
 @router.post("/board/{role_id}/restore")
 def restore(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
     """Back on the board with the label its checks earned. Its reports are
-    cleared (they've been reviewed). A flagged role stays flagged: the rules,
-    not a moderator, decide that label."""
+    cleared (they've been reviewed). A flagged role stays flagged unless a
+    moderator confirmed it: the rules decide that label."""
     role = _role(db, role_id)
     if role.status != "hidden":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Only hidden roles can be restored.")
     db.execute(delete(Report).where(Report.board_role_id == role.id))
     role.withdrawn_at = None
-    role.status = verdict(c.get("result", "") for c in role.checks)
+    role.status = label_for(role.checks, role.checks, role.confirmed_reason is not None)
     if role.status != "flagged":
         role.approved_at = role.approved_at or datetime.now(UTC)
+    return _done(db, role, auth.user_id)
+
+
+@router.post("/board/{role_id}/confirm")
+def confirm(role_id: uuid.UUID, body: ConfirmIn, auth: AdminDep, db: UserDb) -> AdminRoleOut:
+    """A moderator has looked at a role the checks didn't pass, and says why it
+    is real. The checks stay as they are and it is never "verified" by this. It
+    is on the board from then on, a flagged one too: unverified, with what was
+    found."""
+    role = _role(db, role_id)
+    if role.status in ("hidden", "archived"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Only a role that isn't hidden can be confirmed."
+        )
+    if role.status == "verified":
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Every check passed already.")
+    flags = {c["id"] for c in role.checks if c.get("result") == "flag"}
+    seen = (body.job_url, body.company_name, set(body.flags))
+    if seen != (role.job_url, role.company_name, flags):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="This role changed after you opened it. Look at it again.",
+        )
+    role.status = "unverified"
+    role.approved_at = role.approved_at or datetime.now(UTC)
+    role.confirmed_reason = body.reason
+    db.add(BoardConfirmation(board_role_id=role.id, confirmed_by=auth.user_id, reason=body.reason))
+    return _done(db, role, auth.user_id)
+
+
+@router.delete("/board/{role_id}/confirm")
+def take_back_confirmation(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
+    """The label is the checks' alone again: a flagged role leaves the board."""
+    role = _role(db, role_id)
+    if role.confirmed_reason is not None:
+        role.confirmed_reason = None
+        label = label_for(role.checks, role.checks, confirmed=False)
+        if role.status in VISIBLE_STATUSES and label == "flagged":
+            role.status, role.approved_at = label, None
     return _done(db, role, auth.user_id)
 
 
@@ -367,11 +444,16 @@ def edit(
         if link is None:  # the model already refused these; kept for the type checker
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Check the link.")
         role.company_domain = link.domain
-        role.checks = recheck(role.checks, was, now, again.facts, today_eat(), again.keys)
+        fresh = recheck(role.checks, was, now, again.facts, today_eat(), again.keys)
+        same = not moved and was.company == now.company
+        earned = label_for(role.checks, fresh, same and role.confirmed_reason is not None)
+        role.checks = fresh
+        if earned == "flagged":  # also while hidden, where the label doesn't show it
+            role.confirmed_reason = None
         if moved:
             role.checked_at = datetime.now(UTC)
         if role.status != "hidden":  # Restore gives a hidden one its label
-            role.status = verdict(c.get("result", "") for c in role.checks)
+            role.status = earned
     db.add(BoardEdit(board_role_id=role.id, edited_by=auth.user_id))
     try:
         saved = _done(db, role, auth.user_id)

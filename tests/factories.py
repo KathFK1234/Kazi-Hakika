@@ -57,6 +57,23 @@ def make_board_role(
         )
 
 
+def confirm_role(owner: Engine, role: uuid.UUID, moderator: uuid.UUID, reason: str) -> None:
+    """As the moderator: the database refuses anyone else."""
+    with owner.begin() as conn:
+        conn.execute(text("SELECT set_config('app.user_id', :u, true)"), {"u": str(moderator)})
+        conn.execute(
+            text("UPDATE board_roles SET confirmed_reason = :w WHERE id = :r"),
+            {"w": reason, "r": role},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO board_confirmations (board_role_id, confirmed_by, reason) "
+                "VALUES (:r, :u, :w)"
+            ),
+            {"r": role, "u": moderator, "w": reason},
+        )
+
+
 def make_application(
     owner: Engine, user_id: uuid.UUID, title: str = "Engineer", deadline: date | None = None
 ) -> uuid.UUID:

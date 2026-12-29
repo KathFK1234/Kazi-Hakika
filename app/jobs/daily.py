@@ -53,7 +53,7 @@ from app.services.email_templates import CHECKIN_REMINDER_KIND, Brand, checkin_r
 from app.services.handle_blocks import remove_account
 from app.services.lookups import Fetcher
 from app.services.oauth import purge as purge_oauth
-from app.services.verify import verdict
+from app.services.verify import label_for
 from app.wait_db import wait_for
 
 log = logging.getLogger("app.jobs.daily")
@@ -393,8 +393,9 @@ def recheck_board_links(
                 continue
             if role.job_url != opened:
                 continue  # edited meanwhile: this says nothing about the new link
-            role.checks = _with_link_result(role.checks, link_ok)
-            label = verdict(c.get("result", "") for c in role.checks)
+            fresh = _with_link_result(role.checks, link_ok)
+            label = label_for(role.checks, fresh, role.confirmed_reason is not None)
+            role.checks = fresh
             if label != role.status:
                 role.status = label
                 counts.roles_relabelled += 1

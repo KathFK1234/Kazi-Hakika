@@ -13,7 +13,7 @@ import os
 import psycopg
 from psycopg.types.json import Jsonb
 
-from app.services.verify import relink, verdict
+from app.services.verify import label_for, relink
 
 log = logging.getLogger("kazi.relink")
 VISIBLE = ("verified", "unverified")
@@ -25,15 +25,16 @@ def apply(owner_url: str) -> int:
     changed = 0
     with psycopg.connect(plain) as conn:
         rows = conn.execute(
-            "SELECT id, job_url, company_name, status, checks FROM board_roles "
+            "SELECT id, job_url, company_name, status, checks, confirmed_reason IS NOT NULL "
+            "FROM board_roles "
             "WHERE archived_at IS NULL"
         ).fetchall()
-        for role_id, url, company, status, checks in rows:
+        for role_id, url, company, status, checks, confirmed in rows:
             fresh = relink(checks, url, company)
             if fresh == checks:
                 continue
             # Hidden and flagged roles keep their label, as in the daily job.
-            label = verdict(c.get("result", "") for c in fresh) if status in VISIBLE else status
+            label = label_for(checks, fresh, confirmed) if status in VISIBLE else status
             # Only if nobody changed the role in between; the next start sees to it.
             changed += conn.execute(
                 "UPDATE board_roles SET checks = %s, status = %s, updated_at = now() "

@@ -5,6 +5,7 @@ import { useAuth } from '../auth-context'
 import { CountsPanel, InvitesPanel } from '../components/AdminLaunch'
 import { WhenKnown } from '../components/WhenKnown'
 import { CheckList, StatusBadge } from '../components/Checks'
+import { Confirmed, ConfirmRole } from '../components/Confirmation'
 import { FormError } from '../components/Field'
 import { LoadFailed } from '../components/LoadFailed'
 import { JobLink } from '../components/JobLink'
@@ -65,6 +66,13 @@ export function AdminPage() {
     }
   }
 
+  function confirmed(_: AdminRole, message: string) {
+    setError(null)
+    setNotice(message)
+    heading.current?.focus({ preventScroll: true })
+    refresh()
+  }
+
   async function companyDone(company: ReportedCompany) {
     setError(null)
     try {
@@ -109,12 +117,12 @@ export function AdminPage() {
       {queue === null && !error && <Loading />}
       {queue && (
         <>
-          <QueueSection title="Waiting for review" roles={queue.pending} actions={['approve', 'hide']} onAct={act} />
-          <QueueSection title="Reported, still on the board" roles={queue.reported} actions={['hide']} onAct={act} />
+          <QueueSection title="Waiting for review" roles={queue.pending} actions={['approve', 'hide']} onAct={act} onConfirm={confirmed} />
+          <QueueSection title="Reported, still on the board" roles={queue.reported} actions={['hide']} onAct={act} onConfirm={confirmed} />
           <CompanySection companies={queue.companies} onAct={act} onDone={companyDone} />
-          <QueueSection title="Hidden after reports" roles={queue.hidden} actions={['restore', 'hide']} onAct={act} />
-          <QueueSection title="Withdrawn by a moderator" roles={queue.withdrawn} actions={['restore']} onAct={act} />
-          <QueueSection title="Flagged by the checks" roles={queue.flagged} actions={[]} onAct={act} />
+          <QueueSection title="Hidden after reports" roles={queue.hidden} actions={['restore', 'hide']} onAct={act} onConfirm={confirmed} />
+          <QueueSection title="Withdrawn by a moderator" roles={queue.withdrawn} actions={['restore']} onAct={act} onConfirm={confirmed} />
+          <QueueSection title="Flagged by the checks" roles={queue.flagged} actions={[]} onAct={act} onConfirm={confirmed} />
         </>
       )}
       <WhenKnown>
@@ -214,11 +222,13 @@ function QueueSection({
   roles,
   actions,
   onAct,
+  onConfirm,
 }: {
   title: string
   roles: AdminRole[]
   actions: Action[]
   onAct: (role: AdminRole, action: Action) => Promise<void>
+  onConfirm: (role: AdminRole, message: string) => void
 }) {
   const id = useId()
   return (
@@ -244,11 +254,22 @@ function QueueSection({
                   Edited by {role.edited.by ?? 'a moderator who has left'} on {new Date(role.edited.at).toLocaleString()}
                 </p>
               )}
+              <Confirmed role={role} />
               <Reports reports={role.reports} />
               <details className="check-details">
                 <summary>Checks</summary>
                 <CheckList checks={role.checks} notes={role.notes} />
               </details>
+              {role.confirmed_by_moderator ? (
+                <ConfirmRole role={role} onDone={onConfirm} />
+              ) : (
+                (role.status === 'unverified' || role.status === 'flagged') && (
+                  <details className="check-details">
+                    <summary aria-label={`Confirm this role yourself: ${role.title}`}>Confirm this role yourself</summary>
+                    <ConfirmRole role={role} onDone={onConfirm} />
+                  </details>
+                )
+              )}
               <div className="role-actions">
                 <JobLink url={role.job_url} />
                 <Link className="button" to={`/board/${role.id}/edit`} aria-label={`Edit ${role.title}`}>

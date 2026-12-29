@@ -43,7 +43,7 @@ describe('editing a role on the board', () => {
     renderAt('/privacy')
     const line = await screen.findByText(/^If you are a moderator/)
     expect(line).toHaveTextContent(
-      /^If you are a moderator and edit a role on the board: that it was you, and when, seen only by moderators\.$/,
+      /^If you are a moderator and edit or confirm a role on the board: that it was you, and when, seen only by moderators\. The reason you give for confirming a role is public, without your name\.$/,
     )
   })
 

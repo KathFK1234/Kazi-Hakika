@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router'
 import { api, type AdminRole, type BoardRole, type BoardPostInput, type RoleInput } from '../api'
 import { useAuth } from '../auth-context'
 import { ActionButton } from '../components/ActionButton'
+import { Confirmed, ConfirmRole } from '../components/Confirmation'
 import { CheckList } from '../components/Checks'
 import { FormError } from '../components/Field'
 import { LoadFailed } from '../components/LoadFailed'
@@ -22,12 +23,29 @@ function fieldsOf(role: BoardRole): RoleInput {
 const NO_AD = { ad_text: '', agency_name: null }
 const FIELDS = [...ROLE_FIELDS, 'agency_name'] as const
 
+/** About the role as it is on the board, so apart from the form. */
+function Confirming({ role, onDone }: { role: BoardRole; onDone: (role: AdminRole, message: string) => void }) {
+  if (!role.confirmed_by_moderator && role.status !== 'unverified' && role.status !== 'flagged') return null
+  return (
+    <section aria-labelledby="confirm-h">
+      <h2 id="confirm-h">Confirm this role yourself</h2>
+      <p className="hint">
+        This is about the role as it is saved now, not about changes above. It ends if the link or the company changes, or
+        if a later check finds a red flag.
+      </p>
+      <Confirmed role={role} />
+      <ConfirmRole role={role} onDone={onDone} />
+    </section>
+  )
+}
+
 export function BoardEditPage() {
   useTitle('Edit a role')
   const { me } = useAuth()
   const { id = '' } = useParams()
   // As it was when it was opened: the server saves only if it still is.
   const [before, setBefore] = useState<RoleInput | null>(null)
+  const [stored, setStored] = useState<BoardRole | null>(null)
   const [form, setForm] = useState<BoardPostInput | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -46,6 +64,7 @@ export function BoardEditPage() {
       newest(
         api.boardRole(id),
         (role) => {
+          setStored(role)
           setBefore(fieldsOf(role))
           setForm({ ...fieldsOf(role), ...NO_AD })
           setFilled((n) => n + 1)
@@ -113,6 +132,7 @@ export function BoardEditPage() {
         <RoleSummary role={result.role} />
         <h2>What the checks found</h2>
         <CheckList checks={result.role.checks} notes={result.role.notes} />
+        <Confirming role={result.role} onDone={(role, message) => setResult({ role, message })} />
       </section>
     )
   }
@@ -150,6 +170,16 @@ export function BoardEditPage() {
             </ActionButton>
           </div>
         </form>
+      )}
+      {stored && form && (
+        <Confirming
+          role={stored}
+          onDone={(role, message) => {
+            setStored(role)
+            setNotice(message)
+            heading.current?.focus()
+          }}
+        />
       )}
     </section>
   )

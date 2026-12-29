@@ -27,7 +27,7 @@ from app.routers.checker import CHECKS_PER_IP
 from app.services.checking import OUTBOUND_PER_ACTOR
 from app.services.ratelimit import Limit
 from tests.conftest import make_settings
-from tests.factories import make_board_role
+from tests.factories import confirm_role, make_board_role, make_user
 from tests.test_board import GOOD_TEXT, SCAM_TEXT, SENTINEL, fake_fetcher
 
 HEADERS = {
@@ -435,3 +435,14 @@ def test_pages_may_reach_the_ai_services_only_while_on(page: Page, client: TestC
         assert allowed[3:] == [f"ws://127.0.0.1:{p}" for p in range(47760, 47770)]
         # Nothing else is loosened: no script, style or frame from elsewhere.
         assert on.replace(" ".join(allowed), "'self'") == off
+
+
+def test_a_moderators_confirmation_is_told_without_who(page: Page, owner_engine: Engine) -> None:
+    moderator = make_user(owner_engine, admin=True, verified=True)
+    role = make_board_role(owner_engine, None, status="unverified")
+    confirm_role(owner_engine, role, moderator, "I called their HR office.")
+    found = page.call("search_board")
+    assert found["notice"]
+    assert found["roles"][0]["status"] == "unverified"
+    assert found["roles"][0]["confirmed_by_moderator"] == {"reason": "I called their HR office."}
+    assert str(moderator) not in json.dumps(found)

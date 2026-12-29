@@ -51,7 +51,8 @@ export function PrivacyPage() {
             with them, or 180 days after you send them.
           </li>
           <li>
-            If you are a moderator and edit a role on the board: that it was you, and when, seen only by moderators.
+            If you are a moderator and edit or confirm a role on the board: that it was you, and when, seen only by
+            moderators. The reason you give for confirming a role is public, without your name.
           </li>
           <li>
             In your browser: one cookie that keeps you signed in (removed when you sign out or after 14 days) and, only if

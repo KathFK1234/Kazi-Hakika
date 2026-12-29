@@ -4,6 +4,7 @@ import { askFirst } from '../askFirst'
 import { api, type BoardPostInput, type BoardRole, type PostResult } from '../api'
 import { useAuth } from '../auth-context'
 import { CheckList, StatusBadge } from '../components/Checks'
+import { Confirmed } from '../components/Confirmation'
 import { FormError } from '../components/Field'
 import { AdFields, RoleFields } from '../components/RoleFields'
 import { JobLink } from '../components/JobLink'
@@ -149,6 +150,7 @@ export function RoleSummary({ role }: { role: BoardRole }) {
       </div>
       <p className="card-company">{role.company_name}</p>
       <RoleMeta role={role} />
+      <Confirmed role={role} />
       <JobLink url={role.job_url} />
     </div>
   )
@@ -235,6 +237,7 @@ export function MyPostsPage() {
               </div>
               <p className="card-company">{role.company_name}</p>
               <RoleMeta role={role} />
+              <Confirmed role={role} />
               {role.status === 'flagged' && (
                 <p className="field-error">The checks flagged this ad, so it isn't on the board. See why below.</p>
               )}

@@ -210,6 +210,7 @@ class BoardRole(UUIDPk, Timestamps, Base):
         CheckConstraint(_in("status", BOARD_STATUSES), name="status_valid"),
         CheckConstraint("report_count >= 0", name="report_count_nonnegative"),
         CheckConstraint("jsonb_typeof(checks) = 'array'", name="checks_is_array"),
+        CheckConstraint("char_length(confirmed_reason) >= 10", name="confirmed_reason_length"),
         Index("ix_board_roles_status_deadline", "status", "deadline"),
         Index("ix_board_roles_status_checked_at", "status", "checked_at"),
         Index("ix_board_roles_archived_at", "archived_at"),
@@ -242,6 +243,9 @@ class BoardRole(UUIDPk, Timestamps, Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When a moderator took it down; NULL when it is hidden because of reports.
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why a moderator confirmed it, for everyone to read. A trigger lets only a
+    # moderator set it, and ends it with the link, the company or a new flag.
+    confirmed_reason: Mapped[str | None] = mapped_column(String(300))
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -278,6 +282,25 @@ class BoardEdit(UUIDPk, Timestamps, Base):
     edited_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+
+
+class BoardConfirmation(UUIDPk, Timestamps, Base):
+    """Who confirmed a role on the board, when and why, kept after it lapses.
+    RLS as for board_edits. The reason in force is on board_roles."""
+
+    __tablename__ = "board_confirmations"
+    __table_args__ = (
+        Index("ix_board_confirmations_role_created_at", "board_role_id", "created_at"),
+    )
+
+    board_role_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("board_roles.id", ondelete="CASCADE")
+    )
+    # NULL once that moderator deletes their account.
+    confirmed_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    reason: Mapped[str] = mapped_column(String(300))
 
 
 class CompanyReport(UUIDPk, Timestamps, Base):

@@ -13,6 +13,7 @@ import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
 import { withdraw } from '../withdraw'
 import { Waiting } from '../components/Loading'
+import { Confirmed } from '../components/Confirmation'
 import { ActionButton } from '../components/ActionButton'
 
 const REASONS: { value: ReportReason; label: string }[] = [
@@ -348,6 +349,7 @@ function RoleCard({ role, signedIn, onWithdrawn }: CardProps) {
       </div>
       <p className="card-company">{role.company_name}</p>
       <RoleMeta role={role} />
+      <Confirmed role={role} />
       <details className="check-details">
         <summary>Checks: {checkSummary(role.checks)}</summary>
         <CheckList checks={role.checks} notes={role.notes} />

@@ -119,6 +119,10 @@ class CheckOut(BaseModel):
     detail: str
 
 
+class ConfirmedOut(BaseModel):
+    reason: str
+
+
 class BoardRoleOut(BaseModel):
     id: uuid.UUID
     title: str
@@ -131,6 +135,8 @@ class BoardRoleOut(BaseModel):
     checks: list[CheckOut]
     # Worth knowing, and no part of the label: "Location not given".
     notes: list[str]
+    # A moderator looked at it themselves. Beside the label, never instead of it.
+    confirmed_by_moderator: ConfirmedOut | None
     posted_by: str
     created_at: datetime
     checked_at: datetime
@@ -186,6 +192,9 @@ def role_out(role: BoardRole, handle: str | None, viewer: uuid.UUID | None) -> B
         status=role.status,
         checks=checks,
         notes=notes,
+        confirmed_by_moderator=(
+            ConfirmedOut(reason=role.confirmed_reason) if role.confirmed_reason else None
+        ),
         posted_by=handle or DELETED_HANDLE,
         created_at=role.created_at,
         checked_at=role.checked_at,

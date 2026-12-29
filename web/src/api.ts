@@ -260,8 +260,6 @@ export class ApiError extends Error {
 
 let csrfToken = ''
 
-export const currentCsrfToken = () => csrfToken
-
 export function setCsrfToken(token: string) {
   csrfToken = token
 }

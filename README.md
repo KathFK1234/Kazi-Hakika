@@ -90,6 +90,7 @@ What keeps it safe, as the AI can be wrong or misled by a planted ad:
 
 - Answers may link only to this site and to addresses the board returned. An answer with any other link is stopped, and a link a check flagged won't open.
 - `check_job` opens only an address the visitor typed or the board returned, so an ad can't make the AI send the conversation somewhere inside a link. AI Connect's `mcp-check.mjs` still reports one finding, "check_job.url takes an address": it reads the tool's fields and can't see this guard in the page. That is known and accepted; every other check passes (`tests/assistant_calls.json` holds the calls).
+- A question that orders the AI to drop or reveal its instructions is stopped before it is sent. AI Connect knows such orders in five languages; `web/src/ask/kiswahiliGuard.ts` adds Kiswahili, Sheng and the mix with English. It knows common forms of words, not meaning, so orders in other words get past it: the instructions are public in this repository, and the guards above don't depend on it. The sentences it is tested on are an AI's drafts until a Kiswahili speaker has corrected them.
 - The page policy (CSP) allows AI Connect's addresses only while the chat is on.
 
 The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answers a day, before the visitor connects an account, and TensorPass's sign-in. The models behind the free answers may learn from the questions, and the page says so.

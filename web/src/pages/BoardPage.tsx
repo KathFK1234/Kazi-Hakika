@@ -24,6 +24,7 @@ const REASONS: { value: ReportReason; label: string }[] = [
 ]
 
 const FILTER_KEYS = ['q', 'location', 'remote', 'due_within_days', 'verified_only'] as const
+const TYPING_PAUSE_MS = 500
 
 export function BoardPage() {
   useTitle('Board')
@@ -55,17 +56,34 @@ export function BoardPage() {
     [params],
   )
 
+  const moreActive = FILTER_KEYS.some((k) => k !== 'q' && params.get(k))
+  const [openAtFirst] = useState(moreActive)
+  const moreFilters = useRef<HTMLDetailsElement>(null)
+  // The search the form itself just asked for.
+  const applied = useRef<string | null>(null)
+  // The last search asked for by typing a location, and the wait before the next.
+  const typed = useRef<string | null>(null)
+  const pause = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(pause.current), [])
+
   // The fields keep what was typed, so after Back, or the Board link, they
-  // are set to the filters in use.
+  // are set to the filters in use. Not after the form's own search: someone
+  // may still be typing.
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
+    const own = applied.current === params.toString()
+    applied.current = null
+    if (own) return
+    window.clearTimeout(pause.current)
+    // Opened for filters that are in use, never closed under someone's hand.
+    if (moreActive && moreFilters.current) moreFilters.current.open = true
     for (const key of FILTER_KEYS) {
       const field = form.current?.elements.namedItem(key)
       const value = params.get(key) ?? ''
       if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = value === 'true'
       else if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = value
     }
-  }, [params])
+  }, [params, moreActive])
 
   // Goes up with every new search, so a late "more" knows it's out of date.
   const search = useRef(0)
@@ -125,21 +143,43 @@ export function BoardPage() {
     heading.current?.focus({ preventScroll: true })
   }
 
-  const moreActive = FILTER_KEYS.some((k) => k !== 'q' && params.get(k))
-
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
+  function applyFilters(typing = false) {
+    window.clearTimeout(pause.current)
+    if (!form.current) return
+    const fields = new FormData(form.current)
     const next = new URLSearchParams()
     for (const key of FILTER_KEYS) {
-      const value = String(form.get(key) ?? '').trim()
+      const value = String(fields.get(key) ?? '').trim()
       if (value) next.set(key, value)
     }
     const sameSearch = next.toString() === params.toString()
     if (sameSearch && !error) return
     setLoading(true)
-    if (sameSearch) setAttempt((n) => n + 1)
-    else setParams(next)
+    if (sameSearch) {
+      setAttempt((n) => n + 1)
+      return
+    }
+    applied.current = next.toString()
+    // One step back for a whole location, however many pauses it took.
+    const replace = typing && typed.current === params.toString()
+    if (typing) typed.current = next.toString()
+    setParams(next, { replace })
+  }
+
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    applyFilters()
+  }
+
+  // The wait ends in a later render than the one it began in.
+  const latestApply = useRef(applyFilters)
+  useEffect(() => {
+    latestApply.current = applyFilters
+  })
+
+  function locationTyped() {
+    window.clearTimeout(pause.current)
+    pause.current = window.setTimeout(() => latestApply.current(true), TYPING_PAUSE_MS)
   }
 
   return (
@@ -161,7 +201,7 @@ export function BoardPage() {
       </div>
       <div className="with-side side-first">
         <div className="side">
-          <form ref={form} className="filters" onSubmit={applyFilters} aria-label="Filter roles">
+          <form ref={form} className="filters" onSubmit={submitFilters} aria-label="Filter roles">
             <div className="filter-search">
               <div className="field">
                 <label htmlFor="f-q">Search</label>
@@ -169,27 +209,27 @@ export function BoardPage() {
               </div>
               <button>Show roles</button>
             </div>
-            <details className="more-filters" open={moreActive}>
+            <details ref={moreFilters} className="more-filters" open={openAtFirst}>
               <summary>More filters{moreActive ? ' (in use)' : ''}</summary>
               <div className="more-filters-body">
                 <div className="field">
                   <label htmlFor="f-location">Location</label>
-                  <input id="f-location" name="location" maxLength={100} defaultValue={params.get('location') ?? ''} placeholder="e.g. Nairobi" />
+                  <input id="f-location" name="location" maxLength={100} defaultValue={params.get('location') ?? ''} onChange={locationTyped} placeholder="e.g. Nairobi" />
                 </div>
                 <div className="field">
                   <label htmlFor="f-due">Deadline</label>
-                  <select id="f-due" name="due_within_days" defaultValue={params.get('due_within_days') ?? ''}>
+                  <select id="f-due" name="due_within_days" defaultValue={params.get('due_within_days') ?? ''} onChange={() => applyFilters()}>
                     <option value="">Any time</option>
                     <option value="7">Closing within 7 days</option>
                     <option value="30">Closing within 30 days</option>
                   </select>
                 </div>
                 <label className="check">
-                  <input type="checkbox" name="remote" value="true" defaultChecked={params.get('remote') === 'true'} />
+                  <input type="checkbox" name="remote" value="true" defaultChecked={params.get('remote') === 'true'} onChange={() => applyFilters()} />
                   Remote only
                 </label>
                 <label className="check">
-                  <input type="checkbox" name="verified_only" value="true" defaultChecked={params.get('verified_only') === 'true'} />
+                  <input type="checkbox" name="verified_only" value="true" defaultChecked={params.get('verified_only') === 'true'} onChange={() => applyFilters()} />
                   Verified only
                 </label>
               </div>

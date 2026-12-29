@@ -7,12 +7,12 @@ import { AuthProvider } from './auth'
 import { BoardPage } from './pages/BoardPage'
 import { heldBack } from './test/heldBack'
 
-const nav: { go: (to: string) => void } = { go: () => {} }
+const nav: { go: (to: string | number) => void } = { go: () => {} }
 
 function Grab() {
   const navigate = useNavigate()
   useEffect(() => {
-    nav.go = (to) => void navigate(to)
+    nav.go = (to) => void (typeof to === 'number' ? navigate(to) : navigate(to))
   }, [navigate])
   return null
 }
@@ -120,4 +120,71 @@ it('asks for nothing when the search has not changed', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Show roles' }))
   expect(asked).toBe(before)
   expect(screen.getByText('Role a')).toBeInTheDocument()
+})
+
+describe('filters that show the roles at once', () => {
+  const none = { items: [], total: 0, next_offset: null }
+  const roleFor = (query: URLSearchParams): Answer => ({ items: [role(query.get('location') ?? 'all')], total: 1, next_offset: null })
+
+  it('searches when a box is ticked or a deadline chosen, and keeps the focus there', async () => {
+    const asked: string[] = []
+    renderBoard((query) => {
+      asked.push(query.toString())
+      return none
+    })
+    await userEvent.click(await screen.findByText('More filters'))
+    for (const [label, sent] of [['Remote only', 'remote=true'], ['Verified only', 'verified_only=true']]) {
+      await userEvent.click(screen.getByLabelText(label))
+      await waitFor(() => expect(asked.at(-1)).toContain(sent))
+      expect(screen.getByLabelText(label)).toHaveFocus()
+    }
+    await userEvent.selectOptions(screen.getByLabelText('Deadline'), '7')
+    await waitFor(() => expect(asked.at(-1)).toContain('due_within_days=7'))
+    expect(asked.at(-1)).toContain('q=first')
+  })
+
+  it('searches a location once typing pauses, keeps what is being typed, and Back takes one step', async () => {
+    const asked: (string | null)[] = []
+    renderBoard((query) => {
+      asked.push(query.get('location'))
+      return roleFor(query)
+    })
+    await userEvent.click(await screen.findByText('More filters'))
+    const location = screen.getByLabelText('Location')
+    await userEvent.type(location, 'New ')
+    expect(await screen.findByText('Role New')).toBeInTheDocument()
+    expect(location).toHaveValue('New ')
+    await userEvent.type(location, 'York')
+    expect(await screen.findByText('Role New York')).toBeInTheDocument()
+    expect(location).toHaveFocus()
+    expect(asked).toEqual([null, 'New', 'New York'])
+    act(() => nav.go(-1))
+    expect(await screen.findByText('Role all')).toBeInTheDocument()
+    expect(location).toHaveValue('')
+  })
+
+  it('searches a location at once on Enter, and only once', async () => {
+    const asked: (string | null)[] = []
+    renderBoard((query) => {
+      asked.push(query.get('location'))
+      return roleFor(query)
+    })
+    await userEvent.click(await screen.findByText('More filters'))
+    await userEvent.type(screen.getByLabelText('Location'), 'Kisumu{Enter}')
+    await screen.findByText('Role Kisumu')
+    await new Promise((done) => setTimeout(done, 600))
+    expect(asked).toEqual([null, 'Kisumu'])
+  })
+
+  it('keeps More filters open when the last one is cleared', async () => {
+    renderBoard(() => none)
+    act(() => nav.go('/board?remote=true'))
+    const remote = screen.getByLabelText('Remote only')
+    await waitFor(() => expect(remote).toBeChecked())
+    expect(remote.closest('details')).toHaveAttribute('open')
+    await userEvent.click(remote)
+    await screen.findByText('More filters')
+    expect(remote.closest('details')).toHaveAttribute('open')
+    expect(remote).toHaveFocus()
+  })
 })

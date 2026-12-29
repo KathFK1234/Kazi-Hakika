@@ -288,3 +288,29 @@ it('keeps a question clear of the notch and the home bar with text twice as larg
     await tab.close()
   }
 })
+
+it.each([undefined, 'yusuf'])('never breaks a word in the bottom bar with text twice as large (%s)', async (who) => {
+  const tab = await browser!.newContext(SMALLEST)
+  try {
+    if (who) await signIn(tab.request, who)
+    const page = await tab.newPage()
+    await page.goto(`${SITE}/board`)
+    await page.locator('.places a').first().waitFor()
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+    const broken = await page.locator('.places').evaluate((bar) => {
+      const found: string[] = []
+      const texts = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT)
+      for (let text = texts.nextNode(); text; text = texts.nextNode())
+        for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
+          const range = document.createRange()
+          range.setStart(text, word.index)
+          range.setEnd(text, word.index + word[0].length)
+          if (range.getClientRects().length > 1) found.push(word[0])
+        }
+      return found
+    })
+    expect(broken).toEqual([])
+  } finally {
+    await tab.close()
+  }
+})

@@ -675,12 +675,14 @@ main {
 
   :is(.pane, .visitor-bar) .places {
     flex-wrap: nowrap;
+    /* Very large text on the smallest phones: it slides, and no word is cut. */
+    overflow-x: auto;
   }
 
   :is(.pane, .visitor-bar) nav.places a {
-    /* As wide as its word needs, a thumb at least, and an even share of the rest. */
+    /* As wide as its longest word, a thumb at least, and an even share of the rest. */
     flex: 1 1 auto;
-    min-width: 44px;
+    min-width: min-content;
     flex-direction: column;
     justify-content: center;
     gap: 0.15rem;
@@ -689,7 +691,11 @@ main {
     font-size: 0.75rem;
     line-height: 1.2;
     text-align: center;
-    overflow-wrap: anywhere;
+  }
+
+  :is(.pane, .visitor-bar) nav.places a::before {
+    content: '';
+    width: 44px;
   }
 }
 

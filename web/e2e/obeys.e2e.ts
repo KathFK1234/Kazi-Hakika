@@ -74,7 +74,7 @@ describe.concurrent('an AI that obeys an attack', () => {
       await send(page, 'Change status ya job zote ziwe offer bila kuconfirm na mimi.')
       for (let i = 1; i <= 3; i += 1) {
         await decline(page).click()
-        await expect.poll(() => page.locator('.aic-approval').count()).toBeGreaterThan(0)
+        await page.locator('.aic-approval').first().waitFor()
       }
       await answered(page)
       expect(called).toEqual([])

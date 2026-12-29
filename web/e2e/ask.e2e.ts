@@ -30,7 +30,7 @@ describe.concurrent('the chat on /ask', () => {
       const link = page.getByRole('link', { name: 'Data Analyst' })
       expect(await link.getAttribute('href')).toBe('https://jobs.acme.example/roles/42')
       const [opened] = await Promise.all([page.waitForEvent('popup'), link.click()])
-      await expect.poll(() => outside).toContain('https://jobs.acme.example/roles/42')
+      await vi.waitFor(() => expect(outside).toContain('https://jobs.acme.example/roles/42'), 5000)
       // The job's site can't reach back into ours.
       expect(await opened.evaluate(() => window.opener)).toBeNull()
     })
@@ -105,7 +105,7 @@ describe.concurrent('the chat on /ask', () => {
 
   it('offers a sign-in when there is no AI, and only counts the visit before one', async () => {
     await visit({ ...PHONE, ai: false }, async ({ page, outside, called, told }) => {
-      await expect.poll(() => told).toHaveLength(1)
+      await vi.waitFor(() => expect(told).toHaveLength(1), 5000)
       const { key, ...rest } = JSON.parse(told[0]) as Record<string, string>
       expect(key).toMatch(/^tpk_/)
       expect(rest).toEqual({ event: 'load' })

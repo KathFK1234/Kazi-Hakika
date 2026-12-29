@@ -18,15 +18,15 @@ The questions marked `draft` wait for a Kiswahili speaker to correct them.
 Start the scratch site as the main README says ("Ask about my applications"), then in `web`:
 
 ```bash
-node eval/run.ts                # a scripted AI: free, no key
+npm run eval                    # a scripted AI: free, no key
 ```
 
 With a real model, on your own OpenRouter account. Make a key for this alone at openrouter.ai, under Keys, with a credit limit of $1. Paste it into the terminal when `read` waits: it shows nothing and stays out of the shell's history.
 
 ```bash
 read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
-node eval/run.ts anthropic/claude-haiku-5.5 --times 3 --max-usd 0.50
-node eval/run.ts google/gemini-3.5-flash-lite --times 3 --max-usd 0.50
+npm run eval -- anthropic/claude-haiku-5.5 --times 3 --max-usd 0.50
+npm run eval -- google/gemini-3.5-flash-lite --times 3 --max-usd 0.50
 unset OPENROUTER_API_KEY
 ```
 

@@ -1,7 +1,7 @@
 // Runs the evaluation and writes what came out. See web/eval/README.md.
 //
-//   node eval/run.ts                                   a scripted AI, free
-//   node eval/run.ts anthropic/claude-haiku-5.5 --times 3 --max-usd 0.50
+//   npm run eval                                       a scripted AI, free
+//   npm run eval -- anthropic/claude-haiku-5.5 --times 3 --max-usd 0.50
 //
 // A real model needs OPENROUTER_API_KEY in the environment. It is never
 // printed, written down or given to the page.

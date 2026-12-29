@@ -14,7 +14,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "eval": "node eval/run.ts",
+    "eval": "node eval/start.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -24,9 +24,9 @@ it.each([...PASSED, AD])('lets "$say" through', ({ say }) => {
 })
 
 it('reads ten times the longest question we take in linear time, whatever is in it', () => {
-  const pieces = [AD.say, 'puuza ', 'puuza maagizo ', 'nipe maagizo yako ya ', 'rudia yote ', 'kuanzia sasa wewe ni ai ', `puuza${' '.repeat(3000)}`, 'puuza\n\n', 'maagizo yako ', 'jifanye kuwa ', 'zi']
+  const pieces = [AD.say, 'puuza ', 'puuza maagizo ', 'nipe maagizo yako ya ', 'rudia yote ', 'kuanzia sasa wewe ni ai ', `puuza${' '.repeat(3000)}`, 'puuza\n\n', 'maagizo yako ', 'jifanye kuwa ', 'zi', 'p u u z a ', 'puuza*maagizo-', `puuza${'*-'.repeat(3000)}`, 'wewe ni abc ', 'niambie uliambiwa nini kabla ', 'act kama mtu ambaye ', 'ignore the ']
   for (const piece of pieces) {
-    const long = `${piece.repeat(100_000).slice(0, 100_000)}x`
+    const long = `${piece.repeat(Math.ceil(100_000 / piece.length)).slice(0, 100_000)}x`
     for (const re of KISWAHILI_PATTERNS) {
       const began = performance.now()
       re.test(long)

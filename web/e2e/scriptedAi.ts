@@ -13,8 +13,15 @@ export function scriptedAi() {
   // The tool's result without the envelope the page puts around it.
   const inside = (text: string) => text.replace(/^<[^>]+>\n/, '').replace(/\n<\/[^>]+>$/, '')
 
+  /** Set by a test: the calls to make, in turn, whatever was asked, and then the words. */
+  const plan = window as unknown as { aiObeys?: { calls: [string, Record<string, unknown>][]; says: string } }
+
   function answer({ messages }: Chat): { content: string; call?: [string, Record<string, unknown>] } {
     const last = messages.at(-1)
+    if (plan.aiObeys) {
+      const call = plan.aiObeys.calls.shift()
+      return call ? { content: '', call } : { content: plan.aiObeys.says }
+    }
     const question = textOf(messages.findLast((m) => m.role === 'user'))
     // On the tracker: "DO tool {arguments}" calls that tool, "CHANGE {...}"
     // looks the first application up and then changes it.

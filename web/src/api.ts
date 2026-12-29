@@ -112,10 +112,9 @@ export type RoleInput = {
   remote: boolean
   deadline: string | null
 }
-export type BoardPostInput = RoleInput & {
-  ad_text: string
-  agency_name: string | null
-}
+/** For the checks only: used once and never saved. */
+export type AdInput = { ad_text: string; agency_name: string | null }
+export type BoardPostInput = RoleInput & AdInput
 export type PostResult = { role: BoardRole; message: string; lookups_paused: boolean; paused_reason?: 'limit' | 'busy' | null }
 export type ReportAbout = 'role' | 'company'
 export type ReportReason = 'fee' | 'fake' | 'expired' | 'duplicate' | 'other'
@@ -464,7 +463,7 @@ export const api = {
   disconnect: (id: string) => request<void>('DELETE', `/api/connections/${encodeURIComponent(id)}`),
 
   boardRole: (id: string) => getJson<BoardRole>(`/api/board/${encodeURIComponent(id)}`),
-  editRole: (id: string, role: RoleInput, before: RoleInput) =>
+  editRole: (id: string, role: BoardPostInput, before: RoleInput) =>
     request<{ role: AdminRole; message: string }>('PATCH', `/api/admin/board/${encodeURIComponent(id)}`, { ...role, before }),
   companyDone: (company_key: string, seen_until: string) =>
     request<void>('POST', '/api/admin/companies/done', { company_key, seen_until }),

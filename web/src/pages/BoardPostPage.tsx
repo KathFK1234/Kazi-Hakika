@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { askFirst } from '../askFirst'
 import { api, type BoardPostInput, type BoardRole, type PostResult } from '../api'
 import { useAuth } from '../auth-context'
 import { CheckList, StatusBadge } from '../components/Checks'
-import { Field, FormError } from '../components/Field'
-import { RoleFields } from '../components/RoleFields'
+import { FormError } from '../components/Field'
+import { AdFields, RoleFields } from '../components/RoleFields'
 import { JobLink } from '../components/JobLink'
-import { halfTypedDate, orNull, ROLE_FIELDS } from '../roleFields'
-import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
+import { halfTypedDate, ROLE_FIELDS } from '../roleFields'
+import { errorMessage, formError, toProblem, type Problem } from '../errors'
 import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
 import { RoleMeta } from './BoardPage'
@@ -26,7 +26,6 @@ const EMPTY: BoardPostInput = {
   ad_text: '',
   agency_name: null,
 }
-const AD_TEXT_MAX = 10_000
 const FIELDS = [...ROLE_FIELDS, 'agency_name'] as const
 
 export function BoardPostPage() {
@@ -36,11 +35,6 @@ export function BoardPostPage() {
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<PostResult | null>(null)
-  const adId = useId()
-
-  function set<K extends keyof BoardPostInput>(key: K, value: BoardPostInput[K]) {
-    setForm((f) => ({ ...f, [key]: value }))
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -115,29 +109,12 @@ export function BoardPostPage() {
         <h1>Share a role</h1>
         <form onSubmit={submit} noValidate>
           <RoleFields form={form} onChange={(change) => setForm((f) => ({ ...f, ...change }))} problem={problem} />
-          <div className="field">
-            <label htmlFor={adId}>The ad's text (optional, recommended)</label>
-            <textarea
-              id={adId}
-              rows={6}
-              maxLength={AD_TEXT_MAX}
-              value={form.ad_text}
-              onChange={(e) => set('ad_text', e.target.value)}
-              aria-describedby={`${adId}-hint`}
-            />
-            <p className="hint" id={`${adId}-hint`}>
-              Paste it to check for fees, personal email addresses and WhatsApp-only contact. We use it for the checks and
-              then discard it: it isn't saved or shown.
-            </p>
-          </div>
-          <Field
-            label="Recruiting agency (only for jobs abroad)"
-            name="agency_name"
-            maxLength={200}
-            hint="Checked against the National Employment Authority's licensed list. Not saved."
-            error={fieldError(problem, 'agency_name')}
-            value={form.agency_name ?? ''}
-            onChange={(e) => set('agency_name', orNull(e.target.value))}
+          <AdFields
+            form={form}
+            onChange={(change) => setForm((f) => ({ ...f, ...change }))}
+            problem={problem}
+            label="The ad's text (optional, recommended)"
+            hint="Paste it to check for fees, personal email addresses and WhatsApp-only contact. We use it for the checks and then discard it: it isn't saved or shown."
           />
           <FormError message={formError(problem, FIELDS)} />
           <div className="form-actions">

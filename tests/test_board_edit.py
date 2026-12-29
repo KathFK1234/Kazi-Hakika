@@ -1,5 +1,6 @@
 """A moderator corrects a role on the board: who may, and what follows from it."""
 
+import logging
 import uuid
 from typing import Any
 
@@ -16,10 +17,13 @@ from app.jobs import daily
 from app.services.checking import OUTBOUND_PER_ACTOR
 from app.services.email import EmailMessage, Mailer
 from app.services.lookups import Fetcher
-from app.services.verify import NOT_AGAIN
+from app.services.verify import NOT_READ, TEXT_LABELS
 from tests.factories import make_board_role, make_user
 from tests.test_board import (
+    GOOD_TEXT,
     PUBLIC,
+    SCAM_TEXT,
+    SENTINEL,
     _established,
     _join,
     _make_admin,
@@ -132,14 +136,17 @@ def test_a_new_link_is_checked_and_the_label_follows(admin: TestClient) -> None:
     assert "Its label is now Unverified." in r.json()["message"]
     checks = _checks(edited)
     assert checks["link_resolves"] == "warn" and checks["domain_match"] != "pass"
-    # What the ad's text said still stands: it doesn't depend on the link.
-    assert checks["fee_language"] == "pass"
+    # Nobody has read the ad behind the new link.
+    assert [checks[i] for i in TEXT_LABELS] == ["skip"] * 4
+    assert {c["detail"] for c in edited["checks"] if c["result"] == "skip"} == {NOT_READ}
     assert edited["checked_at"] > role["checked_at"]
     assert _public(admin)[0]["status"] == "unverified"
-    # And back: the label is earned again.
+    # The right link alone doesn't earn the label again: the ad has to be read.
     _asked(admin)
     again = _edit(admin, edited, job_url=URL).json()["role"]
-    assert again["status"] == "verified"
+    assert again["status"] == "unverified"
+    read = _edit(admin, again, ad_text=GOOD_TEXT).json()["role"]
+    assert read["status"] == "verified"
 
 
 def test_a_new_company_name_is_compared_without_opening_the_link_again(admin: TestClient) -> None:
@@ -153,20 +160,52 @@ def test_a_new_company_name_is_compared_without_opening_the_link_again(admin: Te
     assert asked == []
 
 
-def test_what_only_the_ads_text_could_answer_again_says_so(admin: TestClient) -> None:
+def test_the_ads_text_is_checked_once_and_never_kept(
+    admin: TestClient, owner_engine: Engine, caplog: pytest.LogCaptureFixture
+) -> None:
+    role = _posted(admin, ad_text="")
+    assert role["status"] == "unverified"
+    asked = _asked(admin)
+    with caplog.at_level(logging.DEBUG):
+        r = _edit(admin, role, ad_text=f"Send your CV to hr@tausi.co.ke. {SENTINEL}")
+        assert r.json()["role"]["status"] == "verified"
+        assert r.json()["role"]["notes"] == ["Apply by email"]
+        assert asked == []  # the link is the same one
+        scam = _edit(admin, role, ad_text=SCAM_TEXT)
+    assert scam.json()["role"]["status"] == "flagged"
+    assert "off the board" in scam.json()["message"] and _public(admin) == []
+    # A flag stays with a new link, until the text is read again.
+    moved = _edit(admin, role, job_url=f"{URL}-2").json()["role"]
+    assert (moved["status"], _checks(moved)["fee_language"]) == ("flagged", "flag")
+    clear = _edit(admin, moved, ad_text=GOOD_TEXT).json()["role"]
+    assert clear["status"] == "verified" and len(_public(admin)) == 1
+    with owner_engine.connect() as c:
+        for table in ("board_roles", "board_edits"):
+            rows = c.execute(text(f"SELECT t::text FROM {table} t")).scalars()  # noqa: S608
+            assert SENTINEL not in " ".join(rows)
+    assert SENTINEL not in caplog.text
+
+
+def test_an_agency_named_with_the_text_is_looked_up_and_not_kept(
+    admin: TestClient, owner_engine: Engine
+) -> None:
+    admin.post("/api/admin/nea", json={"csv": "Name,Status\nSafari Recruiters Ltd,Licensed\n"})
     role = _posted(admin)
-    edited = _edit(admin, role, job_url="https://bit.ly/abc").json()["role"]
-    [contact] = [c for c in edited["checks"] if c["id"] == "whatsapp_only"]
-    assert (contact["result"], contact["detail"]) == ("skip", NOT_AGAIN)
+    sent = _edit(admin, role, ad_text=ABROAD, agency_name="Safari Recruiters").json()["role"]
+    assert _checks(sent)["overseas_recruiter"] == "pass"
+    assert "Safari" not in str(sent)
+    alone = _edit(admin, role, ad_text=ABROAD).json()["role"]
+    assert _checks(alone)["overseas_recruiter"] == "flag"
 
 
 def test_a_note_outlives_an_edit_and_a_given_location_ends_its_own(admin: TestClient) -> None:
     role = _posted(admin, location=None, ad_text="Send your CV to hr@tausi.co.ke.")
     assert role["notes"] == ["Location not given", "Apply by email"]
-    url = "https://www.tausi.co.ke/careers/moved"
-    edited = _edit(admin, role, job_url=url, location="Nairobi").json()["role"]
-    assert edited["notes"] == ["Apply by email"]
-    assert edited["status"] == "verified"
+    edited = _edit(admin, role, location="Nairobi").json()["role"]
+    assert (edited["notes"], edited["status"]) == (["Apply by email"], "verified")
+    # It was about the ad behind the old link.
+    moved = _edit(admin, edited, job_url="https://www.tausi.co.ke/careers/moved").json()["role"]
+    assert moved["notes"] == []
 
 
 def test_a_red_flag_about_an_agency_is_not_edited_away(admin: TestClient) -> None:

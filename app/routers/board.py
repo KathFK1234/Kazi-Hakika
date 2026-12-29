@@ -99,13 +99,17 @@ class RoleFields(BaseModel):
         return v
 
 
-class BoardPostIn(RoleFields):
-    """A role to share. ad_text and agency_name feed the checks; neither is stored."""
+class AdFields(BaseModel):
+    """These feed the checks; neither is stored."""
 
     ad_text: str = Field(default="", max_length=AD_TEXT_MAX)
     agency_name: str | None = Field(default=None, max_length=200)
 
     _no_agency = field_validator("agency_name", mode="before")(_blank_to_none)
+
+
+class BoardPostIn(RoleFields, AdFields):
+    """A role to share."""
 
 
 class CheckOut(BaseModel):

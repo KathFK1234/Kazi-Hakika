@@ -81,6 +81,8 @@ describe('editing a role on the board', () => {
       ...FIELDS,
       title: 'Senior Analyst',
       remote: true,
+      ad_text: '',
+      agency_name: null,
       before: FIELDS,
     })
   })
@@ -120,6 +122,14 @@ describe('editing a role on the board', () => {
     await userEvent.click(screen.getByRole('button', { name: /Start again/ }))
     expect(await screen.findByRole('status')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it("sends the ad's text for the checks", async () => {
+    const calls = mockApi({ ...admin, 'GET /api/board/r1': ROLE, 'PATCH /api/admin/board/r1': () => ({ status: 409, body: { detail: 'x' } }) })
+    renderAt('/board/r1/edit')
+    await userEvent.type(await screen.findByLabelText("The ad's text (optional)"), 'Apply on our site.')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({ ad_text: 'Apply on our site.', before: FIELDS }))
   })
 
   it.each(['/board/r1/edit', '/board/new'])('does not send a date that is only half typed (%s)', async (path) => {

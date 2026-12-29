@@ -1,4 +1,5 @@
-import type { RoleInput } from '../api'
+import { useId } from 'react'
+import type { AdInput, RoleInput } from '../api'
 import { fieldError, type Problem } from '../errors'
 import { orNull } from '../roleFields'
 import { Field } from './Field'
@@ -36,6 +37,48 @@ export function RoleFields({ form, onChange, problem }: Props) {
         <input type="checkbox" checked={form.remote} onChange={(e) => onChange({ remote: e.target.checked })} />
         Remote role
       </label>
+    </>
+  )
+}
+
+const AD_TEXT_MAX = 10_000
+
+type AdProps = {
+  form: AdInput
+  onChange: (change: Partial<AdInput>) => void
+  problem: Problem | null
+  label: string
+  hint: string
+}
+
+/** What feeds the checks and is never saved. */
+export function AdFields({ form, onChange, problem, label, hint }: AdProps) {
+  const id = useId()
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={id}>{label}</label>
+        <textarea
+          id={id}
+          rows={6}
+          maxLength={AD_TEXT_MAX}
+          value={form.ad_text}
+          onChange={(e) => onChange({ ad_text: e.target.value })}
+          aria-describedby={`${id}-hint`}
+        />
+        <p className="hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      </div>
+      <Field
+        label="Recruiting agency (only for jobs abroad)"
+        name="agency_name"
+        maxLength={200}
+        hint="Checked against the National Employment Authority's licensed list. Not saved."
+        error={fieldError(problem, 'agency_name')}
+        value={form.agency_name ?? ''}
+        onChange={(e) => onChange({ agency_name: orNull(e.target.value) })}
+      />
     </>
   )
 }

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
-import { api, type AdminRole, type BoardRole, type RoleInput } from '../api'
+import { api, type AdminRole, type BoardRole, type BoardPostInput, type RoleInput } from '../api'
 import { useAuth } from '../auth-context'
 import { ActionButton } from '../components/ActionButton'
 import { CheckList } from '../components/Checks'
 import { FormError } from '../components/Field'
 import { LoadFailed } from '../components/LoadFailed'
 import { Loading } from '../components/Loading'
-import { RoleFields } from '../components/RoleFields'
+import { AdFields, RoleFields } from '../components/RoleFields'
 import { errorMessage, formError, toProblem, type Problem } from '../errors'
 import { halfTypedDate, ROLE_FIELDS } from '../roleFields'
 import { useNewest } from '../useNewest'
@@ -19,13 +19,16 @@ function fieldsOf(role: BoardRole): RoleInput {
   return { title, company_name, job_url, location, remote, deadline }
 }
 
+const NO_AD = { ad_text: '', agency_name: null }
+const FIELDS = [...ROLE_FIELDS, 'agency_name'] as const
+
 export function BoardEditPage() {
   useTitle('Edit a role')
   const { me } = useAuth()
   const { id = '' } = useParams()
   // As it was when it was opened: the server saves only if it still is.
   const [before, setBefore] = useState<RoleInput | null>(null)
-  const [form, setForm] = useState<RoleInput | null>(null)
+  const [form, setForm] = useState<BoardPostInput | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
@@ -44,7 +47,7 @@ export function BoardEditPage() {
         api.boardRole(id),
         (role) => {
           setBefore(fieldsOf(role))
-          setForm(fieldsOf(role))
+          setForm({ ...fieldsOf(role), ...NO_AD })
           setFilled((n) => n + 1)
           setFailed(null)
           setProblem(null)
@@ -126,11 +129,18 @@ export function BoardEditPage() {
       {form && (
         <form onSubmit={submit} noValidate>
           <RoleFields key={filled} form={form} onChange={(change) => setForm((f) => f && { ...f, ...change })} problem={problem} />
+          <AdFields
+            form={form}
+            onChange={(change) => setForm((f) => f && { ...f, ...change })}
+            problem={problem}
+            label="The ad's text (optional)"
+            hint="Paste it to run the checks on fees, personal email addresses and WhatsApp-only contact again. We use it once and then discard it: it isn't saved or shown. If you change the link and leave this empty, those checks go back to not checked."
+          />
           <p className="hint">
             The label comes from the checks. If you change the link or the company, the checks that depend on it run again.
             Roles people saved to their own tracker stay as they are.
           </p>
-          <FormError message={formError(problem, ROLE_FIELDS) ?? failed} />
+          <FormError message={formError(problem, FIELDS) ?? failed} />
           <div className="form-actions">
             <ActionButton className="primary" busy={busy}>
               {busy ? 'Saving… (up to 10 seconds)' : 'Save changes'}

@@ -33,6 +33,7 @@ from app.models import (
     User,
 )
 from app.routers.board import (
+    AdFields,
     BoardRoleOut,
     RoleFields,
     already_posted,
@@ -86,7 +87,7 @@ class RoleBefore(BaseModel):
     deadline: date | None
 
 
-class RoleEditIn(RoleFields):
+class RoleEditIn(RoleFields, AdFields):
     before: RoleBefore
 
 
@@ -337,21 +338,22 @@ def edit(
     fetcher: FetcherDep,
 ) -> RoleEdited:
     """Correct what a role says. The label is never set here: it follows from
-    the checks, and those that depend on the link or the company are redone."""
+    the checks: those that depend on the link or the company are redone, and
+    those on the ad's text if it is given (used once, never stored)."""
     role = db.get(BoardRole, role_id)
     if role is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Role not found.")
     _refuse_stale(role, body.before)
     new = {name: getattr(body, name) for name in RoleBefore.model_fields}
-    if new == body.before.model_dump():
+    if new == body.before.model_dump() and not body.ad_text.strip():
         return RoleEdited(role=_done(db, role, auth.user_id), message="Nothing was changed.")
     moved = body.job_url != body.before.job_url
     if moved:
         refuse_duplicate(db, body.job_url)
     was = Ad(body.before.job_url, "", body.before.company_name, None)
-    now = Ad(body.job_url, "", body.company_name, None)
+    now = Ad(body.job_url, body.ad_text.strip(), body.company_name, body.agency_name)
     again: Recheck | None = None
-    if was != now:
+    if moved or was.company != now.company or now.text:
         # Up to ten seconds, so before the row is locked.
         again = look_again(db, fetcher, get_limiter(request), f"user:{auth.user_id}", was, now)
     db.rollback()

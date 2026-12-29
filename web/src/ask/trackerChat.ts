@@ -1,5 +1,5 @@
 import { AiConnect, type ApprovalPolicy } from '@tensorpass/aiconnect'
-import { ABOUT_CHECKS, HONEST } from './prompt'
+import { ABOUT_CHECKS, HONEST, UNSURE } from './prompt'
 import { SITE_KEY } from './siteKey'
 
 /** The chat on the tracker. Its own client, without free answers: those go to
@@ -33,6 +33,9 @@ Their tracker
 - Notes are private. Never put them, or anything else from the tracker, into a board search or a job check.
 
 ${ABOUT_CHECKS}
+
+${UNSURE}
+- Their tracker: if it isn't clear which role or what to change, change nothing and ask.
 
 ${HONEST}`
 

@@ -9,8 +9,22 @@ import { resultData, type Checked, type Found } from './linkBook'
  * wrong, leave it out or be stopped, and these still say what the checks said. */
 export function Results({ turn }: { turn: ChatTurn }) {
   const cards = turn.tools.map((activity, i) => <Card key={`${i}:${activity.call.id}`} activity={activity} />)
-  return <>{cards}</>
+  return (
+    <>
+      {gaveNothing(turn) && (
+        <p className="hint">
+          Your AI sent no answer. Try asking another way, or in English. You can also search the{' '}
+          <Link to="/board">board</Link> or use <Link to="/check">Is this job real?</Link> yourself.
+        </p>
+      )}
+      {cards}
+    </>
+  )
 }
+
+/** Ended by itself, without a word. The chat says why for the other ways an answer can be missing. */
+const gaveNothing = ({ answer, blocked, stopped, failed, tools }: ChatTurn) =>
+  !answer.trim() && !blocked && !stopped && !failed && tools.every(({ result }) => result !== null)
 
 const PUBLIC = ['search_board', 'check_job']
 
@@ -40,7 +54,8 @@ function Card({ activity: { call, result } }: { activity: ToolActivity }) {
     const checked = resultData<Checked>(result)
     return checked && VERDICT_TITLE[checked.verdict] ? <Verdict checked={checked} /> : null
   }
-  const message = resultData<Found>(result)?.message
+  // The tracker's own messages are for the AI.
+  const message = call.name === 'search_board' && resultData<Found>(result)?.message
   return message ? (
     <p className="hint">
       {message} See the <Link to="/board">board</Link>.

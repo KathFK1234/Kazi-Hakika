@@ -180,6 +180,17 @@ def test_reading_the_tracker(tab: Tab) -> None:
     assert tab.call("upcoming_deadlines", days=2)["total"] == 0
 
 
+def test_nothing_found_is_said_in_words(tab: Tab) -> None:
+    assert tab.call("list_applications")["message"] == "The tracker is empty."
+    assert "deadline" in tab.call("upcoming_deadlines")["message"]
+    tab.add()
+    assert "message" not in tab.call("list_applications")
+    for none in ({"stage": ["offer"]}, {"due_within_days": 3}):
+        found = tab.call("list_applications", **none)
+        assert found["message"] == "No role in the tracker matches this."
+        assert found["applications"] == [] and found["total"] == 0
+
+
 def test_only_the_job_link_can_become_a_link(tab: Tab) -> None:
     app = tab.add(
         role_title="https://evil.example/pay",

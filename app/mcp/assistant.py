@@ -180,13 +180,21 @@ class ChatContext(ToolContext):
 
 
 def _list(ctx: ToolContext, args: ListArgs) -> dict[str, Any]:
-    return fitted(plain(list_applications(ctx, args)), "applications", args.offset)
+    found = plain(list_applications(ctx, args))
+    if not found["total"]:
+        filtered = args.stage is not None or args.due_within_days is not None
+        found["message"] = (
+            "No role in the tracker matches this." if filtered else "The tracker is empty."
+        )
+    return fitted(found, "applications", args.offset)
 
 
 def _upcoming(ctx: ToolContext, args: UpcomingArgs) -> dict[str, Any]:
     found = fitted(plain(upcoming_deadlines(ctx, args)), "applications", 0)
     if found.pop("next_offset", None) is not None:
         found["message"] = "Not all are here. list_applications has the rest."
+    elif not found["total"]:
+        found["message"] = "No role in the tracker has a deadline in these days."
     return found
 
 

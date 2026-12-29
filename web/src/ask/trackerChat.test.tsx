@@ -1,18 +1,25 @@
 import { act, render, screen } from '@testing-library/react'
 import { toolError } from '@tensorpass/aiconnect'
 import { MemoryRouter } from 'react-router'
+import type { ChatTurn } from '@tensorpass/aiconnect-react'
 import { vi } from 'vitest'
 import { AppRoutes } from '../App'
 import { AuthProvider } from '../auth'
 import { app, META, mockApi, ME } from '../test/mockApi'
 import { ChangeCard } from './ChangeCard'
 import { LinkBook } from './linkBook'
+import { PROMPT, UNSURE } from './prompt'
 import { Results } from './Results'
 import { asPerson, TRACKER_ENDPOINT } from './tools'
 import { APPROVAL, TRACKER_AI, TRACKER_LABELS, TRACKER_PROMPT } from './trackerChat'
 
 const change = (name: string, args: Record<string, unknown>) =>
   render(<ChangeCard call={{ id: 'c1', name, arguments: args }} />)
+
+it('both chats are told what to do instead of guessing, and the tracker to change nothing', () => {
+  expect(PROMPT).toContain(UNSURE)
+  expect(TRACKER_PROMPT).toContain(`${UNSURE}\n- Their tracker: if it isn't clear which role or what to change, change nothing and ask.`)
+})
 
 describe('where tracker data may go', () => {
   it('never to the free answers', () => {
@@ -143,6 +150,32 @@ it.each([
   )
   const name = there ? 'Ask about my applications' : 'Page not found'
   expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+})
+
+describe('an answer without a word', () => {
+  const said = /Your AI sent no answer/
+  const show = (turn: Partial<ChatTurn>) =>
+    render(
+      <MemoryRouter>
+        <Results turn={{ question: 'q', answer: '', tools: [], ...turn }} />
+      </MemoryRouter>,
+    )
+  it.each([{}, { answer: ' \n' }, { tools: [{ call: { id: '1', name: 'list_applications', arguments: {} }, result: '{"total":0,"message":"The tracker is empty."}' }] }])('says so and gives a next step: %j', (turn) => {
+    show(turn)
+    expect(screen.getByText(said)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'board' })).toHaveAttribute('href', '/board')
+    expect(screen.queryByText(/tracker is empty/)).toBeNull()
+  })
+  it.each([
+    { answer: 'Two roles.' },
+    { blocked: 'answer' as const },
+    { stopped: true },
+    { failed: true },
+    { tools: [{ call: { id: '1', name: 'update_application', arguments: {} }, result: null }] },
+  ])('is not claimed when something else is the matter: %j', (turn) => {
+    show(turn)
+    expect(screen.queryByText(said)).toBeNull()
+  })
 })
 
 it.each([

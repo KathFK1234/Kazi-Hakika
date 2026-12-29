@@ -876,11 +876,6 @@ button.link {
   padding: 0.5rem 0.6rem;
 }
 
-/* As light as `button` alone, so a class that asks for a thumb's height gets it. */
-button:where(.link) {
-  min-height: 0;
-}
-
 .field {
   margin-bottom: 1.15rem;
   min-width: 0;
@@ -1185,7 +1180,6 @@ input[type='radio'] {
 }
 
 .closed-toggle {
-  min-height: 44px;
   margin-top: 0.25rem;
   padding-left: 0.3rem;
   font-size: 0.9rem;
@@ -3294,7 +3288,6 @@ dialog.ask button {
 
 button.link.inline {
   padding: 0.5rem 0;
-  min-height: 44px;
   text-decoration: underline;
 }
 

@@ -160,7 +160,9 @@ describe.concurrent('the chat on /ask', () => {
       await page.getByRole('button', { name: 'Connect your AI' }).click()
       const choices = page.getByRole('dialog', { name: 'Connect your AI' })
       // Everything that works here is offered, the wallet's accounts too.
-      await choices.getByRole('button', { name: /Claude/ }).waitFor()
+      const claude = choices.getByRole('link', { name: /Claude/ })
+      expect(await claude.getAttribute('href')).toMatch(/^https:\/\/chromewebstore\.google\.com\/detail\/ai-wallet\//)
+      expect(await claude.getAttribute('target')).toBe('_blank')
       const [popup] = await Promise.all([page.waitForEvent('popup'), choices.getByRole('button', { name: /OpenRouter/ }).click()])
       if (!popup.isClosed()) await popup.waitForEvent('close')
       await page.locator('.ask-chat').getByText('OpenRouter', { exact: true }).waitFor()

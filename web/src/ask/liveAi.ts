@@ -10,7 +10,7 @@ export function held(client: AiConnect): AiConnect {
 
 export const letGo = (client: AiConnect) => live.delete(client)
 
-// Where AI Connect 0.1.28 keeps an account someone signed in to on the page,
+// Where AI Connect 0.1.29 keeps an account someone signed in to on the page,
 // and in the tab what a chat said, with the `visitor` it was said by. A question
 // typed but not yet sent waits there too, while someone installs the wallet or
 // goes to the TensorPass app; the way back from that app is kept for the site.

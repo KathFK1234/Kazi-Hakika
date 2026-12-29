@@ -335,6 +335,9 @@ async function send(method: string, path: string, accept: string, body?: unknown
     credentials: 'same-origin',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((cause: unknown) => {
+    // The browser's own words are for developers, and each browser has others.
+    throw new Error("The server didn't answer. Check your connection, then try again.", { cause })
   })
   if (!response.ok) {
     let message =

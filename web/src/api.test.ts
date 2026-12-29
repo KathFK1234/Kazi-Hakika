@@ -6,6 +6,17 @@ function respond(body: string, status: number, type = 'text/html') {
 }
 
 describe('request', () => {
+  it.each(['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
+    'says plainly that nothing answered, not %j',
+    async (words) => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError(words)))
+      const error = await request('POST', '/api/x', {}).catch((e: unknown) => e)
+      // Not an ApiError: the server has said nothing.
+      expect(error).not.toBeInstanceOf(ApiError)
+      expect((error as Error).message).toBe("The server didn't answer. Check your connection, then try again.")
+    },
+  )
+
   it('turns an HTML success body into a friendly ApiError', async () => {
     respond('<html>waking up</html>', 200)
     await expect(request('GET', '/api/x')).rejects.toThrow('unexpected reply')

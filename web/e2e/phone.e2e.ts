@@ -76,6 +76,26 @@ it('never scrolls sideways with text twice as large', async () => {
   expect(await onEach(MEMBER, 'yusuf', tooWide)).toEqual([])
 })
 
+it('keeps what was written without a connection, and saves it once there is one', async () => {
+  const tab = await browser!.newContext(SMALLEST)
+  try {
+    await signIn(tab.request, 'yusuf')
+    const page = await tab.newPage()
+    await page.goto(`${SITE}/applications/new`)
+    await page.getByLabel('Role title').fill('Written in a tunnel')
+    await page.getByLabel('Company').fill('Tunnel Ltd')
+    await tab.setOffline(true)
+    const save = page.getByRole('button', { name: 'Add role' })
+    await save.tap()
+    await page.getByText("The server didn't answer. Check your connection, then try again.").waitFor()
+    await tab.setOffline(false)
+    await save.tap()
+    await page.getByRole('link', { name: 'Written in a tunnel' }).first().waitFor()
+  } finally {
+    await tab.close()
+  }
+})
+
 it.each([
   ['upright', { width: 390, height: 844 }, { top: 0, bottom: 34, left: 0, right: 0 }],
   ['sideways', { width: 844, height: 390 }, { top: 0, bottom: 21, left: 47, right: 47 }],

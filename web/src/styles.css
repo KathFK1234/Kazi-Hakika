@@ -1475,6 +1475,7 @@ input[type='radio'] {
 
 .role-line > span {
   font-size: 1.1rem;
+  overflow-wrap: anywhere;
 }
 
 .more-fields {
@@ -2830,6 +2831,11 @@ dialog.ask button {
 .role-meta {
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* A place or a handle can be one long word. */
+:is(.role-meta, .shared-by) {
+  overflow-wrap: anywhere;
 }
 
 .role-actions {

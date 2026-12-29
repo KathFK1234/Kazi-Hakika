@@ -1,6 +1,6 @@
 // What a phone needs of every page: fields an iPhone doesn't zoom in on, links a
 // thumb can hit, room for very large text, and nothing under the notch.
-import { chromium, type Browser, type Page } from 'playwright-core'
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { emptyTracker, PHONE, SITE, signIn } from './visit.ts'
 
 type Person = 'visitor' | 'new' | 'with roles'
@@ -10,7 +10,7 @@ const PAGES: [string, Person, string[]][] = [
   [
     'someone with roles',
     'with roles',
-    ['/', '/applications', '/applications?stage=saved', '/applications/new', '/board', '/board/new', '/check', '/ask'],
+    ['/', '/applications', '/applications?stage=saved', '/applications/new', '/applications/:id', '/board', '/board/new', '/check', '/ask'],
   ],
   // Nothing of their own yet, so what they see is the invitations to start.
   [
@@ -27,22 +27,25 @@ beforeAll(async () => {
 }, 100_000)
 afterAll(() => browser?.close())
 
-/** One due tomorrow, with its ad, and one that is over. */
+/** One that is over, and one due tomorrow with its ad: gives the id of that one. */
 async function twoRoles(request: Page['request']) {
   const { csrf_token } = (await (await request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
   const role = { role_title: 'Nurse', company_name: 'Afya', job_url: 'https://jobs.afya.example/1' }
   const deadline = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
-  for (const more of [{ stage: 'saved', deadline }, { stage: 'rejected' }]) {
+  let id = ''
+  for (const more of [{ stage: 'rejected' }, { stage: 'saved', deadline }]) {
     const answer = await request.post(`${SITE}/api/applications`, {
       data: { ...role, ...more },
       headers: { origin: SITE, 'x-csrf-token': csrf_token },
     })
     expect(answer.ok()).toBe(true)
+    id = ((await answer.json()) as { id: string }).id
   }
+  return id
 }
 
 /** Opens each page on the smallest phone and gathers what `faults` finds there. */
-async function onEach(paths: string[], person: Person, faults: (page: Page) => Promise<string[]>) {
+async function onEach(paths: string[], person: Person, faults: (page: Page) => Promise<string[]>, before?: (tab: BrowserContext) => Promise<void>) {
   const tab = await browser!.newContext(SMALLEST)
   const found: string[] = []
   try {
@@ -51,10 +54,11 @@ async function onEach(paths: string[], person: Person, faults: (page: Page) => P
       await signIn(tab.request, 'yusuf')
       await emptyTracker(tab.request)
     }
-    if (person === 'with roles') await twoRoles(tab.request)
+    const id = person === 'with roles' ? await twoRoles(tab.request) : ''
+    await before?.(tab)
     const page = await tab.newPage()
     for (const path of paths) {
-      await page.goto(`${SITE}${path}`)
+      await page.goto(`${SITE}${path.replace(':id', id)}`)
       await page.getByRole('heading', { level: 1 }).first().waitFor()
       await page.locator('[aria-busy="true"]').first().waitFor({ state: 'detached' })
       for (const fault of await faults(page)) found.push(`${path}: ${fault}`)
@@ -88,23 +92,43 @@ const smallThings = (page: Page) =>
       ...[...document.querySelectorAll('a[href]:not(.skip-link), button:enabled, summary, select')]
         .filter((e) => seen(e) && !inSentence(e) && !reached(e))
         .map((e) => `too small for a thumb: ${e.textContent}`),
+      // Beside a title, a button without an edge looks like loose text.
+      ...[...document.querySelectorAll('.toolbar .button')]
+        .filter((e) => seen(e) && getComputedStyle(e).borderTopColor === 'rgba(0, 0, 0, 0)')
+        .map((e) => `no edge around ${e.textContent}`),
     ]
   })
 
-const tooWide = (page: Page) =>
+const crowded = (page: Page) =>
   page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
     const { scrollWidth, clientWidth } = document.documentElement
-    return scrollWidth > clientWidth ? [`${scrollWidth - clientWidth}px too wide`] : []
+    // Eight letters or so have to be in sight while they are typed.
+    const typedIn = [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=file]), textarea')]
+    return [
+      ...(scrollWidth > clientWidth ? [`${scrollWidth - clientWidth}px too wide`] : []),
+      ...typedIn
+        .filter((e) => e.checkVisibility() && e.clientWidth < 4 * parseFloat(getComputedStyle(e).fontSize))
+        .map((e) => `no room to type in ${e.id}`),
+    ]
   })
+
+/** What people wrote, as one word longer than a line. */
+async function longWords(tab: BrowserContext) {
+  const written = /"(title|role_title|company_name|location|posted_by)":"[^"]*"/g
+  await tab.route(/\/api\/(board|applications)/, async (route) => {
+    const answer = await route.fetch()
+    await route.fulfill({ response: answer, body: (await answer.text()).replace(written, `"$1":"${'Verwaltung'.repeat(6)}"`) })
+  })
+}
 
 describe.each(PAGES)('every page of %s', (_, person, paths) => {
   it('has fields and links of a size for phones', async () => {
     expect(await onEach(paths, person, smallThings)).toEqual([])
   })
 
-  it('never scrolls sideways with text twice as large', async () => {
-    expect(await onEach(paths, person, tooWide)).toEqual([])
+  it('has room for long words and text twice as large', async () => {
+    expect(await onEach(paths, person, crowded, longWords)).toEqual([])
   })
 })
 

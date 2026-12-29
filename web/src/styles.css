@@ -970,7 +970,8 @@ input[type='radio'] {
 
 .auth-card {
   margin: clamp(0rem, 5vh, 4rem) auto;
-  padding: clamp(1.4rem, 4vw, 2.75rem);
+  /* Its sides give way to very large text on a phone. */
+  padding: clamp(1.4rem, 4vw, 2.75rem) min(clamp(1.4rem, 4vw, 2.75rem), 8cqi);
   border-radius: 28px;
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -2691,14 +2692,16 @@ dialog.ask button {
   margin: 0;
 }
 
+/* With large text the button goes below: the field keeps room to type in. */
 .filter-search {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   align-items: end;
 }
 
 .filter-search .field {
+  flex: 1 1 9rem;
   margin-bottom: 0;
 }
 
@@ -2736,7 +2739,7 @@ dialog.ask button {
   }
 
   .side .filter-search {
-    grid-template-columns: 1fr;
+    display: grid;
     gap: 0.6rem;
   }
 }

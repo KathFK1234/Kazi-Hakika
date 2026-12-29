@@ -80,7 +80,7 @@ export async function signIn(request: Page['request'], handle: string) {
 }
 
 /** So the tests can run again on the same site. */
-async function emptyTracker(request: Page['request']) {
+export async function emptyTracker(request: Page['request']) {
   const { csrf_token } = (await (await request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
   const { items } = (await (await request.get(`${SITE}/api/applications`)).json()) as { items: { id: string }[] }
   const headers = { origin: SITE, 'x-csrf-token': csrf_token }

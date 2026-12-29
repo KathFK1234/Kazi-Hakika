@@ -1,10 +1,24 @@
 // What a phone needs of every page: fields an iPhone doesn't zoom in on, links a
 // thumb can hit, room for very large text, and nothing under the notch.
 import { chromium, type Browser, type Page } from 'playwright-core'
-import { PHONE, SITE, signIn } from './visit.ts'
+import { emptyTracker, PHONE, SITE, signIn } from './visit.ts'
 
-const VISITOR = ['/', '/signup', '/login', '/forgot-password', '/reset-password?token=x', '/board', '/check', '/ask', '/privacy', '/connect']
-const MEMBER = ['/', '/applications', '/applications/new', '/board/new', '/board/mine', '/check', '/ask', '/profile', '/settings', '/settings/data']
+type Person = 'visitor' | 'new' | 'with roles'
+// Each kind of person on their own: a slow machine has time for ten pages.
+const PAGES: [string, Person, string[]][] = [
+  ['a visitor', 'visitor', ['/', '/signup', '/login', '/forgot-password', '/reset-password?token=x', '/board', '/check', '/ask', '/privacy', '/connect']],
+  [
+    'someone with roles',
+    'with roles',
+    ['/', '/applications', '/applications?stage=saved', '/applications/new', '/board', '/board/new', '/check', '/ask'],
+  ],
+  // Nothing of their own yet, so what they see is the invitations to start.
+  [
+    'someone new',
+    'new',
+    ['/', '/applications', '/applications?stage=saved', '/board?q=nothing-like-it', '/board/mine', '/profile', '/settings', '/settings/data'],
+  ],
+]
 const SMALLEST = { ...PHONE, viewport: { width: 320, height: 568 } }
 
 let browser: Browser | undefined
@@ -13,23 +27,31 @@ beforeAll(async () => {
 }, 100_000)
 afterAll(() => browser?.close())
 
+/** One due tomorrow, with its ad, and one that is over. */
+async function twoRoles(request: Page['request']) {
+  const { csrf_token } = (await (await request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
+  const role = { role_title: 'Nurse', company_name: 'Afya', job_url: 'https://jobs.afya.example/1' }
+  const deadline = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  for (const more of [{ stage: 'saved', deadline }, { stage: 'rejected' }]) {
+    const answer = await request.post(`${SITE}/api/applications`, {
+      data: { ...role, ...more },
+      headers: { origin: SITE, 'x-csrf-token': csrf_token },
+    })
+    expect(answer.ok()).toBe(true)
+  }
+}
+
 /** Opens each page on the smallest phone and gathers what `faults` finds there. */
-async function onEach(paths: string[], as: string | undefined, faults: (page: Page) => Promise<string[]>) {
+async function onEach(paths: string[], person: Person, faults: (page: Page) => Promise<string[]>) {
   const tab = await browser!.newContext(SMALLEST)
   const found: string[] = []
   try {
     await tab.route((url) => url.origin !== SITE, (route) => route.abort())
-    if (as) {
-      await signIn(tab.request, as)
-      const { csrf_token } = (await (await tab.request.get(`${SITE}/api/auth/me`)).json()) as { csrf_token: string }
-      for (const stage of ['saved', 'rejected']) {
-        const answer = await tab.request.post(`${SITE}/api/applications`, {
-          data: { role_title: 'Data Analyst', company_name: 'Twiga Foods', stage },
-          headers: { origin: SITE, 'x-csrf-token': csrf_token },
-        })
-        expect(answer.ok()).toBe(true)
-      }
+    if (person !== 'visitor') {
+      await signIn(tab.request, 'yusuf')
+      await emptyTracker(tab.request)
     }
+    if (person === 'with roles') await twoRoles(tab.request)
     const page = await tab.newPage()
     for (const path of paths) {
       await page.goto(`${SITE}${path}`)
@@ -47,17 +69,24 @@ const smallThings = (page: Page) =>
   page.evaluate(() => {
     const seen = (e: Element) => e.checkVisibility() && e.getBoundingClientRect().width > 1
     const fields = [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=file]), select, textarea')]
-    const alone = [...document.querySelectorAll<HTMLElement>(':is(p, dt) > a:only-child')].filter(
-      (a) => a.innerText.trim() === a.parentElement!.innerText.trim(),
-    )
-    // And others with nothing but their own line to be hit on.
-    const places = [...document.querySelectorAll('nav.places a, .hero-promise a, button.link')]
+    const inSentence = (e: Element) =>
+      getComputedStyle(e).display === 'inline' &&
+      [...e.parentElement!.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())
+    // What a tap really reaches: a box can be tall enough and still lie under the next line.
+    const reached = (e: Element) => {
+      e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+      const { left, top, width, height } = e.getBoundingClientRect()
+      return [[0, 0], [0, -21], [0, 21], [-21, 0], [21, 0]].every(([x, y]) => {
+        const at = document.elementFromPoint(left + width / 2 + x, top + height / 2 + y)
+        return at !== null && (e.contains(at) || at.closest('label')?.control === e)
+      })
+    }
     return [
       ...fields
         .filter((e) => seen(e) && parseFloat(getComputedStyle(e).fontSize) < 16)
         .map((e) => `an iPhone zooms in on ${e.id || e.tagName}`),
-      ...[...alone, ...places]
-        .filter((e) => seen(e) && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 43.5)
+      ...[...document.querySelectorAll('a[href]:not(.skip-link), button:enabled, summary, select')]
+        .filter((e) => seen(e) && !inSentence(e) && !reached(e))
         .map((e) => `too small for a thumb: ${e.textContent}`),
     ]
   })
@@ -69,17 +98,13 @@ const tooWide = (page: Page) =>
     return scrollWidth > clientWidth ? [`${scrollWidth - clientWidth}px too wide`] : []
   })
 
-// The pages of each kind of person on their own: a slow machine has time for ten.
-describe.each([
-  ['a visitor', VISITOR, undefined],
-  ['a member', MEMBER, 'yusuf'],
-])('every page of %s', (_, paths, as) => {
+describe.each(PAGES)('every page of %s', (_, person, paths) => {
   it('has fields and links of a size for phones', async () => {
-    expect(await onEach(paths, as, smallThings)).toEqual([])
+    expect(await onEach(paths, person, smallThings)).toEqual([])
   })
 
   it('never scrolls sideways with text twice as large', async () => {
-    expect(await onEach(paths, as, tooWide)).toEqual([])
+    expect(await onEach(paths, person, tooWide)).toEqual([])
   })
 })
 

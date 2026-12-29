@@ -1356,6 +1356,18 @@ input[type='radio'] {
   overflow-wrap: anywhere;
 }
 
+/* A role's name is hit over the space around it too: a thumb's height, in a
+   row no taller, and a focus ring that still fits the name. */
+:is(.card-title, .due-panel li > a) {
+  position: relative;
+}
+
+:is(.card-title, .due-panel li > a)::after {
+  content: '';
+  position: absolute;
+  inset: -0.6rem 0;
+}
+
 .card-company {
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -1367,6 +1379,12 @@ input[type='radio'] {
   min-height: 44px;
   font-size: 0.875rem;
   justify-self: start;
+}
+
+/* "Ad" alone is narrower than a thumb. */
+.card-foot .job-link {
+  justify-content: flex-end;
+  min-width: 44px;
 }
 
 .move select {

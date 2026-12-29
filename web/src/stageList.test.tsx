@@ -66,6 +66,7 @@ describe('the list by stage', () => {
     await userEvent.click(show().getByRole('button', { name: 'Offer 0' }))
     expect(screen.getByText('Nothing here right now.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveFocus()
     expect(show().getByRole('button', { name: 'All 3' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('heading', { name: 'Saved 1' })).toBeInTheDocument()
   })

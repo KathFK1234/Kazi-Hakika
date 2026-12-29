@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { Navigate } from 'react-router'
 import { api, type AdminRole, type ModerationQueue, type NeaStatus } from '../api'
 import { useAuth } from '../auth-context'
@@ -24,6 +24,7 @@ export function AdminPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const fileId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
 
   const newestQueue = useNewest()
   const newestNea = useNewest()
@@ -43,6 +44,8 @@ export function AdminPage() {
     try {
       await api.moderate(role.id, action)
       setNotice(`${role.title}: ${action === 'approve' ? 'approved' : action === 'hide' ? 'hidden' : 'restored'}.`)
+      // The button that had focus is gone.
+      heading.current?.focus()
       refresh()
     } catch (e) {
       setError(errorMessage(e))
@@ -73,7 +76,9 @@ export function AdminPage() {
 
   return (
     <div className="admin">
-      <h1>Moderation</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        Moderation
+      </h1>
       <FormError message={error} />
       {notice && <p role="status">{notice}</p>}
       {queue === null && !error && <Loading />}

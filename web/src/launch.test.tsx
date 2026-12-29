@@ -105,6 +105,7 @@ describe('the admin page', () => {
     await user.click(stop)
     await answer('Stop it')
     await waitFor(() => expect(calls.some((c) => c.path === '/api/admin/invites/i1/revoke')).toBe(true))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Invites' })).toHaveFocus())
   })
 
   it('says when counting is off, and not when it is on', async () => {

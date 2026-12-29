@@ -44,6 +44,7 @@ it('keeps older entries on the page when one of them changes', async () => {
   expect(await screen.findByRole('button', { name: 'Not done yet' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Delete: Goal 103' }))
   await waitFor(() => expect(screen.queryByText(/Goal 103/)).not.toBeInTheDocument())
+  expect(screen.getByRole('heading', { name: 'Wins, learnings and goals' })).toHaveFocus()
   expect(screen.getByText(/Goal 104/)).toBeInTheDocument()
 }, 20_000)
 
@@ -56,4 +57,5 @@ it('still compares two check-ins after one of them is deleted', async () => {
   await answer('Delete')
   await waitFor(() => expect(screen.getAllByText('Delete this check-in')).toHaveLength(2))
   expect(region()).toHaveTextContent('Role c2')
+  expect(screen.getByRole('heading', { name: 'Your direction over time' })).toHaveFocus()
 })

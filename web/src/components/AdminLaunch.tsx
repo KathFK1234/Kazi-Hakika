@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { askFirst } from '../askFirst'
 import { api, type DailyCount, type Invite, type Invites } from '../api'
 import { formatDate, todayIso } from '../dates'
@@ -6,6 +6,7 @@ import { errorMessage } from '../errors'
 import { useFeatures } from '../features'
 import { useNewest } from '../useNewest'
 import { FormError } from './Field'
+import { ActionButton } from './ActionButton'
 
 const day = (iso: string) => formatDate(todayIso(new Date(iso)))
 
@@ -17,6 +18,7 @@ export function InvitesPanel() {
   const [days, setDays] = useState('30')
   const [made, setMade] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [error, setError] = useState<string | null>(null)
 
   const newest = useNewest()
@@ -44,6 +46,8 @@ export function InvitesPanel() {
     setError(null)
     try {
       await api.revokeInvite(invite.id)
+      // The button that had focus is gone.
+      heading.current?.focus()
       await load()
     } catch (e) {
       setError(errorMessage(e))
@@ -53,7 +57,9 @@ export function InvitesPanel() {
   const live = data?.items.filter((i) => new Date(i.expires_at) > new Date() && i.used_count < i.max_uses) ?? []
   return (
     <section className="settings-like" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`}>Invites</h2>
+      <h2 id={`${id}-h`} ref={heading} tabIndex={-1}>
+        Invites
+      </h2>
       <p>
         {invite_only ? 'Only people with a code can sign up.' : 'Anyone can sign up: codes aren’t asked for until INVITE_ONLY is set.'}{' '}
         {data && `${data.places_left} of ${data.max_places} places are left to give out.`}
@@ -69,7 +75,7 @@ export function InvitesPanel() {
             <input id={`${id}-days`} type="number" inputMode="numeric" min={1} max={90} required value={days} onChange={(e) => setDays(e.target.value)} />
           </div>
         </div>
-        <button disabled={busy}>Make a code</button>
+        <ActionButton busy={busy}>Make a code</ActionButton>
       </form>
       <FormError message={error} />
       <div role="status">

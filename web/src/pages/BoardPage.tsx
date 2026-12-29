@@ -9,8 +9,10 @@ import { JobLink } from '../components/JobLink'
 import { dueLabel } from '../dates'
 import { errorMessage } from '../errors'
 import { useFeatures } from '../features'
+import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
 import { Waiting } from '../components/Loading'
+import { ActionButton } from '../components/ActionButton'
 
 const REASONS: { value: ReportReason; label: string }[] = [
   { value: 'fee', label: 'It asks for money' },
@@ -33,6 +35,7 @@ export function BoardPage() {
   const [nextOffset, setNextOffset] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const setArrival = useArrival()
   // Goes up to ask for the same search again after it failed.
   const [attempt, setAttempt] = useState(0)
 
@@ -100,6 +103,7 @@ export function BoardPage() {
       if (mine !== search.current) return
       setRoles((prev) => [...prev, ...page.items])
       setNextOffset(page.next_offset)
+      if (page.next_offset === null) setArrival(page.items[0]?.id ?? null)
       setError(null)
     } catch (e) {
       if (mine === search.current) setError(errorMessage(e))
@@ -204,7 +208,7 @@ export function BoardPage() {
 
           <ul className="role-list">
             {roles.map((role) => (
-              <li key={role.id}>
+              <li key={role.id} id={role.id} tabIndex={-1}>
                 <RoleCard role={role} signedIn={Boolean(me)} />
               </li>
             ))}
@@ -220,9 +224,9 @@ export function BoardPage() {
           )}
 
           {nextOffset !== null && (
-            <button type="button" disabled={loading} onClick={() => void more(nextOffset)}>
+            <ActionButton type="button" busy={loading} onClick={() => void more(nextOffset)}>
               {loading ? 'Loading…' : 'Show more roles'}
-            </button>
+            </ActionButton>
           )}
         </div>
       </div>
@@ -242,6 +246,8 @@ function RoleCard({ role, signedIn }: { role: BoardRole; signedIn: boolean }) {
   const [notice, setNotice] = useState<{ text: string; to?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reporting, setReporting] = useState(false)
+  // The report is sent or left: its button is back, and so is the focus.
+  const [reportClosed, setReportClosed] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function save() {
@@ -274,16 +280,16 @@ function RoleCard({ role, signedIn }: { role: BoardRole; signedIn: boolean }) {
       <div className="role-actions">
         <JobLink url={role.job_url} />
         {signedIn ? (
-          <button type="button" onClick={() => void save()} disabled={busy}>
+          <ActionButton type="button" onClick={() => void save()} busy={busy}>
             Save to my tracker
-          </button>
+          </ActionButton>
         ) : (
           <Link className="button" to="/login">
             Sign in to save
           </Link>
         )}
         {signedIn && !role.mine && !reporting && (
-          <button type="button" className="link" onClick={() => setReporting(true)}>
+          <button type="button" className="link" autoFocus={reportClosed} onClick={() => setReporting(true)}>
             Report
           </button>
         )}
@@ -300,6 +306,7 @@ function RoleCard({ role, signedIn }: { role: BoardRole; signedIn: boolean }) {
           roleId={role.id}
           onDone={(text) => {
             setReporting(false)
+            setReportClosed(true)
             if (text) setNotice({ text })
           }}
         />
@@ -333,7 +340,7 @@ function ReportForm({ roleId, onDone }: { roleId: string; onDone: (message: stri
     <form className="report-form" onSubmit={submit} aria-label="Report this role">
       <div className="field">
         <label htmlFor={reasonId}>What's wrong?</label>
-        <select id={reasonId} value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
+        <select id={reasonId} autoFocus value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
           {REASONS.map((r) => (
             <option key={r.value} value={r.value}>
               {r.label}
@@ -347,9 +354,9 @@ function ReportForm({ roleId, onDone }: { roleId: string; onDone: (message: stri
       </div>
       <FormError message={error} />
       <div className="form-actions">
-        <button className="primary" disabled={busy}>
+        <ActionButton className="primary" busy={busy}>
           {busy ? 'Sending…' : 'Send report'}
-        </button>
+        </ActionButton>
         <button type="button" onClick={() => onDone(null)}>
           Cancel
         </button>

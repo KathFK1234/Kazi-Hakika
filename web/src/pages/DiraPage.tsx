@@ -6,6 +6,7 @@ import { ConfidenceChart } from '../components/ConfidenceChart'
 import { FormError } from '../components/Field'
 import { formatDate } from '../dates'
 import { errorMessage } from '../errors'
+import { useArrival } from '../useArrival'
 import { useNewest } from '../useNewest'
 import { useTitle } from '../useTitle'
 import { Loading } from '../components/Loading'
@@ -23,6 +24,7 @@ export function DiraPage() {
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice ?? null
   const [data, setData] = useState<DiraOverview | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [error, setError] = useState<string | null>(null)
 
   const newest = useNewest()
@@ -36,6 +38,8 @@ export function DiraPage() {
     setError(null)
     try {
       await api.deleteCheckin(c.id)
+      // The button that had focus is gone.
+      heading.current?.focus()
       load()
     } catch (e) {
       setError(errorMessage(e))
@@ -82,7 +86,9 @@ export function DiraPage() {
       )}
 
       <section aria-labelledby="timeline-h">
-        <h2 id="timeline-h">Your direction over time</h2>
+        <h2 id="timeline-h" ref={heading} tabIndex={-1}>
+          Your direction over time
+        </h2>
         {checkins.length === 0 ? (
           <div className="empty">
             <p>No check-ins yet. The first one takes a few minutes.</p>
@@ -194,6 +200,8 @@ function Entries() {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const sending = useRef(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const setArrival = useArrival()
 
   // The API sends 100 at a time; a full page means there may be older ones.
   const [more, setMore] = useState(false)
@@ -218,6 +226,7 @@ function Entries() {
       (next) => {
         setEntries((list) => [...(list ?? []), ...next])
         setMore(next.length === ENTRY_PAGE)
+        if (next.length < ENTRY_PAGE) setArrival(next[0]?.id ?? null)
       },
       (e) => setError(errorMessage(e)),
     )
@@ -249,6 +258,8 @@ function Entries() {
       // Changed in place: loading again would drop the older pages shown.
       if (action === 'delete') {
         await api.deleteEntry(entry.id)
+        // The button that had focus is gone.
+        heading.current?.focus()
         setEntries((list) => list?.filter((e) => e.id !== entry.id) ?? null)
       } else {
         const changed = await api.updateEntry(entry.id, { done: action === 'done' })
@@ -261,7 +272,9 @@ function Entries() {
 
   return (
     <section aria-labelledby="entries-h">
-      <h2 id="entries-h">Wins, learnings and goals</h2>
+      <h2 id="entries-h" ref={heading} tabIndex={-1}>
+        Wins, learnings and goals
+      </h2>
       <form className="entry-form" onSubmit={add}>
         <div className="field">
           <label htmlFor={kindId}>Kind</label>
@@ -281,7 +294,7 @@ function Entries() {
       {entries?.length === 0 && <p className="muted">Nothing yet. Small wins count.</p>}
       <ul className="entries">
         {entries?.map((e) => (
-          <li key={e.id} className={e.done_at ? 'done' : undefined}>
+          <li key={e.id} id={e.id} tabIndex={-1} className={e.done_at ? 'done' : undefined}>
             <span className={`badge kind-${e.kind}`}>{KIND_LABELS[e.kind]}</span> {e.text}{' '}
             <span className="hint">
               {formatDate(e.happened_on)}

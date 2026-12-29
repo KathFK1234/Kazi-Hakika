@@ -220,7 +220,7 @@ it('reaches entries past the first hundred', async () => {
   })
   renderAt('/dira')
   await userEvent.click(await screen.findByRole('button', { name: 'Show older entries' }))
-  expect(await screen.findByText(/Entry 100/)).toBeInTheDocument()
+  expect((await screen.findByText(/Entry 100/)).closest('li')).toHaveFocus()
   expect(screen.queryByRole('button', { name: 'Show older entries' })).toBeNull()
 })
 

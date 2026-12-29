@@ -60,7 +60,15 @@ export function StageList({ apps, moved, only, onOnly, folded, onFold, onMove }:
             {only !== null && group.length === 0 && (
               <p className="muted">
                 Nothing here right now.{' '}
-                <button type="button" className="link inline" onClick={() => onOnly(null)}>
+                <button
+                  type="button"
+                  className="link inline"
+                  onClick={() => {
+                    onOnly(null)
+                    // This button goes away with the empty stage.
+                    filter.current?.querySelector('button')?.focus()
+                  }}
+                >
                   Show all
                 </button>
               </p>

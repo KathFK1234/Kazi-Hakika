@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { askFirst } from '../askFirst'
 import { api, type BoardPostInput, type BoardRole, type PostResult } from '../api'
@@ -7,9 +7,11 @@ import { CheckList, StatusBadge } from '../components/Checks'
 import { Field, FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
+import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
 import { RoleMeta } from './BoardPage'
 import { Loading } from '../components/Loading'
+import { ActionButton } from '../components/ActionButton'
 
 const EMPTY: BoardPostInput = {
   title: '',
@@ -157,9 +159,9 @@ export function BoardPostPage() {
           />
           <FormError message={formError(problem, FIELDS)} />
           <div className="form-actions">
-            <button className="primary" disabled={busy}>
+            <ActionButton className="primary" busy={busy}>
               {busy ? 'Checking… (up to 10 seconds)' : 'Check and share'}
-            </button>
+            </ActionButton>
           </div>
         </form>
       </div>
@@ -201,6 +203,8 @@ export function MyPostsPage() {
 
   const [nextOffset, setNextOffset] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
+  const setArrival = useArrival()
+  const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     api.myPosts().then(
@@ -219,6 +223,7 @@ export function MyPostsPage() {
       const page = await api.myPosts(offset)
       setPosts((list) => [...(list ?? []), ...page.items])
       setNextOffset(page.next_offset)
+      if (page.next_offset === null) setArrival(page.items[0]?.id ?? null)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -235,6 +240,8 @@ export function MyPostsPage() {
       // Everything after it moved up one place.
       setNextOffset((o) => (o === null ? null : o - 1))
       setNotice(`Deleted "${role.title}".`)
+      // The button that had focus is gone.
+      heading.current?.focus()
     } catch (e) {
       setError(errorMessage(e))
     }
@@ -245,7 +252,9 @@ export function MyPostsPage() {
       <p className="lone">
         <Link to="/board">← Board</Link>
       </p>
-      <h1>My posts</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        My posts
+      </h1>
       <FormError message={error} />
       {notice && <p role="status">{notice}</p>}
       {posts === null && !error && <Loading />}
@@ -257,7 +266,7 @@ export function MyPostsPage() {
       )}
       <ul className="role-list">
         {posts?.map((role) => (
-          <li key={role.id}>
+          <li key={role.id} id={role.id} tabIndex={-1}>
             <article className="role-card" aria-label={role.title}>
               <div className="role-head">
                 <h2 className="role-title">{role.title}</h2>
@@ -284,9 +293,9 @@ export function MyPostsPage() {
         ))}
       </ul>
       {nextOffset !== null && (
-        <button type="button" disabled={loading} onClick={() => void more(nextOffset)}>
+        <ActionButton type="button" busy={loading} onClick={() => void more(nextOffset)}>
           {loading ? 'Loading…' : 'Show more posts'}
-        </button>
+        </ActionButton>
       )}
     </section>
   )

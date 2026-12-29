@@ -41,12 +41,35 @@ async function onEach(paths: string[], as: string | undefined, faults: (page: Pa
   return found
 }
 
+const smallThings = (page: Page) =>
+  page.evaluate(() => {
+    const seen = (e: Element) => e.checkVisibility() && e.getBoundingClientRect().width > 1
+    const fields = [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=file]), select, textarea')]
+    const alone = [...document.querySelectorAll<HTMLElement>('p > a:only-child')].filter(
+      (a) => a.innerText.trim() === a.parentElement!.innerText.trim(),
+    )
+    const places = [...document.querySelectorAll('nav.places a')]
+    return [
+      ...fields
+        .filter((e) => seen(e) && parseFloat(getComputedStyle(e).fontSize) < 16)
+        .map((e) => `an iPhone zooms in on ${e.id || e.tagName}`),
+      ...[...alone, ...places]
+        .filter((e) => seen(e) && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 43.5)
+        .map((e) => `too small for a thumb: ${e.textContent}`),
+    ]
+  })
+
 const tooWide = (page: Page) =>
   page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
     const { scrollWidth, clientWidth } = document.documentElement
     return scrollWidth > clientWidth ? [`${scrollWidth - clientWidth}px too wide`] : []
   })
+
+it('has fields and links of a size for phones', async () => {
+  expect(await onEach(VISITOR, undefined, smallThings)).toEqual([])
+  expect(await onEach(MEMBER, 'yusuf', smallThings)).toEqual([])
+})
 
 it('never scrolls sideways with text twice as large', async () => {
   expect(await onEach(VISITOR, undefined, tooWide)).toEqual([])

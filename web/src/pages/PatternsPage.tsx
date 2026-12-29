@@ -20,7 +20,7 @@ export function PatternsPage() {
 
   return (
     <div className="dira prose">
-      <p>
+      <p className="lone">
         <Link to="/dira">← Dira</Link>
       </p>
       <h1>Patterns so far</h1>

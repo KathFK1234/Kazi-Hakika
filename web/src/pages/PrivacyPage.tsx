@@ -202,7 +202,7 @@ export function PrivacyPage() {
           </li>
         </ul>
       </WhenKnown>
-      <p>
+      <p className="lone">
         <Link to="/">Back to the app</Link>
       </p>
     </article>

@@ -56,7 +56,7 @@ export function CheckerPage() {
           Paste a job ad, its link, or both. No account needed, and we don't save what you paste.
         </p>
         {assistant && (
-          <p>
+          <p className="lone">
             <Link to="/ask">Or ask about it in a chat</Link>
           </p>
         )}

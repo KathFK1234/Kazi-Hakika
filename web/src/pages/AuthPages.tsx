@@ -52,7 +52,7 @@ export function LoginPage() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p>
+      <p className="lone">
         <Link to="/forgot-password">Forgot your password?</Link>
       </p>
       <p>
@@ -264,7 +264,7 @@ export function ForgotPasswordPage() {
           </button>
         </form>
       )}
-      <p>
+      <p className="lone">
         <Link to="/login">Back to sign in</Link>
       </p>
     </section>
@@ -290,7 +290,7 @@ export function ResetPasswordPage() {
       <section className="auth-card">
         <h1>Choose a new password</h1>
         <FormError message="This link is incomplete. Open the link from your email again." />
-        <p>
+        <p className="lone">
           <Link to="/forgot-password">Ask for a new link</Link>
         </p>
       </section>

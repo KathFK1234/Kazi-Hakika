@@ -177,7 +177,7 @@ export function ApplicationPage() {
   return (
     <section className={detail ? 'with-side' : undefined}>
       <div className="form-page">
-        <p>
+        <p className="lone">
           <Link to="/applications">← My applications</Link>
         </p>
         {detail ? (

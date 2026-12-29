@@ -41,7 +41,7 @@ export function ConnectedAppsPage() {
 
   return (
     <section className="form-page">
-      <p>
+      <p className="lone">
         <Link to="/settings/data">← Settings</Link>
       </p>
       <h1 ref={heading} tabIndex={-1}>

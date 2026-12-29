@@ -182,7 +182,7 @@ export function BoardPage() {
               a guide, not a guarantee: never pay to apply.
             </p>
             {assistant && (
-              <p>
+              <p className="lone">
                 <Link to="/ask">Ask about these roles in a chat</Link>
               </p>
             )}

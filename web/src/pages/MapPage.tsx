@@ -48,7 +48,7 @@ export function MapPage() {
 
   return (
     <div className="dira career-map">
-      <p>
+      <p className="lone">
         <Link to="/dira">← Dira</Link>
       </p>
       <h1>Career map</h1>

@@ -270,6 +270,14 @@ main:focus {
   letter-spacing: -0.02em;
 }
 
+/* A link alone on its line is as tall as a thumb, and takes no more room. */
+.lone a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -0.7rem;
+}
+
 main {
   flex: 1;
   /* Pages lay themselves out by the room they get, not by the window. */
@@ -667,9 +675,9 @@ main {
   }
 
   :is(.pane, .visitor-bar) nav.places a {
-    /* As wide as its word needs, and an even share of the rest. */
+    /* As wide as its word needs, a thumb at least, and an even share of the rest. */
     flex: 1 1 auto;
-    min-width: 0;
+    min-width: 44px;
     flex-direction: column;
     justify-content: center;
     gap: 0.15rem;
@@ -880,10 +888,12 @@ button.link {
   margin-bottom: 0.35rem;
 }
 
+/* Never under 16px: an iPhone zooms the page in on a smaller field. */
 input,
 select,
 textarea {
   font: inherit;
+  font-size: max(1rem, 1em);
   width: 100%;
   min-height: 48px;
   padding: 0.6rem 0.85rem;
@@ -1366,6 +1376,12 @@ input[type='radio'] {
   background: transparent;
   border-color: transparent;
   cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 59.99rem) {
+  .move select {
+    font-size: 1rem;
+  }
 }
 
 .move select option {

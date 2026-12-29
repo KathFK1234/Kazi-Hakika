@@ -66,7 +66,7 @@ export function CheckinPage() {
 
   return (
     <section className="form-page dira">
-      <p>
+      <p className="lone">
         <Link to="/dira">← Dira</Link>
       </p>
       <h1>Career check-in</h1>

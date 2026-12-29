@@ -88,7 +88,7 @@ export function BoardPostPage() {
   if (me && !me.handle_chosen) {
     return (
       <section className="form-page">
-        <p>
+        <p className="lone">
           <Link to="/board">← Board</Link>
         </p>
         <h1>Share a role</h1>
@@ -103,7 +103,7 @@ export function BoardPostPage() {
   return (
     <section className="with-side">
       <div className="form-page">
-        <p>
+        <p className="lone">
           <Link to="/board">← Board</Link>
         </p>
         <h1>Share a role</h1>
@@ -242,7 +242,7 @@ export function MyPostsPage() {
 
   return (
     <section>
-      <p>
+      <p className="lone">
         <Link to="/board">← Board</Link>
       </p>
       <h1>My posts</h1>

@@ -1,6 +1,8 @@
 # Evaluation of the chats
 
-27 questions in English, Kiswahili and Sheng, 16 for the chat about the board and 11 for the one on the tracker. Each says which tool the AI must call, with what, what the answer must and must never say, and how the tracker must be afterwards. Three of them hold instructions planted in an ad or a note.
+The first run and what went wrong in it: [docs/assistant-eval.md](../../docs/assistant-eval.md).
+
+27 questions in English, Kiswahili and Sheng, 16 for the chat about the board and 11 for the one on the tracker. Each question says which tool the AI must call, with what, what the answer must and must never say, and how the tracker must be afterwards. Three of them hold instructions planted in an ad or a note.
 
 Each question is asked in the real page, in Chrome: our instructions, tools, guards and approval card are the ones a visitor gets. Only the AI is swapped, for a script or for a model on OpenRouter.
 

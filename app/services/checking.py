@@ -85,23 +85,7 @@ def run_checks(
     *,
     open_link: bool = True,
 ) -> CheckRun:
-    link = parse_link(ad.url) if ad.url else None
-    facts = Lookups()
-    paused: Literal["limit", "busy"] | None = None
-    if link is not None and ad.url:
-        if not _lookup_slots.acquire(blocking=False):
-            paused = "busy"
-        elif not limiter.hit(OUTBOUND_PER_ACTOR, actor):
-            _lookup_slots.release()
-            paused = "limit"
-        elif not limiter.hit(OUTBOUND_ALL, "all"):
-            _lookup_slots.release()
-            paused = "busy"
-        else:
-            try:
-                facts = _look_up(db, fetcher, link, ad.url if open_link else None)
-            finally:
-                _lookup_slots.release()
+    facts, paused = _facts(db, fetcher, limiter, actor, ad.url, open_link=open_link)
     if not open_link:
         facts = replace(facts, link_held=True)
     keys = nea_keys(db)
@@ -110,6 +94,51 @@ def run_checks(
     db.rollback()
     checks = evaluate(ad, facts, today, keys)
     return CheckRun(checks, verdict_of(c.result for c in checks), paused)
+
+
+def _facts(
+    db: Session,
+    fetcher: Fetcher,
+    limiter: RateLimiter,
+    actor: str,
+    url: str | None,
+    *,
+    open_link: bool = True,
+) -> tuple[Lookups, Literal["limit", "busy"] | None]:
+    """What the network says about a link, or why it wasn't asked."""
+    link = parse_link(url) if url else None
+    if link is None or not url:
+        return Lookups(), None
+    if not _lookup_slots.acquire(blocking=False):
+        return Lookups(), "busy"
+    try:
+        if not limiter.hit(OUTBOUND_PER_ACTOR, actor):
+            return Lookups(), "limit"
+        if not limiter.hit(OUTBOUND_ALL, "all"):
+            return Lookups(), "busy"
+        return _look_up(db, fetcher, link, url if open_link else None), None
+    finally:
+        _lookup_slots.release()
+
+
+@dataclass(frozen=True)
+class Recheck:
+    """What an edited post's checks need, asked for before its row is locked."""
+
+    facts: Lookups
+    keys: frozenset[str]
+    paused: Literal["limit", "busy"] | None
+
+
+def look_again(
+    db: Session, fetcher: Fetcher, limiter: RateLimiter, actor: str, before: Ad, now: Ad
+) -> Recheck:
+    """Only a new link is looked up: a new company name changes nothing out there."""
+    new_link = now.url if now.url != before.url else None
+    facts, paused = _facts(db, fetcher, limiter, actor, new_link)
+    keys = nea_keys(db)
+    db.rollback()
+    return Recheck(facts, keys, paused)
 
 
 def _look_up(db: Session, fetcher: Fetcher, link: Link, url: str | None) -> Lookups:

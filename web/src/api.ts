@@ -99,13 +99,16 @@ export type BoardRole = {
 }
 export type BoardPage = { items: BoardRole[]; total: number; next_offset: number | null }
 
-export type BoardPostInput = {
+/** What a role on the board says, when it's shared and when it's edited. */
+export type RoleInput = {
   title: string
   company_name: string
   job_url: string
   location: string | null
   remote: boolean
   deadline: string | null
+}
+export type BoardPostInput = RoleInput & {
   ad_text: string
   agency_name: string | null
 }
@@ -119,6 +122,7 @@ export type AdminRole = BoardRole & {
   report_count: number
   reports: { reason: ReportReason; note: string | null; created_at: string }[]
   approved: boolean
+  edited: { by: string | null; at: string } | null
 }
 export type ModerationQueue = { pending: AdminRole[]; hidden: AdminRole[]; flagged: AdminRole[] }
 export type NeaStatus = { total: number; synced_at: string | null }
@@ -452,6 +456,9 @@ export const api = {
   connections: () => getJson<ConnectedApp[]>('/api/connections'),
   disconnect: (id: string) => request<void>('DELETE', `/api/connections/${encodeURIComponent(id)}`),
 
+  boardRole: (id: string) => getJson<BoardRole>(`/api/board/${encodeURIComponent(id)}`),
+  editRole: (id: string, role: RoleInput, before: RoleInput) =>
+    request<{ role: AdminRole; message: string }>('PATCH', `/api/admin/board/${encodeURIComponent(id)}`, { ...role, before }),
   moderationQueue: () => getJson<ModerationQueue>('/api/admin/queue'),
   moderate: (id: string, action: 'approve' | 'hide' | 'restore') =>
     request<AdminRole>('POST', `/api/admin/board/${encodeURIComponent(id)}/${action}`),

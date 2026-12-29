@@ -5,7 +5,9 @@ import { api, type BoardPostInput, type BoardRole, type PostResult } from '../ap
 import { useAuth } from '../auth-context'
 import { CheckList, StatusBadge } from '../components/Checks'
 import { Field, FormError } from '../components/Field'
+import { RoleFields } from '../components/RoleFields'
 import { JobLink } from '../components/JobLink'
+import { orNull, ROLE_FIELDS } from '../roleFields'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { useArrival } from '../useArrival'
 import { useTitle } from '../useTitle'
@@ -25,8 +27,7 @@ const EMPTY: BoardPostInput = {
   agency_name: null,
 }
 const AD_TEXT_MAX = 10_000
-const FIELDS = ['title', 'company_name', 'job_url', 'location', 'deadline', 'agency_name'] as const
-const orNull = (v: string) => (v.trim() === '' ? null : v)
+const FIELDS = [...ROLE_FIELDS, 'agency_name'] as const
 
 export function BoardPostPage() {
   useTitle('Share a role')
@@ -111,29 +112,7 @@ export function BoardPostPage() {
         </p>
         <h1>Share a role</h1>
         <form onSubmit={submit} noValidate>
-          <Field label="Role title" name="title" required maxLength={200} error={fieldError(problem, 'title')} value={form.title} onChange={(e) => set('title', e.target.value)} />
-          <Field label="Company" name="company_name" required maxLength={200} error={fieldError(problem, 'company_name')} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} />
-          <Field
-            label="Link to the job ad"
-            name="job_url"
-            type="url"
-            inputMode="url"
-            placeholder="https://"
-            required
-            maxLength={2048}
-            hint="The company's own careers page or job site is best. Every post needs a link."
-            error={fieldError(problem, 'job_url')}
-            value={form.job_url}
-            onChange={(e) => set('job_url', e.target.value)}
-          />
-          <div className="field-row">
-            <Field label="Location (optional)" name="location" maxLength={100} placeholder="e.g. Nairobi" error={fieldError(problem, 'location')} value={form.location ?? ''} onChange={(e) => set('location', orNull(e.target.value))} />
-            <Field label="Deadline (optional)" name="deadline" type="date" error={fieldError(problem, 'deadline')} value={form.deadline ?? ''} onChange={(e) => set('deadline', orNull(e.target.value))} />
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={form.remote} onChange={(e) => set('remote', e.target.checked)} />
-            Remote role
-          </label>
+          <RoleFields form={form} onChange={(change) => setForm((f) => ({ ...f, ...change }))} problem={problem} />
           <div className="field">
             <label htmlFor={adId}>The ad's text (optional, recommended)</label>
             <textarea
@@ -182,7 +161,7 @@ export function BoardPostPage() {
   )
 }
 
-function RoleSummary({ role }: { role: BoardRole }) {
+export function RoleSummary({ role }: { role: BoardRole }) {
   return (
     <div className="role-card">
       <div className="role-head">

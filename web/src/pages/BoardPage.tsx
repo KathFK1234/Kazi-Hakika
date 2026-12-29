@@ -209,7 +209,7 @@ export function BoardPage() {
           <ul className="role-list">
             {roles.map((role) => (
               <li key={role.id} id={role.id} tabIndex={-1}>
-                <RoleCard role={role} signedIn={Boolean(me)} />
+                <RoleCard role={role} signedIn={Boolean(me)} admin={Boolean(me?.is_admin)} />
               </li>
             ))}
           </ul>
@@ -241,7 +241,7 @@ export function RoleMeta({ role }: { role: BoardRole }) {
   return bits.length ? <p className="role-meta">{bits.join(' · ')}</p> : null
 }
 
-function RoleCard({ role, signedIn }: { role: BoardRole; signedIn: boolean }) {
+function RoleCard({ role, signedIn, admin }: { role: BoardRole; signedIn: boolean; admin: boolean }) {
   const headingId = useId()
   const [notice, setNotice] = useState<{ text: string; to?: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -292,6 +292,11 @@ function RoleCard({ role, signedIn }: { role: BoardRole; signedIn: boolean }) {
           <button type="button" className="link" autoFocus={reportClosed} onClick={() => setReporting(true)}>
             Report
           </button>
+        )}
+        {admin && (
+          <Link className="button" to={`/board/${role.id}/edit`} aria-label={`Edit ${role.title}`}>
+            Edit
+          </Link>
         )}
         <span className="hint shared-by">Shared by {role.posted_by}</span>
       </div>

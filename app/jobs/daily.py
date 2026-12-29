@@ -373,20 +373,22 @@ def recheck_board_links(
     if not due:
         return
 
-    def check(row: Row[tuple[uuid.UUID, str]]) -> tuple[uuid.UUID, bool | None] | None:
+    def check(row: Row[tuple[uuid.UUID, str]]) -> tuple[uuid.UUID, str, bool | None] | None:
         if time.monotonic() > deadline:
             return None  # out of time: left for tomorrow
-        return row.id, fetcher.link_opens(row.job_url)
+        return row.id, row.job_url, fetcher.link_opens(row.job_url)
 
     with ThreadPoolExecutor(max_workers=RECHECK_WORKERS) as pool:
         results = [r for r in pool.map(check, due) if r is not None]
     if len(results) < len(due):
         log.warning("board re-checks stopped at the runtime cap: %d left", len(due) - len(results))
-    for role_id, link_ok in results:
+    for role_id, opened, link_ok in results:
         with _job_session(sessions) as db, db.begin():
             role = db.get(BoardRole, role_id, with_for_update=True)
             if role is None or role.status not in VISIBLE_STATUSES:
                 continue
+            if role.job_url != opened:
+                continue  # edited meanwhile: this says nothing about the new link
             role.checks = _with_link_result(role.checks, link_ok)
             label = verdict(c.get("result", "") for c in role.checks)
             if label != role.status:

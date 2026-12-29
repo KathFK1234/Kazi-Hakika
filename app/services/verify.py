@@ -456,7 +456,7 @@ def text_checks(ad: Ad, nea_keys: frozenset[str] | None, link: Link | None) -> l
     return [
         _fees(text),
         _personal_email(text),
-        _contact(text, link),
+        _contact(text, _has_web(link)),
         _overseas(text, ad, nea_keys),
     ]
 
@@ -485,8 +485,7 @@ def _personal_email(text: Readings) -> Check:
     return _check("personal_email", "pass", "No personal email addresses in the ad.")
 
 
-def _contact(text: Readings, link: Link | None) -> Check:
-    has_web = link is not None and link.kind in ("platform", "site")
+def _contact(text: Readings, has_web: bool) -> Check:
     if has_phone_or_whatsapp(text) and not email_domains(text) and not has_web:
         only = (
             "The only contact is a phone or WhatsApp number. Real employers also have an "
@@ -496,9 +495,64 @@ def _contact(text: Readings, link: Link | None) -> Check:
     return _check("whatsapp_only", "pass", "There's a way to reach them besides a phone number.")
 
 
+NOT_ABROAD = "Not an ad recruiting for work abroad."
+NOT_AGAIN = "The post was edited, and we don't keep the ad's text, so this can't be checked again."
+
+
+def recheck(
+    old: list[dict[str, str]],
+    before: Ad,
+    now: Ad,
+    facts: Lookups,
+    today: date,
+    keys: frozenset[str],
+) -> list[dict[str, str]]:
+    """The checks of a post whose link or company was edited. Each check that
+    depends on what changed is done again; the rest stand. The ad's text is
+    never stored, so what only it could answer again says it wasn't checked."""
+    link, was = parse_link(now.url or ""), parse_link(before.url or "")
+    fresh = {c.id: c.as_dict() for c in link_checks(link, now, facts, today)}
+    depend = set(LINK_LABELS) if now.url != before.url else {"link_host", "domain_match"}
+    kept = {c["id"]: c for c in old}
+    out = [fresh[i] if i in depend or i not in kept else kept[i] for i in LINK_LABELS]
+    for id_ in TEXT_LABELS:
+        check = kept.get(id_) or _check(id_, "skip", NOT_AGAIN).as_dict()
+        if check["result"] != "skip":
+            if id_ == "whatsapp_only":
+                check = _contact_again(check, _has_web(was), _has_web(link))
+            elif id_ == "overseas_recruiter" and now.company != before.company:
+                check = _agency_again(check, now.company, keys)
+        out.append(check)
+    return out
+
+
+def _has_web(link: Link | None) -> bool:
+    return link is not None and link.kind in ("platform", "site")
+
+
+def _contact_again(old: dict[str, str], had: bool, has: bool) -> dict[str, str]:
+    if has:
+        return _contact(_readings(""), has_web=True).as_dict()
+    return _check("whatsapp_only", "skip", NOT_AGAIN).as_dict() if had else old
+
+
+def _agency_again(old: dict[str, str], company: str, keys: frozenset[str]) -> dict[str, str]:
+    """An ad for work abroad. Whether it named an agency isn't stored, so only
+    a company on the licensed list clears it, and a red flag stays one."""
+    if old["detail"] == NOT_ABROAD:
+        return old
+    if name_key(company) in keys:
+        return _check(
+            "overseas_recruiter", "pass", f"The agency is on {NEA}'s licensed list."
+        ).as_dict()
+    if old["result"] == "flag":
+        return old
+    return _check("overseas_recruiter", "unknown", NOT_AGAIN).as_dict()
+
+
 def _overseas(text: Readings, ad: Ad, nea_keys: frozenset[str] | None) -> Check:
     if not is_overseas_recruitment(text):
-        return _check("overseas_recruiter", "pass", "Not an ad recruiting for work abroad.")
+        return _check("overseas_recruiter", "pass", NOT_ABROAD)
     agency = (ad.agency or ad.company).strip()
     if not agency:
         unnamed = (

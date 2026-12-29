@@ -240,6 +240,8 @@ class BoardRole(UUIDPk, Timestamps, Base):
     # NULL while the post waits in the admin review queue.
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When a moderator took it down; NULL when it is hidden because of reports.
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -260,6 +262,22 @@ class Report(UUIDPk, Timestamps, Base):
     )
     reason: Mapped[str] = mapped_column(String(20))
     note: Mapped[str | None] = mapped_column(String(300))
+
+
+class BoardEdit(UUIDPk, Timestamps, Base):
+    """Who edited a role on the board, and when. RLS: moderators, and whoever
+    made the edit. Never on board_roles, whose rows everyone can read."""
+
+    __tablename__ = "board_edits"
+    __table_args__ = (Index("ix_board_edits_role_created_at", "board_role_id", "created_at"),)
+
+    board_role_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("board_roles.id", ondelete="CASCADE")
+    )
+    # NULL once that moderator deletes their account.
+    edited_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
 
 
 class DomainCheck(Timestamps, Base):

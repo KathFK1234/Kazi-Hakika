@@ -15,6 +15,7 @@ from app.db import let_go
 from app.deps import AuthDep, SettingsDep, SystemDb, UserDb, VerifiedDep, enforce
 from app.models import (
     Application,
+    BoardEdit,
     BoardRole,
     CareerMap,
     Checkin,
@@ -135,6 +136,11 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
         select(Report.board_role_id, Report.reason, Report.note, Report.created_at)
         .where(Report.reported_by == auth.user_id)
         .order_by(Report.created_at)
+    ).all()
+    edits = user_db.execute(
+        select(BoardEdit.board_role_id, BoardEdit.created_at)
+        .where(BoardEdit.edited_by == auth.user_id)
+        .order_by(BoardEdit.created_at)
     ).all()
     checkins = user_db.scalars(
         select(Checkin).where(Checkin.user_id == auth.user_id).order_by(Checkin.on_date)
@@ -283,6 +289,10 @@ def build_export(system_db: SystemDb, user_db: UserDb, auth: AuthDep) -> dict[st
                 "created_at": r.created_at.isoformat(),
             }
             for r in reports
+        ],
+        # As a moderator: which roles on the board they edited, and when.
+        "board_edits": [
+            {"board_role_id": str(e.board_role_id), "at": e.created_at.isoformat()} for e in edits
         ],
     }
 

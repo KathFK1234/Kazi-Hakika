@@ -14,17 +14,26 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, delete, func, insert, select, text
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.deps import AdminDep, UserDb
-from app.models import VISIBLE_STATUSES, BoardRole, Invite, NeaAgency, Report, User
-from app.routers.board import BoardRoleOut, role_out
+from app.deps import AdminDep, FetcherDep, UserDb, get_limiter
+from app.models import VISIBLE_STATUSES, BoardEdit, BoardRole, Invite, NeaAgency, Report, User
+from app.routers.board import (
+    BoardRoleOut,
+    RoleFields,
+    already_posted,
+    refuse_duplicate,
+    role_out,
+)
 from app.services import invites, metrics
-from app.services.checking import is_licensed
-from app.services.verify import name_key, verdict
+from app.services.checking import Recheck, is_licensed, look_again
+from app.services.digest import today_eat
+from app.services.verify import Ad, name_key, parse_link, recheck, verdict
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -41,10 +50,39 @@ class ReportOut(BaseModel):
     created_at: datetime
 
 
+class EditOut(BaseModel):
+    # None once that moderator's account is gone.
+    by: str | None
+    at: datetime
+
+
 class AdminRoleOut(BoardRoleOut):
     report_count: int
     reports: list[ReportOut]
     approved: bool
+    edited: EditOut | None
+
+
+class RoleBefore(BaseModel):
+    """The fields as the editor saw them: as stored, so nothing is tidied or refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(max_length=200)
+    company_name: str = Field(max_length=200)
+    job_url: str = Field(max_length=2048)
+    location: str | None = Field(max_length=100)
+    remote: bool
+    deadline: date | None
+
+
+class RoleEditIn(RoleFields):
+    before: RoleBefore
+
+
+class RoleEdited(BaseModel):
+    role: AdminRoleOut
+    message: str
 
 
 class Queue(BaseModel):
@@ -85,8 +123,26 @@ def _reports_for(db: Session, role_ids: list[uuid.UUID]) -> dict[uuid.UUID, list
     return grouped
 
 
+def _edits_for(db: Session, role_ids: list[uuid.UUID]) -> dict[uuid.UUID, EditOut]:
+    """The last edit of every listed role, in one query."""
+    if not role_ids:
+        return {}
+    rows = db.execute(
+        select(BoardEdit.board_role_id, User.handle, BoardEdit.created_at)
+        .outerjoin(User, User.id == BoardEdit.edited_by)
+        .where(BoardEdit.board_role_id.in_(role_ids))
+        .ext(distinct_on(BoardEdit.board_role_id))
+        .order_by(BoardEdit.board_role_id, BoardEdit.created_at.desc())
+    ).all()
+    return {r.board_role_id: EditOut(by=r.handle, at=r.created_at) for r in rows}
+
+
 def _admin_out(
-    role: BoardRole, handle: str | None, admin: uuid.UUID, reports: list[ReportOut]
+    role: BoardRole,
+    handle: str | None,
+    admin: uuid.UUID,
+    reports: list[ReportOut],
+    edited: EditOut | None,
 ) -> AdminRoleOut:
     base = role_out(role, handle, admin).model_dump()
     return AdminRoleOut(
@@ -94,6 +150,7 @@ def _admin_out(
         report_count=role.report_count,
         reports=reports,
         approved=role.approved_at is not None,
+        edited=edited,
     )
 
 
@@ -105,8 +162,12 @@ def _roles(db: Session, admin: uuid.UUID, *where: ColumnElement[bool]) -> list[A
         .order_by(BoardRole.created_at)
         .limit(QUEUE_LIMIT)
     ).all()
-    reports = _reports_for(db, [role.id for role, _ in rows])
-    return [_admin_out(role, handle, admin, reports[role.id]) for role, handle in rows]
+    ids = [role.id for role, _ in rows]
+    reports, edits = _reports_for(db, ids), _edits_for(db, ids)
+    return [
+        _admin_out(role, handle, admin, reports[role.id], edits.get(role.id))
+        for role, handle in rows
+    ]
 
 
 @router.get("/queue")
@@ -140,7 +201,8 @@ def _done(db: Session, role: BoardRole, admin: uuid.UUID) -> AdminRoleOut:
     db.commit()
     db.refresh(role)
     handle = db.scalar(select(User.handle).where(User.id == role.posted_by))
-    return _admin_out(role, handle, admin, _reports_for(db, [role.id])[role.id])
+    reports, edits = _reports_for(db, [role.id]), _edits_for(db, [role.id])
+    return _admin_out(role, handle, admin, reports[role.id], edits.get(role.id))
 
 
 @router.post("/board/{role_id}/approve")
@@ -176,6 +238,83 @@ def restore(role_id: uuid.UUID, auth: AdminDep, db: UserDb) -> AdminRoleOut:
     if role.status != "flagged":
         role.approved_at = role.approved_at or datetime.now(UTC)
     return _done(db, role, auth.user_id)
+
+
+def _refuse_stale(role: BoardRole, before: RoleBefore) -> None:
+    """Nobody overwrites what they haven't seen."""
+    if role.status == "archived":
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="That role is already archived.")
+    if any(getattr(role, name) != value for name, value in before):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Someone changed this role after you opened it. Nothing of yours was saved.",
+        )
+
+
+@router.patch("/board/{role_id}")
+def edit(
+    role_id: uuid.UUID,
+    body: RoleEditIn,
+    request: Request,
+    auth: AdminDep,
+    db: UserDb,
+    fetcher: FetcherDep,
+) -> RoleEdited:
+    """Correct what a role says. The label is never set here: it follows from
+    the checks, and those that depend on the link or the company are redone."""
+    role = db.get(BoardRole, role_id)
+    if role is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Role not found.")
+    _refuse_stale(role, body.before)
+    new = {name: getattr(body, name) for name in RoleBefore.model_fields}
+    if new == body.before.model_dump():
+        return RoleEdited(role=_done(db, role, auth.user_id), message="Nothing was changed.")
+    moved = body.job_url != body.before.job_url
+    if moved:
+        refuse_duplicate(db, body.job_url)
+    was = Ad(body.before.job_url, "", body.before.company_name, None)
+    now = Ad(body.job_url, "", body.company_name, None)
+    again: Recheck | None = None
+    if was != now:
+        # Up to ten seconds, so before the row is locked.
+        again = look_again(db, fetcher, get_limiter(request), f"user:{auth.user_id}", was, now)
+    db.rollback()
+    role = _role(db, role_id)
+    _refuse_stale(role, body.before)
+    label = role.status
+    for name, value in new.items():
+        setattr(role, name, value)
+    if again is not None:
+        link = parse_link(body.job_url)
+        if link is None:  # the model already refused these; kept for the type checker
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Check the link.")
+        role.company_domain = link.domain
+        role.checks = recheck(role.checks, was, now, again.facts, today_eat(), again.keys)
+        if moved:
+            role.checked_at = datetime.now(UTC)
+        if role.status != "hidden":  # Restore gives a hidden one its label
+            role.status = verdict(c.get("result", "") for c in role.checks)
+    db.add(BoardEdit(board_role_id=role.id, edited_by=auth.user_id))
+    try:
+        saved = _done(db, role, auth.user_id)
+    except IntegrityError:
+        db.rollback()
+        raise already_posted() from None
+    return RoleEdited(role=saved, message=_edit_message(saved, label, again))
+
+
+def _edit_message(role: AdminRoleOut, label: str, again: Recheck | None) -> str:
+    if again is None:
+        return "Saved."
+    said = "Saved, and the checks that depend on what you changed ran again."
+    if again.paused:
+        said += " The new link couldn't be looked up just now: the daily check opens it again."
+    if role.status == label:
+        return said
+    if role.status == "flagged":
+        return f"{said} They flagged it as a likely scam, so it's off the board."
+    where = "" if role.approved else " It waits for approval on the Moderation page."
+    return f"{said} Its label is now {role.status.capitalize()}.{where}"
 
 
 def parse_nea_csv(content: str) -> list[tuple[str, str]]:

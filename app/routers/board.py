@@ -62,8 +62,8 @@ def _blank_to_none(value: object) -> object:
     return None if isinstance(value, str) and not value.strip() else _strip(value)
 
 
-class BoardPostIn(BaseModel):
-    """A role to share. ad_text and agency_name feed the checks; neither is stored."""
+class RoleFields(BaseModel):
+    """What a role on the board says, when it's shared and when it's edited."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -73,11 +73,9 @@ class BoardPostIn(BaseModel):
     location: str | None = Field(default=None, max_length=100)
     remote: bool = False
     deadline: date | None = None
-    ad_text: str = Field(default="", max_length=AD_TEXT_MAX)
-    agency_name: str | None = Field(default=None, max_length=200)
 
     _strip_text = field_validator("title", "company_name", "job_url", mode="before")(_strip)
-    _optional = field_validator("location", "agency_name", mode="before")(_blank_to_none)
+    _no_location = field_validator("location", mode="before")(_blank_to_none)
 
     @field_validator("title", "company_name")
     @classmethod
@@ -99,6 +97,15 @@ class BoardPostIn(BaseModel):
         if v is not None and not today_eat() <= v <= today_eat() + timedelta(days=365):
             raise ValueError("Pick a deadline from today to a year ahead.")
         return v
+
+
+class BoardPostIn(RoleFields):
+    """A role to share. ad_text and agency_name feed the checks; neither is stored."""
+
+    ad_text: str = Field(default="", max_length=AD_TEXT_MAX)
+    agency_name: str | None = Field(default=None, max_length=200)
+
+    _no_agency = field_validator("agency_name", mode="before")(_blank_to_none)
 
 
 class CheckOut(BaseModel):
@@ -326,7 +333,7 @@ def share_role(
             detail="Choose your public handle first (in Settings): posts are shown with it.",
         )
     _refuse_past_daily_posts(db, limiter, user_id, now)
-    _refuse_duplicate(db, body.job_url)
+    refuse_duplicate(db, body.job_url)
 
     ad = Ad(body.job_url, body.ad_text, body.company_name, body.agency_name)
     run = run_checks(db, fetcher, limiter, f"user:{user_id}", ad, today_eat())
@@ -371,7 +378,7 @@ def share_role(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise _already_posted() from None
+        raise already_posted() from None
     # Counted here as well: a deleted post leaves no row for the count above.
     limiter.hit(allowed, str(user_id))
     db.refresh(role)
@@ -412,17 +419,17 @@ def _refuse_past_daily_posts(
     return limit
 
 
-def _already_posted() -> HTTPException:
+def already_posted() -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, detail="That link is already on the board.")
 
 
-def _refuse_duplicate(db: Session, job_url: str) -> None:
+def refuse_duplicate(db: Session, job_url: str) -> None:
     # RLS may hide someone else's pending copy; the unique index catches that one.
     existing = db.scalar(
         select(BoardRole.id).where(BoardRole.job_url == job_url, BoardRole.archived_at.is_(None))
     )
     if existing is not None:
-        raise _already_posted()
+        raise already_posted()
 
 
 @router.delete("/{role_id}", status_code=status.HTTP_204_NO_CONTENT)

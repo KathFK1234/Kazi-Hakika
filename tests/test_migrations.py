@@ -59,6 +59,7 @@ def test_upgrade_downgrade_upgrade(scratch_db: str) -> None:
         assert forced == [
             "applications",
             "assistant_writes",
+            "board_edits",
             "checkins",
             "entries",
             "handle_blocks",

@@ -10,6 +10,7 @@ import { useAuth } from './auth-context'
 import { AdminPage } from './pages/AdminPage'
 import { ApplicationPage } from './pages/ApplicationPage'
 import { BoardPage } from './pages/BoardPage'
+import { BoardEditPage } from './pages/BoardEditPage'
 import { BoardPostPage, MyPostsPage } from './pages/BoardPostPage'
 import { CheckerPage } from './pages/CheckerPage'
 import { CheckinPage } from './pages/CheckinPage'
@@ -198,6 +199,7 @@ export function AppRoutes() {
             <Route path="/oauth/authorize" element={<RequireAuth comeBack><ConsentPage /></RequireAuth>} />
             <Route path="/board" element={<BoardPage />} />
             <Route path="/board/new" element={<RequireAuth><BoardPostPage /></RequireAuth>} />
+            <Route path="/board/:id/edit" element={<RequireAuth><BoardEditPage /></RequireAuth>} />
             <Route path="/board/mine" element={<RequireAuth><MyPostsPage /></RequireAuth>} />
             <Route path="/check" element={<CheckerPage />} />
             {assistant && <Route path="/ask" element={<Part name="The chat"><AskPage /></Part>} />}

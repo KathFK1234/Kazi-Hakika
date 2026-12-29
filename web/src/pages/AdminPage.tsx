@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
-import { Navigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import { api, type AdminRole, type ModerationQueue, type NeaStatus } from '../api'
 import { useAuth } from '../auth-context'
 import { CountsPanel, InvitesPanel } from '../components/AdminLaunch'
@@ -154,6 +154,11 @@ function QueueSection({
                 {role.company_name} · shared by {role.posted_by}
               </p>
               <RoleMeta role={role} />
+              {role.edited && (
+                <p className="hint">
+                  Edited by {role.edited.by ?? 'a moderator who has left'} on {new Date(role.edited.at).toLocaleString()}
+                </p>
+              )}
               {role.reports.length > 0 && (
                 <ul className="reports">
                   {role.reports.map((r) => (
@@ -170,6 +175,9 @@ function QueueSection({
               </details>
               <div className="role-actions">
                 <JobLink url={role.job_url} />
+                <Link className="button" to={`/board/${role.id}/edit`} aria-label={`Edit ${role.title}`}>
+                  Edit
+                </Link>
                 {actions.map((a) => (
                   <button key={a} type="button" className={a === 'hide' ? 'danger' : ''} onClick={() => void onAct(role, a)}>
                     {ACTION_LABEL[a]}

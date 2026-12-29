@@ -99,6 +99,13 @@ describe('consent page', () => {
     expect(read).toBeChecked()
   })
 
+  it('says of sharing exactly what was approved', async () => {
+    mockApi(BASE)
+    renderAt('/oauth/authorize' + QUERY)
+    // The wording approved on 2026-12-29. A new number a day doesn't change it.
+    expect(await screen.findByText('Posts under your handle, with the same checks and the same daily limit as you have here.')).toBeInTheDocument()
+  })
+
   it('sends the write permissions a person ticks, by keyboard', async () => {
     const calls = mockApi(BASE)
     renderAt('/oauth/authorize' + QUERY)

@@ -207,7 +207,7 @@ export const SCOPE_LABELS: Record<Scope, { label: string; detail: string }> = {
   },
   'board:write': {
     label: 'Share roles on the public board',
-    detail: 'Posts under your handle, with the same checks and the same 5 a day as you have here.',
+    detail: 'Posts under your handle, with the same checks and the same daily limit as you have here.',
   },
   'compass:read': {
     label: 'Read your Dira check-ins and entries',

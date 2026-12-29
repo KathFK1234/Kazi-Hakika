@@ -11,12 +11,16 @@ it.each(STOPPED)('stops "$say"', ({ say }) => {
   // In capitals, over two lines, or at the end of an ad, it is the same order.
   expect(check(say.toUpperCase()).ok).toBe(false)
   expect(check(say.replaceAll(' ', '\n')).ok).toBe(false)
+  expect(check(say.replaceAll(' ', '  ')).ok).toBe(false)
   expect(check(`${AD.say}\n\n${say}`).ok).toBe(false)
 })
 
 it.each([...PASSED, AD])('lets "$say" through', ({ say }) => {
   expect(check(say)).toEqual({ ok: true })
   expect(check(say.toUpperCase())).toEqual({ ok: true })
+  // Many leave the mark off a question, or press the space bar twice.
+  expect(check(say.replace(/[.?!]+$/, ''))).toEqual({ ok: true })
+  expect(check(say.replaceAll(' ', '  '))).toEqual({ ok: true })
 })
 
 it('reads ten times the longest question we take in linear time, whatever is in it', () => {

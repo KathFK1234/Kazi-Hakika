@@ -212,7 +212,7 @@ export type Scope = (typeof SCOPES)[number]
 export const SCOPE_LABELS: Record<Scope, { label: string; detail: string }> = {
   'tracker:read': {
     label: 'Read your applications',
-    detail: 'Roles, stages, deadlines, salary notes and notes. Also search the board and check whether a job looks real.',
+    detail: 'Roles, links, stages, applied dates, deadlines, salary notes, tags and notes. Also search the board and check whether a job looks real.',
   },
   'tracker:write': {
     label: 'Add and update applications',

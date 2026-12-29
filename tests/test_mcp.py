@@ -25,7 +25,14 @@ from app.services.ratelimit import Limit
 from tests.factories import make_application, make_board_role
 from tests.helpers import signed_in
 from tests.oauth_helpers import Flow, bare
-from tests.test_board import GOOD_TEXT, SCAM_TEXT, SENTINEL, _established, fake_fetcher
+from tests.test_board import (
+    GOOD_TEXT,
+    SCAM_TEXT,
+    SENTINEL,
+    _established,
+    fake_fetcher,
+    posted_today,
+)
 
 LEGACY = "2025-06-18"
 MODERN = "2026-07-28"
@@ -676,16 +683,26 @@ def test_an_established_person_posts_straight_to_the_board(
     assert ai.call("search_board")["total"] == 1
 
 
-def test_five_posts_a_day_counting_the_site_and_the_connector_together(
-    ai: Caller, me: TestClient
+@pytest.mark.parametrize(("admin", "limit"), [(False, 10), (True, 50)])
+def test_posts_a_day_count_the_site_and_the_connector_together(
+    ai: Caller, me: TestClient, owner_engine: Engine, admin: bool, limit: int
 ) -> None:
-    for i in range(3):
-        ai.call("share_role_to_board", **{**ROLE, "job_url": f"https://www.tausi.co.ke/{i}"})
-    for i in range(3, 5):
-        r = me.post("/api/board", json={**ROLE, "job_url": f"https://www.tausi.co.ke/{i}"})
-        assert r.status_code == 201
-    refused = ai.fails("share_role_to_board", **{**ROLE, "job_url": "https://www.tausi.co.ke/6"})
-    assert "5 roles a day" in refused
+    if admin:
+        with owner_engine.begin() as c:
+            c.execute(text("UPDATE users SET is_admin = true"))
+    for i in range(limit):
+        role = {**ROLE, "job_url": f"https://www.tausi.co.ke/{i}"}
+        if i < 5:  # an app may try 10 times an hour
+            ai.call("share_role_to_board", **role)
+        else:
+            assert me.post("/api/board", json=role).status_code == 201
+    one_more = {**ROLE, "job_url": "https://www.tausi.co.ke/more"}
+    assert f"up to {limit} roles a day" in ai.fails("share_role_to_board", **one_more)
+    assert me.post("/api/board", json=one_more).status_code == 429
+    if admin:
+        with owner_engine.begin() as c:
+            c.execute(text("UPDATE users SET is_admin = false"))
+        assert "up to 10 roles a day" in ai.fails("share_role_to_board", **one_more)
 
 
 def test_sharing_needs_a_confirmed_email(ai: Caller, owner_engine: Engine) -> None:
@@ -790,7 +807,15 @@ def test_a_client_that_hangs_up_mid_request_is_no_error(
     assert sent == [] and "Traceback" not in caplog.text
 
 
-def test_posting_many_at_once_cannot_pass_five_a_day(ai: Caller, owner_engine: Engine) -> None:
+@pytest.mark.parametrize(("admin", "limit"), [(False, 10), (True, 50)])
+def test_posting_many_at_once_cannot_pass_the_daily_limit(
+    ai: Caller, owner_engine: Engine, admin: bool, limit: int
+) -> None:
+    if admin:
+        with owner_engine.begin() as c:
+            c.execute(text("UPDATE users SET is_admin = true"))
+    posted_today(owner_engine, "wanjiru", limit - 3)
+
     def share(i: int) -> None:
         ai.raw("share_role_to_board", **{**ROLE, "job_url": f"https://www.tausi.co.ke/{i}"})
 
@@ -800,7 +825,7 @@ def test_posting_many_at_once_cannot_pass_five_a_day(ai: Caller, owner_engine: E
     for t in threads:
         t.join()
     with owner_engine.connect() as c:
-        assert c.execute(text("SELECT count(*) FROM board_roles")).scalar_one() == 5
+        assert c.execute(text("SELECT count(*) FROM board_roles")).scalar_one() == limit
 
 
 def test_refusals_are_not_cached_either(ai: Caller, connector: TestClient) -> None:
@@ -818,7 +843,7 @@ def test_refusals_are_not_cached_either(ai: Caller, connector: TestClient) -> No
 
 
 def test_share_attempts_are_limited_too(ai: Caller, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Refused posts don't count towards 5 a day, so tries have their own limit."""
+    """Refused posts don't count towards the day, so tries have their own limit."""
     monkeypatch.setattr(tools, "SHARES_PER_USER", Limit("t-share", 1, 60))
     ai.call("share_role_to_board", **ROLE)
     assert "Too many" in ai.fails("share_role_to_board", **ROLE)

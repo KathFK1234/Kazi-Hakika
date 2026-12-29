@@ -1,7 +1,9 @@
 """The board API: posting through the checks, review, browsing, saving, reports, admin."""
 
 import logging
-from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
 
 import httpx
 import httpx2
@@ -10,12 +12,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from app.config import Settings
+from app.db import set_session_user
 from app.main import create_app
-from app.routers.board import REPORTS_PER_USER
+from app.routers.board import REPORTS_PER_USER, _refuse_past_daily_posts
 from app.services.checking import OUTBOUND_PER_ACTOR
 from app.services.digest import today_eat
 from app.services.email import EmailMessage
 from app.services.lookups import Fetcher
+from app.services.ratelimit import RateLimiter
 from tests.helpers import PASSWORD, login, signup, token_from
 
 PUBLIC = "93.184.215.14"
@@ -219,15 +223,104 @@ def test_ad_text_is_never_stored_or_logged(
     assert SENTINEL not in caplog.text
 
 
-def test_five_posts_a_day(
+def _link(i: int) -> str:
+    return f"https://www.tausi.co.ke/jobs/{i}"
+
+
+def posted_today(owner: Engine, handle: str, count: int) -> None:
+    """Rows only: as after a restart, when the limiter has forgotten."""
+    with owner.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO board_roles (posted_by, title, company_name, job_url, "
+                "company_domain, status) SELECT u.id, 'Old', 'Old', 'https://old.co.ke/' || n, "
+                "'old.co.ke', 'unverified' FROM users u, generate_series(1, :n) n "
+                "WHERE u.handle = :h"
+            ),
+            {"h": handle, "n": count},
+        )
+
+
+def _refused_at(c: TestClient, limit: int) -> None:
+    r = _post(c, job_url=_link(999))
+    assert r.status_code == 429
+    assert r.json()["detail"].startswith(f"You can share up to {limit} roles a day.")
+
+
+def test_ten_posts_a_day(board_client: TestClient, outbox: list[EmailMessage]) -> None:
+    me = _join(board_client, outbox, "busy")
+    for i in range(10):
+        assert _post(me, job_url=_link(i)).status_code == 201
+    _refused_at(me, 10)
+
+
+def test_fifty_posts_a_day_for_an_admin(
     board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
 ) -> None:
-    me = _join(board_client, outbox, "busy")
-    for i in range(5):
-        assert _post(me, job_url=f"https://www.tausi.co.ke/jobs/{i}").status_code == 201
-    r = _post(me, job_url="https://www.tausi.co.ke/jobs/6")
-    assert r.status_code == 429
-    assert "5 roles a day" in r.json()["detail"]
+    admin = _join(board_client, outbox, "kazimod")
+    _make_admin(owner_engine, "kazimod")
+    for i in range(50):
+        assert _post(admin, job_url=_link(i)).status_code == 201
+    _refused_at(admin, 50)
+    # The rows alone say the same.
+    board_client.app.state.limiter.reset()  # type: ignore[attr-defined]
+    _refused_at(admin, 50)
+
+
+def test_an_admin_no_more_is_back_on_ten_at_once(
+    board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    admin = _join(board_client, outbox, "kazimod")
+    _make_admin(owner_engine, "kazimod")
+    for i in range(11):
+        assert _post(admin, job_url=_link(i)).status_code == 201
+    with owner_engine.begin() as c:
+        c.execute(text("UPDATE users SET is_admin = false WHERE handle = 'kazimod'"))
+    _refused_at(admin, 10)
+
+
+def test_an_unconfirmed_admin_has_the_limit_of_everyone_else(
+    board_client: TestClient, outbox: list[EmailMessage], owner_engine: Engine
+) -> None:
+    # The site refuses them before this; the limit must not lean on that.
+    _join(board_client, outbox, "kazimod")
+    _make_admin(owner_engine, "kazimod")
+    with owner_engine.begin() as c:
+        uid = c.execute(
+            text("UPDATE users SET email_verified_at = NULL WHERE handle = 'kazimod' RETURNING id")
+        ).scalar_one()
+    with board_client.app.state.sessionmaker() as db:  # type: ignore[attr-defined]
+        set_session_user(db, uid)
+        limit = _refuse_past_daily_posts(db, RateLimiter(), uid, datetime.now(UTC))
+    assert limit.count == 10
+
+
+@pytest.mark.parametrize(("admin", "limit"), [(False, 10), (True, 50)])
+def test_posts_at_once_never_pass_the_limit(
+    board_client: TestClient,
+    outbox: list[EmailMessage],
+    owner_engine: Engine,
+    admin: bool,
+    limit: int,
+) -> None:
+    me = _join(board_client, outbox, "kazimod")
+    if admin:
+        _make_admin(owner_engine, "kazimod")
+    posted_today(owner_engine, "kazimod", limit - 1)
+    # Both are past the first count before either is stored.
+    both = Barrier(2, timeout=10)
+
+    def opens(request: httpx.Request) -> httpx.Response:
+        if request.method == "HEAD":
+            both.wait()
+        return httpx.Response(200, json={"events": []})
+
+    board_client.app.state.fetcher = Fetcher(  # type: ignore[attr-defined]
+        lambda host, port: [PUBLIC], httpx.MockTransport(opens)
+    )
+    with ThreadPoolExecutor(2) as pool:
+        answers = list(pool.map(lambda i: _post(me, job_url=_link(i)).status_code, range(2)))
+    assert sorted(answers) == [201, 429]
 
 
 def test_the_same_link_is_posted_once(
@@ -475,9 +568,9 @@ def test_deleting_posts_does_not_make_room_for_more_that_day(
 ) -> None:
     me = _join(board_client, outbox, "reposter")
     codes = []
-    for i in range(7):
-        r = _post(me, job_url=f"https://www.tausi.co.ke/{i}")
+    for i in range(12):
+        r = _post(me, job_url=_link(i))
         codes.append(r.status_code)
         if r.status_code == 201:
             assert me.delete(f"/api/board/{r.json()['role']['id']}").status_code == 204
-    assert codes == [201] * 5 + [429] * 2
+    assert codes == [201] * 10 + [429] * 2

@@ -590,8 +590,8 @@ TOOLS: dict[str, Tool] = {
             "share_role_to_board",
             "Share a role on the public board",
             "Use this only when the person asks to share a role publicly. Everyone can see it, "
-            "under their handle. It goes through the same checks and the same 5 a day as on the "
-            "site, and may wait for a moderator.",
+            "under their handle. It goes through the same checks and the same daily limit as "
+            "on the site, and may wait for a moderator.",
             ShareArgs,
             share_role_to_board,
             frozenset({BOARD}),

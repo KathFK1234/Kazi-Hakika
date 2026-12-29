@@ -39,13 +39,16 @@ from app.services.verify import Ad, parse_link
 router = APIRouter(prefix="/api/board", tags=["board"])
 
 PAGE_SIZE = 50
-POSTS_PER_DAY = 5
+POSTS_PER_DAY = 10
+ADMIN_POSTS_PER_DAY = 50
 NEW_ACCOUNT_DAYS = 7
 APPROVED_POSTS_TO_SKIP_REVIEW = 2
 AD_TEXT_MAX = 10_000
 DELETED_HANDLE = "deleted-user"
 BOARD_READ_PER_IP = Limit("board-read-ip", 120, 60)
+# One name, so one count: someone who stops being an admin keeps what they used.
 POSTS_PER_USER = Limit("board-post", POSTS_PER_DAY, 86400)
+POSTS_PER_ADMIN = Limit("board-post", ADMIN_POSTS_PER_DAY, 86400)
 REPORTS_PER_USER = Limit("board-report", 20, 86400)
 Reason = Literal["fee", "fake", "expired", "duplicate", "other"]
 Viewer = Annotated[Auth | None, Depends(optional_auth)]
@@ -322,9 +325,7 @@ def share_role(
             status.HTTP_409_CONFLICT,
             detail="Choose your public handle first (in Settings): posts are shown with it.",
         )
-    if limiter.blocked(POSTS_PER_USER, str(user_id)):
-        raise _enough_for_today()
-    _refuse_past_daily_posts(db, user_id, now)
+    _refuse_past_daily_posts(db, limiter, user_id, now)
     _refuse_duplicate(db, body.job_url)
 
     ad = Ad(body.job_url, body.ad_text, body.company_name, body.agency_name)
@@ -359,11 +360,12 @@ def share_role(
         checked_at=now,
     )
     # Counted again with this person's posts one at a time: several at once
-    # (an AI app can do that) all passed the first count. Ends with the commit.
+    # (an AI app can do that) all passed the first count. Whether they are an
+    # admin is asked again too. Ends with the commit.
     db.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"post:{user_id}"}
     )
-    _refuse_past_daily_posts(db, user_id, now)
+    allowed = _refuse_past_daily_posts(db, limiter, user_id, now)
     db.add(role)
     try:
         db.commit()
@@ -371,7 +373,7 @@ def share_role(
         db.rollback()
         raise _already_posted() from None
     # Counted here as well: a deleted post leaves no row for the count above.
-    limiter.hit(POSTS_PER_USER, str(user_id))
+    limiter.hit(allowed, str(user_id))
     db.refresh(role)
 
     if run.verdict == "flagged":
@@ -391,21 +393,23 @@ def share_role(
     )
 
 
-def _refuse_past_daily_posts(db: Session, user_id: uuid.UUID, now: datetime) -> None:
+def _refuse_past_daily_posts(
+    db: Session, limiter: RateLimiter, user_id: uuid.UUID, now: datetime
+) -> Limit:
+    """This person's limit, unless they have reached it. The database says who
+    is an admin (is_admin and a confirmed email), as the policies do."""
+    limit = POSTS_PER_ADMIN if db.scalar(select(func.kh_is_admin())) else POSTS_PER_USER
     recent = db.scalar(
         select(func.count())
         .select_from(BoardRole)
         .where(BoardRole.posted_by == user_id, BoardRole.created_at > now - timedelta(days=1))
     )
-    if (recent or 0) >= POSTS_PER_DAY:
-        raise _enough_for_today()
-
-
-def _enough_for_today() -> HTTPException:
-    return HTTPException(
-        status.HTTP_429_TOO_MANY_REQUESTS,
-        detail=f"You can share up to {POSTS_PER_DAY} roles a day. Thank you for sharing!",
-    )
+    if (recent or 0) >= limit.count or limiter.blocked(limit, str(user_id)):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"You can share up to {limit.count} roles a day. Thank you for sharing!",
+        )
+    return limit
 
 
 def _already_posted() -> HTTPException:

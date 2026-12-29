@@ -4,6 +4,7 @@ throwaway database, a few roles and people, and no request to any other site.
     TEST_ADMIN_DATABASE_URL=... python -m tests.ask_site 8123 [connector]
 """
 
+import signal
 import sys
 from datetime import timedelta
 
@@ -70,6 +71,8 @@ PEOPLE = (
 
 
 def main(port: int, *, connector: bool = False) -> None:
+    # A plain `kill` ends Python before the clean-up below: leave as Ctrl+C does.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     databases = database_urls.__wrapped__()  # type: ignore[attr-defined]
     owner_url, app_url = next(databases)
     try:

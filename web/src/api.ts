@@ -216,7 +216,7 @@ export const SCOPE_LABELS: Record<Scope, { label: string; detail: string }> = {
   },
   'tracker:write': {
     label: 'Add and update applications',
-    detail: 'Add a role, or change its stage, deadline, salary note and notes.',
+    detail: 'Add a role, or change its stage, applied date, link, deadline, salary note and notes.',
   },
   'board:write': {
     label: 'Share roles on the public board',

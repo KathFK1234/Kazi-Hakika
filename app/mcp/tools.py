@@ -6,6 +6,7 @@ anyone, deletes anything or shows an email address. The web app's own
 functions do the work, so limits, checks and SSRF protection are the same.
 """
 
+import re
 import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
 from fastapi import HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -162,6 +163,16 @@ PageLimit = Annotated[int, Field(ge=1, le=50, description="At most this many (50
 Days = Annotated[int, Field(ge=0, le=365)]
 
 
+def _as_written(value: object) -> object:
+    """Only YYYY-MM-DD: a number would be read as seconds since 1970."""
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return value
+    raise ValueError("Use a date like 2026-01-31.")
+
+
+Day = Annotated[date, BeforeValidator(_as_written)]
+
+
 class ListArgs(_Args):
     stage: list[applications.Stage] | None = Field(
         default=None, max_length=7, description="Only these stages. Leave out for all."
@@ -192,16 +203,32 @@ class AddArgs(_Args):
     role_title: str = Field(min_length=1, max_length=200)
     company_name: str = Field(min_length=1, max_length=200)
     stage: applications.Stage = "saved"
+    applied_on: Day | None = Field(
+        default=None,
+        description="The day they applied, YYYY-MM-DD, today or earlier. Left out, a role added "
+        "as applied gets today.",
+    )
     deadline: date | None = Field(default=None, description="YYYY-MM-DD")
     salary_note: str | None = Field(default=None, max_length=200)
     notes: str = Field(default="", max_length=NOTES_MAX, description="About this role. Never a CV.")
 
 
 class UpdateArgs(_Args):
-    """Only the fields sent change; null clears a deadline or salary note."""
+    """Only the fields sent change; null clears a deadline, an applied date, a
+    link or a salary note."""
 
     application_id: uuid.UUID
     stage: applications.Stage | None = None
+    applied_on: Day | None = Field(
+        default=None,
+        description="The day they applied, YYYY-MM-DD, today or earlier, or null to clear. Left "
+        "out, it stays; a role with no date that moves to applied gets today.",
+    )
+    job_url: str | None = Field(
+        default=None,
+        max_length=2048,
+        description="The job ad's link, or null to clear. Left out, it stays.",
+    )
     deadline: date | None = Field(default=None, description="YYYY-MM-DD, or null to clear.")
     salary_note: str | None = Field(default=None, max_length=200)
     notes: str | None = Field(
@@ -351,7 +378,19 @@ def upcoming_deadlines(ctx: ToolContext, args: UpcomingArgs) -> dict[str, Any]:
 Write = Callable[[Session], uuid.UUID]
 
 
+def _refuse_future(applied_on: date | None) -> None:
+    """Before anything is written. The same today as the date filled in by default."""
+    today = applications._today()
+    if applied_on is not None and applied_on > today:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"applied_on can't be in the future: today is {today.isoformat()} in Kenya. "
+            "Nothing was changed.",
+        )
+
+
 def adding(ctx: ToolContext, args: AddArgs) -> Write:
+    _refuse_future(args.applied_on)
     # The same model the web form posts: same trimming, link and date rules.
     fields = applications.ApplicationIn(**args.model_dump()).model_dump()
     return lambda db: applications.add_application(db, ctx.user_id, fields).id
@@ -362,8 +401,10 @@ def updating(ctx: ToolContext, args: UpdateArgs) -> Write:
     if not changes:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Send at least one of stage, deadline, salary_note or notes.",
+            detail="Send at least one of stage, applied_on, job_url, deadline, salary_note "
+            "or notes.",
         )
+    _refuse_future(args.applied_on)
     changes = applications.ApplicationPatch(**changes).model_dump(exclude_unset=True)
 
     def write(db: Session) -> uuid.UUID:
@@ -566,8 +607,9 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "update_application",
             "Update an application",
-            "Use this to change a tracked role's stage, deadline, salary note or notes. Ask the "
-            "person first. This updates their record; it sends nothing to the employer.",
+            "Use this to change a tracked role's stage, applied date, link, deadline, salary note "
+            "or notes. Ask the person first. This updates their record; it sends nothing to the "
+            "employer.",
             UpdateArgs,
             update_application,
             frozenset({READ, WRITE}),

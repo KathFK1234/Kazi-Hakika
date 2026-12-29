@@ -11,9 +11,18 @@ const LABELS: Record<string, string> = {
   company_name: 'Company',
   job_url: 'Job link',
   stage: 'Stage',
+  applied_on: 'Applied on',
   deadline: 'Deadline',
   salary_note: 'Pay',
   notes: 'Notes',
+}
+
+// What an update can wipe, in words.
+const CLEARED: Record<string, string> = {
+  job_url: 'job link',
+  applied_on: 'date you applied',
+  deadline: 'deadline',
+  salary_note: 'pay',
 }
 
 // Characters that draw nothing, or turn the reading order around, could hide
@@ -29,7 +38,7 @@ function inWords(field: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return 'nothing'
   if (typeof value !== 'string') return JSON.stringify(value)
   if (field === 'stage') return STAGE_LABELS[value as Stage] ?? value
-  if (field === 'deadline' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value)
+  if ((field === 'deadline' || field === 'applied_on') && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value)
   return value
 }
 
@@ -58,7 +67,8 @@ function Add({ args }: { args: Record<string, unknown> }) {
             </div>
           ))}
       </dl>
-      {stage === 'applied' && <AppliedToday />}
+      {stage === 'applied' && !args.applied_on && <AppliedToday />}
+      <Future on={args.applied_on} />
     </>
   )
 }
@@ -102,7 +112,7 @@ function Update({ args }: { args: Record<string, unknown> }) {
   const before = now as unknown as Record<string, unknown>
   // Easy to miss as one word in a list, and some AIs send null for what they
   // mean to leave alone.
-  const removed = ['deadline', 'salary_note'].filter(
+  const removed = Object.keys(CLEARED).filter(
     (field) => field in args && shown(field, args[field]) === 'nothing' && shown(field, before[field]) !== 'nothing',
   )
   return (
@@ -137,12 +147,20 @@ function Update({ args }: { args: Record<string, unknown> }) {
       )}
       {removed.map((field) => (
         <p key={field} className="hint">
-          This removes the {field === 'deadline' ? 'deadline' : 'pay'} you saved.
+          This removes the {CLEARED[field]} that you saved.
         </p>
       ))}
-      {args.stage === 'applied' && now.stage !== 'applied' && now.applied_on === null && <AppliedToday />}
+      {args.stage === 'applied' && !('applied_on' in args) && now.stage !== 'applied' && now.applied_on === null && <AppliedToday />}
+      <Future on={args.applied_on} />
     </>
   )
+}
+
+/** The server refuses it, by Kenya's date; better known before Approve. */
+function Future({ on }: { on: unknown }) {
+  const [today] = useState(() => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10))
+  if (typeof on !== 'string' || on <= today) return null
+  return <p role="alert">The date applied is in the future, so this change will be refused.</p>
 }
 
 function AppliedToday() {

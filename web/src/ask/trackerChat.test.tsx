@@ -5,6 +5,7 @@ import type { ChatTurn } from '@tensorpass/aiconnect-react'
 import { vi } from 'vitest'
 import { AppRoutes } from '../App'
 import { AuthProvider } from '../auth'
+import { formatDate } from '../dates'
 import { app, META, mockApi, ME } from '../test/mockApi'
 import { ChangeCard } from './ChangeCard'
 import { LinkBook } from './linkBook'
@@ -41,6 +42,13 @@ describe('where tracker data may go', () => {
     book.readResult('get_application', {}, JSON.stringify({ application: { job_url: url } }))
     book.readResult('list_applications', {}, JSON.stringify({ applications: [{ job_url: null }, { job_url: `${url}2` }] }))
     expect([book.known(url), book.known(`${url}2`), book.known(`${url}3`)]).toEqual([url, `${url}2`, null])
+    // A link in a change is known once the change is made, not when it is only asked for.
+    for (const [tool, link] of [['add_application', `${url}4`], ['update_application', `${url}5`]]) {
+      book.readResult(tool, { job_url: link }, toolError('declined'))
+      expect(book.known(link)).toBeNull()
+      book.readResult(tool, { job_url: link }, JSON.stringify({ application: { job_url: link } }))
+      expect(book.known(link)).toBe(link)
+    }
   })
 })
 
@@ -65,9 +73,65 @@ describe('the approval card', () => {
     expect(shown).toMatch(/Notes.*Now: Old.*After: New/)
     expect(shown).toMatch(/extra.*After: x/)
     expect(shown).toContain('This replaces all your notes')
-    expect(shown).toContain('This removes the deadline you saved.')
+    expect(shown).toContain('This removes the deadline that you saved.')
     expect(shown).not.toContain('This removes the pay')
     expect(shown).toContain('Also sets the date you applied to today.')
+  })
+
+  const TODAY = 'Also sets the date you applied to today.'
+  const LINK = 'https://jobs.acme.example/roles/1'
+
+  it('shows the applied date and the link, old and new', async () => {
+    mockApi({ 'GET /api/applications/a1': { ...app({ stage: 'saved', applied_on: '2026-01-05', job_url: LINK }), events: [] } })
+    change('update_application', { application_id: 'a1', stage: 'applied', applied_on: '2026-02-02', job_url: `${LINK}\u200b?x=1` })
+    await screen.findByText('Backend Engineer')
+    const shown = document.body.textContent
+    expect(shown).toContain(`Applied onNow: ${formatDate('2026-01-05')}After: ${formatDate('2026-02-02')}`)
+    expect(shown).not.toContain('2026-02-02')
+    expect(shown).toContain(`Job linkNow: ${LINK}After: ${LINK}[U+200B]?x=1`)
+    expect(shown).not.toMatch(/Also sets|This removes|in the future/)
+  })
+
+  it('says when either would be wiped, and never promises today then', async () => {
+    mockApi({ 'GET /api/applications/a1': { ...app({ stage: 'saved', applied_on: '2026-01-05', job_url: LINK }), events: [] } })
+    change('update_application', { application_id: 'a1', applied_on: null, job_url: null })
+    await screen.findByText('Backend Engineer')
+    expect(screen.getByText('This removes the date you applied that you saved.')).toBeInTheDocument()
+    expect(screen.getByText('This removes the job link that you saved.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['left out', {}, true],
+    ['null, which leaves it empty', { applied_on: null }, false],
+    ['given', { applied_on: '2026-02-02' }, false],
+  ])('moving to applied, the date %s: today is promised only if it is set', async (_, sent, promised) => {
+    mockApi({ 'GET /api/applications/a1': { ...app({ stage: 'saved', applied_on: null }), events: [] } })
+    change('update_application', { application_id: 'a1', stage: 'applied', ...sent })
+    await screen.findByText('Backend Engineer')
+    expect(screen.queryByText(TODAY) !== null).toBe(promised)
+  })
+
+  it.each([
+    ['left out', {}, true],
+    ['null', { applied_on: null }, true],
+    ['given', { applied_on: '2026-02-02' }, false],
+  ])('adding as applied, the date %s', (_, sent, promised) => {
+    change('add_application', { role_title: 'Nurse', company_name: 'Afya', stage: 'applied', ...sent })
+    expect(screen.queryByText(TODAY) !== null).toBe(promised)
+    expect(document.body.textContent?.includes(`Applied on${formatDate('2026-02-02')}`)).toBe(!promised)
+  })
+
+  it("warns about a date in the future, by Kenya's day", () => {
+    vi.useFakeTimers({ now: new Date('2026-12-29T22:30:00Z') })
+    try {
+      const add = { role_title: 'Nurse', company_name: 'Afya' }
+      change('add_application', { ...add, applied_on: '2026-12-30' })
+      expect(screen.queryByRole('alert')).toBeNull()
+      change('add_application', { ...add, applied_on: '2026-12-31' })
+      expect(screen.getByRole('alert')).toHaveTextContent('in the future, so this change will be refused')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('looks again when the person comes back from another tab', async () => {

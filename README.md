@@ -4,7 +4,7 @@
 
 A free job-application tracker with a community board of verified roles, built first for tech job seekers in Kenya. *Kazi hakika* means "verified work" in Kiswahili. The platform never promises anyone a job: it helps you keep track of your applications and spot fake ads.
 
-> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot, and the chat about the board (`ASSISTANT_ENABLED`). Built but switched off: the chat on your own tracker (`ASSISTANT_TRACKER_ENABLED`), Dira career check-ins (`DIRA_ENABLED`), the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`), and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
+> Status: early development. Live: the private tracker, the shared board and the "Is this job real?" checker. Also live: the context pack and the coaching rules download for any chatbot, the chat about the board (`ASSISTANT_ENABLED`), the chat on your own tracker (`ASSISTANT_TRACKER_ENABLED`) and the connector for Claude and ChatGPT (`CONNECTOR_ENABLED`). Built but switched off: Dira career check-ins (`DIRA_ENABLED`) and the launch pieces: invite-only sign-up (`INVITE_ONLY`), the terms page (`TERMS_PUBLISHED`), feedback and tip links, and daily usage totals (`DAILY_COUNTS_ENABLED`).
 
 ## See it
 
@@ -21,13 +21,13 @@ Made-up demo data (fictional companies, example.com links). There is no shared d
 - A home page (`/`, once signed in) with what is due next and how many roles are in each stage, and a profile page (`/profile`).
 - A private tracker (`/applications`) for roles, stages, deadlines and notes, as a board or a list by stage, with a daily reminder digest.
 - A public "Is this job real?" checker (`/check`): paste a link and/or the ad's text and get the same rule-based checks for everyone, with no account. Nothing pasted is stored.
-- A shared board (`/board`) of roles people found, each run through those checks, reportable, and saved to your tracker in one tap. Moderators (`/admin`) review new posters and reported roles, correct what a role says, withdraw one or put it back, and load the NEA licensed-agency list. The checks' result is never set by hand. "Verified" means the automatic checks passed, or a moderator checked the role and said why. A new link or company runs the checks that depend on it again, and those on the ad's text run when it is pasted (used once, never stored). A new link without the text leaves them not checked.
+- A shared board (`/board`) of roles people found, each run through those checks, reportable, and saved to your tracker in one tap. Moderators (`/admin`) review new posters and reported roles, correct what a role says, withdraw one or put it back, and load the NEA licensed-agency list. The checks' result is never set by hand. "Verified" means the automatic checks passed, or a moderator checked the role and said why; what didn't pass stays listed, and a role with a red flag stays Unverified. A new link or company runs the checks that depend on it again, and those on the ad's text run when it is pasted (used once, never stored). A new link without the text leaves them not checked. People can report a role, or the company behind it.
 - Dira (`/dira`, off until `DIRA_ENABLED` is set): opt-in career check-ins every 4, 6 or 8 weeks, a timeline of how your direction changes, patterns from your own tracker, and wins, learnings and goals.
 - Export everything as JSON, and delete your account for good.
 - Context pack: a button that copies Markdown (coaching rules, pipeline summary, the role you picked) to paste into any chatbot. Nothing is sent anywhere. The same rules download as a file, and `/connect` explains both.
-- Connector (off until `CONNECTOR_ENABLED` is set): an OAuth 2.1 server and an MCP endpoint at `/mcp`, so a person's own Claude or ChatGPT can read and, with permission, update their tracker. `/connected-apps` lists and disconnects apps.
+- Connector (on the live site; off until `CONNECTOR_ENABLED` is set): an OAuth 2.1 server and an MCP endpoint at `/mcp`, so a person's own Claude or ChatGPT can read and, with permission, update their tracker. `/connected-apps` lists and disconnects apps.
 - Ask Kazi Hakika (`/ask`, on only while `ASSISTANT_ENABLED` is set): a chat that searches the board and checks job ads, answered by the visitor's own AI account ([how it works](#ask-kazi-hakika)).
-- Ask about my applications (`/ask/tracker`, off until `ASSISTANT_TRACKER_ENABLED` is set): the same on your own tracker, where you approve every change on a card ([how it works](#ask-about-my-applications)).
+- Ask about my applications (`/ask/tracker`, on the live site; off until `ASSISTANT_TRACKER_ENABLED` is set): the same on your own tracker, where you approve every change on a card ([how it works](#ask-about-my-applications)).
 
 ## Principles
 
@@ -101,7 +101,7 @@ The TensorPass site key (public, `web/src/ask/siteKey.ts`) adds a few free answe
 
 ![The chat on the tracker: a card shows a role's notes now and after the change, with Approve and Decline](docs/screenshots/ask-tracker.png)
 
-A second chat, on `/ask/tracker`, reads and changes the person's own tracker. It is built, and closed until `ASSISTANT_TRACKER_ENABLED=true` (which counts only while the first chat is on): it has privacy wording of its own. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role.
+A second chat, on `/ask/tracker`, reads and changes the person's own tracker. It is on at the live site since 29 December 2026, and closed anywhere else until `ASSISTANT_TRACKER_ENABLED=true` (which counts only while the first chat is on): it has privacy wording of its own. Its endpoint, `POST /api/assistant/mcp`, takes the site's own session cookie and CSRF token, and offers seven tools: the two above, three that read the tracker and two that add or change a role.
 
 - **You approve every change.** A card shows what is there now and what would replace it, looked up by the page, not told by the AI. Approve works only once the old values are in sight, and what would be removed is said in a sentence. Nothing can be deleted or shared from the chat.
 - **One approval, one change.** Every call carries a key, stored with the write in one transaction, so the copies a browser sends by itself, or a retry after a lost connection, change nothing twice. The same change approved again is a new call and goes through.
@@ -150,7 +150,7 @@ The rules live in `app/services/verify.py` as pure functions (no AI). The only c
 
 ### The connector (OAuth and MCP)
 
-Off by default. While `CONNECTOR_ENABLED` is off, the OAuth endpoints, `/mcp` and the discovery documents don't exist (404) and the MCP SDK isn't imported. Listing and disconnecting connected apps always works.
+On at the live site since 29 December 2026; off by default. While `CONNECTOR_ENABLED` is off, the OAuth endpoints, `/mcp` and the discovery documents don't exist (404) and the MCP SDK isn't imported. Listing and disconnecting connected apps always works.
 
 - OAuth 2.1 (`app/services/oauth.py`): open registration (RFC 7591) for public clients only, authorization code with PKCE S256, refresh, revocation (RFC 7009), discovery (RFC 8414, RFC 9728), `iss` in every answer (RFC 9207), tokens bound to `<BASE_URL>/mcp` (RFC 8707). Written against the MCP 2026-07-28 authorization spec.
 - Registered names and addresses are untrusted: names are cleaned to one printable line, redirect URIs must be https with a real host name (or http on this computer) and match as exact strings, with no exception for loopback ports. Logos, contacts and other URLs are never stored or fetched. The consent screen shows the address the answer goes to. A bad request never redirects the browser by itself.
@@ -160,7 +160,7 @@ Off by default. While `CONNECTOR_ENABLED` is off, the OAuth endpoints, `/mcp` an
 - MCP (`app/mcp/`): one POST, one JSON answer, in both the handshake (2025) and stateless (2026-07-28) protocol eras. No sessions, GET stream or subscriptions, so nothing is held open and the service sleeps when idle. Host and Origin are checked first; CORS is open only to `MCP_ALLOWED_ORIGINS`, without cookies, and only here. Eight tools, and four more while Dira is on (`get_direction`, `list_entries`, `add_entry`, `suggest_map_nodes`); none applies for a job, emails anyone or deletes anything. For an outside app, `check_job` opens a link only if exactly that address is on the board: otherwise an ad could make the AI put what it read in the tracker into an address and have this server open it. Every other check still runs, and the result says why the link wasn't opened. With `board:write`, which starts unticked, the link of a role shared on the board is opened. `app/mcp/rules.md` is the one source of the coaching rules; rule 10, about Dira, is told only while Dira is on.
 - Caps: 1,000 registered apps (30 an hour per address, 300 an hour overall; never-connected ones go after a day, or after an hour if the table is full; others a week after the last person disconnects). Claude and ChatGPT share one registration each, known by their exact return address, and skip these caps, so a flood of registrations can't stop people connecting them, 20 connected apps and 10 open codes per person, 60 tool calls a minute and 2,000 a day per person, 10 checks a minute, 30 entries and 10 map suggestion calls an hour, 50 map suggestions waiting, the site's own 10 posts a day (50 for an admin) and 20 lookups an hour, 4 tools running at once, 30 s a request.
 
-To switch it on: set `CONNECTOR_ENABLED=true` on the web service. Nothing else is needed. Switching it off stops every app at once. `tests/test_mcp_client.py` runs the official client end to end against a real local server.
+To switch it on: set `CONNECTOR_ENABLED=true` on the web service. Nothing else is needed. Switching it off stops every app at once. `tests/test_mcp_client.py` runs the official client end to end against a real local server. On 29 December 2026 the live connector was tried by hand in Claude with read access only: it answered from the tracker, and a change was refused. Write access, disconnecting and ChatGPT haven't been tried by hand.
 
 ## Checks
 

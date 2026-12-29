@@ -212,3 +212,55 @@ it.each([
     await tab.close()
   }
 })
+
+const HOME_BAR = { insets: { top: 47, bottom: 34, left: 0, right: 0 } }
+
+it('never leaves what has the focus under the bar at the bottom', async () => {
+  const tab = await browser!.newContext(SMALLEST)
+  try {
+    const page = await tab.newPage()
+    await (await tab.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', HOME_BAR)
+    await page.goto(`${SITE}/board`)
+    await page.locator('.role-card').first().waitFor()
+    const [looked, under] = await page.evaluate(() => {
+      document.documentElement.style.scrollBehavior = 'auto'
+      const controls = [...document.querySelectorAll<HTMLElement>('main :is(a, button, summary, input)')].filter((e) => e.checkVisibility())
+      const bar = document.querySelector('nav.places')!.getBoundingClientRect().top
+      return [
+        controls.length,
+        controls
+          .filter((e) => {
+            e.focus()
+            return e.getBoundingClientRect().bottom > bar
+          })
+          .map((e) => e.textContent),
+      ] as const
+    })
+    expect(looked).toBeGreaterThan(8)
+    expect(under).toEqual([])
+  } finally {
+    await tab.close()
+  }
+})
+
+it('keeps a question clear of the notch and the home bar with text twice as large', async () => {
+  const tab = await browser!.newContext(SMALLEST)
+  try {
+    await signIn(tab.request, 'yusuf')
+    await emptyTracker(tab.request)
+    const page = await tab.newPage()
+    await (await tab.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', HOME_BAR)
+    await page.goto(`${SITE}/applications/${await twoRoles(tab.request)}`)
+    await page.getByRole('button', { name: 'Delete', exact: true }).tap()
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+    const dialog = page.getByRole('alertdialog')
+    // Where it settles, not where it comes in from.
+    await dialog.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)))
+    const { y, height } = (await dialog.boundingBox())!
+    expect(height).toBeGreaterThan(300)
+    expect(y).toBeGreaterThanOrEqual(HOME_BAR.insets.top)
+    expect(y + height).toBeLessThanOrEqual(SMALLEST.viewport.height - HOME_BAR.insets.bottom)
+  } finally {
+    await tab.close()
+  }
+})

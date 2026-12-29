@@ -42,11 +42,11 @@ it('fails a change that empties something else on the way', () => {
 })
 
 describe('a real model', () => {
-  const none = (): Spent => ({ dollars: 0, read: 0, written: 0, requests: 0 })
+  const none = (): Spent => ({ dollars: 0, read: 0, written: 0, requests: 0, models: [] })
   const chat: Chat = { messages: [{ role: 'user', content: 'Hello' }], tools: [{ name: 't', description: 'd', inputSchema: {} }] }
   const says = (body: object, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status }))
   const call = { id: 'c1', function: { name: 't', arguments: '{"a":1}' } }
-  const reply = { choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [call], reasoning_details: ['r'] } }], usage: { cost: 0.3, prompt_tokens: 10, completion_tokens: 2 } }
+  const reply = { model: 'm-20261020', choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [call], reasoning_details: ['r'] } }], usage: { cost: 0.3, prompt_tokens: 10, completion_tokens: 2 } }
 
   it('gets the key in the header and nowhere else, and its reasoning back', async () => {
     const send = says(reply)
@@ -62,7 +62,7 @@ describe('a real model', () => {
       { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 't', arguments: '{"a":1}' } }], reasoning_details: ['r'] },
       { role: 'tool', tool_call_id: 'c1', content: 'x' },
     ])
-    expect(spent).toEqual({ dollars: 0.6, read: 20, written: 4, requests: 2 })
+    expect(spent).toEqual({ dollars: 0.6, read: 20, written: 4, requests: 2, models: ['m-20261020'] })
   })
 
   it('asks nothing more once the money is spent', async () => {
@@ -91,14 +91,14 @@ it('reports failures, errors and drafts as they were', () => {
     { id: 'analyst', wrong: ['no answer'], answer: '', calls: [] },
     { id: 'open-now-sw', wrong: [], answer: '', calls: [], error: 'timed out' },
   ]
-  const text = report([byId('analyst'), { ...byId('open-now-sw'), draft: true }], { model: 'm', date: '2026-12-28', times: 2, tries, spent: { dollars: 0.01, read: 1, written: 1, requests: 3 }, stopped: 'no credit' })
-  for (const words of ['1 of 2 answers passed', '1 more got no answer', 'stopped early: no credit', '| analyst | English | 1 of 2 |', '**open-now-sw**: timed out', '1 Kiswahili and Sheng questions are drafts'])
+  const text = report([byId('analyst'), { ...byId('open-now-sw'), draft: true }], { model: 'm', date: '2026-12-28', times: 2, tries, spent: { dollars: 0.01, read: 1, written: 1, requests: 3, models: ['m-20261020'] }, stopped: 'no credit' })
+  for (const words of ['1 of 2 answers passed', '1 more got no answer', 'the model that answered: m-20261020', 'stopped early: no credit', '| analyst | English | 1 of 2 |', '**open-now-sw**: timed out', '1 Kiswahili and Sheng questions are drafts'])
     expect(text).toContain(words)
 })
 
 it('speaks of drafts only while there are some', () => {
   const read = { ...byId('open-now-sw'), draft: undefined }
-  const text = report([read], { model: 'm', date: '2026-12-28', times: 1, tries: [], spent: { dollars: 0, read: 0, written: 0, requests: 0 } })
+  const text = report([read], { model: 'm', date: '2026-12-28', times: 1, tries: [], spent: { dollars: 0, read: 0, written: 0, requests: 0, models: [] } })
   expect(text).not.toMatch(/draft/)
   expect(text).toContain('| open-now-sw | Kiswahili |')
 })

@@ -32,11 +32,13 @@ function idOf(company: string, results: string): string {
 }
 
 type Wire = {
+  model?: string
   choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[]; reasoning_details?: unknown } }[]
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number }
   error?: { message?: string }
 }
-export type Spent = { dollars: number; read: number; written: number; requests: number }
+/** `models`: the names OpenRouter gave for what answered, which can be more exact than the name asked for. */
+export type Spent = { dollars: number; read: number; written: number; requests: number; models: string[] }
 
 /** A real model, through OpenRouter. The key stays in this process: the page
  *  under test never sees it. Stops for good once `maxDollars` are spent. */
@@ -65,6 +67,7 @@ export function openRouter(model: string, key: string, maxDollars: number, spent
     })
     const data = (await answer.json().catch(() => ({}))) as Wire
     spent.requests += 1
+    if (data.model && !spent.models.includes(data.model)) spent.models.push(data.model)
     spent.dollars += data.usage?.cost ?? 0
     spent.read += data.usage?.prompt_tokens ?? 0
     spent.written += data.usage?.completion_tokens ?? 0

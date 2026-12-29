@@ -39,9 +39,11 @@ function stop(why: string): never {
   process.exit(2)
 }
 
-const spent: Spent = { dollars: 0, read: 0, written: 0, requests: 0 }
+const spent: Spent = { dollars: 0, read: 0, written: 0, requests: 0, models: [] }
 const real = model === 'scripted' ? null : openRouter(model, key, maxDollars, spent)
-const run: Run = { model, date: new Date().toISOString().slice(0, 10), times, tries: [], spent }
+// To the second: a second run on the same day is another result, not a better one.
+const began = new Date().toISOString().slice(0, 19)
+const run: Run = { model, date: `${began.replace('T', ' ')} UTC`, times, tries: [], spent }
 let characters = 0
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
@@ -75,10 +77,10 @@ try {
 const text = report(questions, run)
 if (real) {
   const folder = new URL('results/', import.meta.url)
-  const name = `${run.date}-${model.replace(/[^a-z0-9.]+/gi, '-')}`
+  const name = `${began.replace(/[T:]/g, '-')}-${model.replace(/[^a-z0-9.]+/gi, '-')}`
   await mkdir(folder, { recursive: true })
-  await writeFile(new URL(`${name}.md`, folder), text)
-  await writeFile(new URL(`${name}.json`, folder), JSON.stringify(run, null, 2))
+  await writeFile(new URL(`${name}.md`, folder), text, { flag: 'wx' })
+  await writeFile(new URL(`${name}.json`, folder), JSON.stringify(run, null, 2), { flag: 'wx' })
   console.log(`\nWritten to web/eval/results/${name}.md and .json`)
 } else {
   console.log(`\nA scripted AI, so this says nothing about a real one. Sent to it: ${characters} characters.`)

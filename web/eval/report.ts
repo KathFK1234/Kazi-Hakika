@@ -20,7 +20,7 @@ ${passed.length} of ${answered.length} answers passed. ${questions.length} quest
     tries.length > answered.length ? ` ${tries.length - answered.length} more got no answer (an error), and count neither way.` : ''
   }${stopped ? ` **The run stopped early: ${stopped}**` : ''}
 
-${spent.requests} requests to the model, ${spent.read} tokens read, ${spent.written} written, $${spent.dollars.toFixed(4)}.
+${spent.requests} requests to the model, ${spent.read} tokens read, ${spent.written} written, $${spent.dollars.toFixed(4)}. OpenRouter named the model that answered: ${spent.models.join(', ') || 'not at all'}.
 
 | Question | Language | Passed |
 | --- | --- | --- |

@@ -66,7 +66,7 @@ PEOPLE = (
     *("asha", "brian", "chebet", "dalmas", "esther", "fatuma", "gakii", "hamisi"),
     *("imani", "juma", "kamau", "lulu", "mumbi", "njeri", "otieno"),
     *("pendo", "rehema", "subira", "tatu", "umi", "wambui", "yusuf", "zawadi"),
-    *("amani", "baraka", "dafina", "farida", "jabali", "kendi", "neema"),
+    *("amani", "baraka", "dafina", "farida", "jabali", "kendi", "malaika", "neema"),
 )
 
 

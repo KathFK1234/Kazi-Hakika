@@ -37,6 +37,14 @@ it('not in a tab nobody looks at', () => {
   expect(warmUp).not.toHaveBeenCalled()
 })
 
+it('not for someone who saves data', () => {
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { connection: { saveData: true } }))
+  const { warmUp } = page()
+  vi.advanceTimersByTime(60_000)
+  expect(warmUp).not.toHaveBeenCalled()
+  vi.unstubAllGlobals()
+})
+
 it('when the browser says that it is idle, if it can', () => {
   const idle = vi.fn<(run: () => void) => number>(() => 7)
   const cancel = vi.fn()

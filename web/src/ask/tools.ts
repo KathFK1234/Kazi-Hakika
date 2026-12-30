@@ -55,7 +55,7 @@ export function asPerson(token: string, refused: () => void): Send {
   }
 }
 
-/** The MCP client loads with the first question, not with the page. */
+/** The MCP client loads when the tools are first wanted, not with the page. */
 function siteTools(endpoint: string, send?: Send): ToolSource {
   let source: Promise<ToolSource> | null = null
   const connected = () =>

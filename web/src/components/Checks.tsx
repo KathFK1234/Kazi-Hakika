@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { BoardStatus, Check, CheckResult } from '../api'
 
 // Every result is shown as a word and a symbol, never by colour alone.
@@ -12,10 +13,12 @@ const RESULT: Record<CheckResult, { word: string; symbol: string }> = {
 // Red flags first, then warnings, so the important lines come first.
 const ORDER: CheckResult[] = ['flag', 'warn', 'unknown', 'skip', 'pass']
 
-export function CheckList({ checks, notes = [] }: { checks: Check[]; notes?: string[] }) {
+/** `title` is shown above the list, and names it for a screen reader. */
+export function CheckList({ checks, notes = [], title }: { checks: Check[]; notes?: string[]; title?: string }) {
+  const id = useId()
   const sorted = [...checks].sort((a, b) => ORDER.indexOf(a.result) - ORDER.indexOf(b.result))
-  return (
-    <ul className="checks">
+  const list = (
+    <ul className="checks" aria-labelledby={title && id}>
       {sorted.map((c) => (
         <li key={c.id} className={`check-item check-${c.result}`}>
           <span className="check-result">
@@ -35,6 +38,15 @@ export function CheckList({ checks, notes = [] }: { checks: Check[]; notes?: str
         </li>
       ))}
     </ul>
+  )
+  if (!title) return list
+  return (
+    <>
+      <p>
+        <strong id={id}>{title}</strong>
+      </p>
+      {list}
+    </>
   )
 }
 

@@ -56,7 +56,9 @@ describe('a moderator confirms a role', () => {
       reason: REASON, job_url: ROLE.job_url, company_name: 'Tausi', flags: [], warnings: ['domain_match'],
     })
     expect(within(part).getByText(/Confirmed by kazimod/)).toBeInTheDocument()
-    expect(within(part).getByText("Couldn't be verified automatically")).toBeInTheDocument()
+    const open = within(part).getByRole('list', { name: "Couldn't be verified automatically" })
+    expect(open).toHaveTextContent('Open it to check.')
+    expect(within(part).getByRole('list', { name: 'Passed automatically' })).toHaveTextContent('A link was given.')
   })
 
   it('asks again, naming what was found, for a role flagged as a likely scam', async () => {

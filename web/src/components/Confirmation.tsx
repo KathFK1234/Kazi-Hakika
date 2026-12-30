@@ -18,21 +18,11 @@ export function RoleChecks({ role }: { role: BoardRole }) {
   const open = role.checks.filter((c) => c.result !== 'pass')
   return (
     <>
-      {open.length > 0 && (
-        <>
-          <p>
-            <strong>Couldn&apos;t be verified automatically</strong>
-          </p>
-          <CheckList checks={open} />
-        </>
-      )}
+      {open.length > 0 && <CheckList title="Couldn't be verified automatically" checks={open} />}
       <p className="notice">
         <strong>{SAID}</strong> Their reason: {reason}
       </p>
-      <p>
-        <strong>Passed automatically</strong>
-      </p>
-      <CheckList checks={role.checks.filter((c) => c.result === 'pass')} notes={role.notes} />
+      <CheckList title="Passed automatically" checks={role.checks.filter((c) => c.result === 'pass')} notes={role.notes} />
     </>
   )
 }

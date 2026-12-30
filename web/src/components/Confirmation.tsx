@@ -54,7 +54,10 @@ export function ConfirmRole({
   onDone: (role: AdminRole, message: string) => void
 }) {
   const id = useId()
-  const [looked, setLooked] = useState(false)
+  // The tick is for the role as it was looked at: loaded again and different, it goes.
+  const inSight = [role.job_url, role.company_name, ...role.checks.map((c) => `${c.id} ${c.result} ${c.detail}`)].join('\n')
+  const [lookedAt, setLookedAt] = useState<string | null>(null)
+  const looked = lookedAt === inSight
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -129,7 +132,7 @@ export function ConfirmRole({
     <form onSubmit={(e) => void confirm(e)} noValidate>
       <CheckList title="What didn't pass" checks={role.checks.filter((c) => c.result !== 'pass')} />
       <label className="check">
-        <input type="checkbox" checked={looked} onChange={(e) => setLooked(e.target.checked)} />I checked this role myself
+        <input type="checkbox" checked={looked} onChange={(e) => setLookedAt(e.target.checked ? inSight : null)} />I checked this role myself
       </label>
       <div className="field">
         <label htmlFor={`${id}-why`}>Why it&apos;s real</label>

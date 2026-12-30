@@ -61,6 +61,33 @@ describe('a moderator confirms a role', () => {
     expect(within(part).getByRole('list', { name: 'Passed automatically' })).toHaveTextContent('A link was given.')
   })
 
+  it('is ticked again when the role is no longer the one that was looked at', async () => {
+    const dead = { id: 'link_resolves', label: 'The link opens', result: 'warn', detail: "The page wasn't found." }
+    let role: object = ROLE
+    const calls = mockApi({
+      ...admin,
+      'GET /api/board/r1': () => ({ status: 200, body: role }),
+      'POST /api/admin/board/r1/confirm': { status: 409, body: { detail: 'This role changed after you opened it. Look at it again.' } },
+    })
+    renderAt('/board/r1/edit')
+    const part = await screen.findByRole('region', { name: 'Confirm this role yourself' })
+    const tick = () => within(part).getByLabelText('I checked this role myself')
+    const again = () => userEvent.click(screen.getByRole('button', { name: /Start again/ }))
+    await userEvent.click(tick())
+    await userEvent.type(within(part).getByLabelText("Why it's real"), REASON)
+    await again()
+    expect(tick()).toBeChecked()
+
+    role = { ...ROLE, checks: [...ROLE.checks, dead] }
+    await again()
+    expect(await within(part).findByText("The page wasn't found.")).toBeInTheDocument()
+    expect(tick()).not.toBeChecked()
+    expect(within(part).getByLabelText("Why it's real")).toHaveValue(REASON)
+    await userEvent.click(within(part).getByRole('button', { name: 'Confirm Data Analyst' }))
+    expect(within(part).getByText(/Tick "I checked/)).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
   it('asks again, naming what was found, for a role flagged as a likely scam', async () => {
     const flagged = { ...ROLE, ...EXTRA, confirmed: null, status: 'flagged', checks: [...ROLE.checks, FEE] }
     const calls = mockApi({

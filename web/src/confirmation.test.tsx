@@ -38,7 +38,7 @@ describe('a moderator confirms a role', () => {
     const calls = mockApi({ ...admin, 'GET /api/board/r1': ROLE, 'POST /api/admin/board/r1/confirm': DONE })
     renderAt('/board/r1/edit')
     const part = await screen.findByRole('region', { name: 'Confirm this role yourself' })
-    expect(within(part).getByText('Open it to check.')).toBeInTheDocument()
+    expect(within(part).getByRole('list', { name: "What didn't pass" })).toHaveTextContent('Open it to check.')
     expect(within(part).queryByText('A link was given.')).not.toBeInTheDocument()
     const confirm = within(part).getByRole('button', { name: 'Confirm Data Analyst' })
     await userEvent.click(confirm)

@@ -127,8 +127,7 @@ export function ConfirmRole({
 
   return (
     <form onSubmit={(e) => void confirm(e)} noValidate>
-      <p>What didn&apos;t pass:</p>
-      <CheckList checks={role.checks.filter((c) => c.result !== 'pass')} />
+      <CheckList title="What didn't pass" checks={role.checks.filter((c) => c.result !== 'pass')} />
       <label className="check">
         <input type="checkbox" checked={looked} onChange={(e) => setLooked(e.target.checked)} />I checked this role myself
       </label>

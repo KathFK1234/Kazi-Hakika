@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.db import let_go
 from app.deps import AuthDep, SystemDb, UserDb
+from app.fields import Day
 from app.models import Application, Checkin, Entry, StageEvent, User
 from app.routers.applications import one_at_a_time
 from app.services import maps, patterns
@@ -379,7 +380,7 @@ class EntryIn(BaseModel):
 
     kind: Kind
     text: str = Field(min_length=1, max_length=1000)
-    happened_on: date | None = None
+    happened_on: Day | None = None
     application_id: uuid.UUID | None = None
 
     @field_validator("text", mode="before")
@@ -394,7 +395,7 @@ class EntryPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str | None = Field(default=None, min_length=1, max_length=1000)
-    happened_on: date | None = None
+    happened_on: Day | None = None
     done: bool | None = None
 
 

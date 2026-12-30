@@ -114,6 +114,15 @@ def test_it_is_kenyas_day_also_just_after_midnight_there(
     assert "2026-12-30" in ai.fails("add_application", **JOB, applied_on="2026-12-31")
 
 
+@pytest.mark.parametrize("bad", ["2027-01-31T00:00:00", 0, 1893456000, "1893456000", True])
+def test_the_deadline_too_is_a_date_as_written(ai: Caller, me: TestClient, bad: object) -> None:
+    assert "deadline" in ai.fails("add_application", **JOB, deadline=bad)
+    app = _add(ai, deadline="2030-01-01")
+    said = ai.fails("update_application", application_id=app["id"], deadline=bad)
+    assert "deadline: Use a date like" in said
+    assert _stored(me, app)["deadline"] == "2030-01-01"
+
+
 # --- updating -----------------------------------------------------------------
 
 

@@ -277,6 +277,7 @@ def test_the_biggest_answer_still_fits_a_reply(
         ({"kind": "win", "text": "x" * 1001}, "text"),
         ({"kind": "win", "text": "a\x00b"}, "can't store"),
         ({"kind": "win", "text": "x", "happened_on": "1900-01-01"}, "sensible date"),
+        ({"kind": "win", "text": "x", "happened_on": 1767225600}, "Use a date like"),
         ({"kind": "win", "text": "x", "user_id": str(uuid.uuid4())}, "user_id"),
         ({"kind": "win", "text": "x", "done": True}, "done"),
         ({"kind": "win", "text": "x", "application_id": str(uuid.uuid4())}, "not found"),

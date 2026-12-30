@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.deps import AdminDep, FetcherDep, UserDb, get_limiter
+from app.fields import Day
 from app.models import (
     VISIBLE_STATUSES,
     BoardConfirmation,
@@ -97,7 +98,7 @@ class RoleBefore(BaseModel):
     job_url: str = Field(max_length=2048)
     location: str | None = Field(max_length=100)
     remote: bool
-    deadline: date | None
+    deadline: Day | None
 
 
 class RoleEditIn(RoleFields, AdFields):

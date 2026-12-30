@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_sessionmaker
 from app.deps import AuthDep, UserDb
+from app.fields import Day
 from app.models import NOTES_MAX, TAG_PATTERN, TAGS_MAX, Application, StageEvent
 from app.services import metrics
 from app.services.digest import today_eat
@@ -78,8 +79,8 @@ class ApplicationIn(BaseModel):
     company_name: str = Field(min_length=1, max_length=200)
     job_url: str | None = Field(default=None, max_length=2048)
     stage: Stage = "saved"
-    deadline: date | None = None
-    applied_on: date | None = None
+    deadline: Day | None = None
+    applied_on: Day | None = None
     salary_note: str | None = Field(default=None, max_length=200)
     notes: str = Field(default="", max_length=NOTES_MAX)
     tags: list[str] = Field(default_factory=list, max_length=20)
@@ -108,8 +109,8 @@ class ApplicationPatch(BaseModel):
     company_name: str | None = Field(default=None, min_length=1, max_length=200)
     job_url: str | None = Field(default=None, max_length=2048)
     stage: Stage | None = None
-    deadline: date | None = None
-    applied_on: date | None = None
+    deadline: Day | None = None
+    applied_on: Day | None = None
     salary_note: str | None = Field(default=None, max_length=200)
     notes: str | None = Field(default=None, max_length=NOTES_MAX)
     tags: list[str] | None = Field(default=None, max_length=20)

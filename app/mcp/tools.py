@@ -6,7 +6,6 @@ anyone, deletes anything or shows an email address. The web app's own
 functions do the work, so limits, checks and SSRF protection are the same.
 """
 
-import re
 import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -15,11 +14,12 @@ from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
 from fastapi import HTTPException, status
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import set_session_user
+from app.fields import Day
 from app.models import NOTES_MAX, BoardRole, User
 from app.routers import applications, board, checker, dira, maps
 from app.services import metrics
@@ -163,16 +163,6 @@ PageLimit = Annotated[int, Field(ge=1, le=50, description="At most this many (50
 Days = Annotated[int, Field(ge=0, le=365)]
 
 
-def _as_written(value: object) -> object:
-    """Only YYYY-MM-DD: a number would be read as seconds since 1970."""
-    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        return value
-    raise ValueError("Use a date like 2026-01-31.")
-
-
-Day = Annotated[date, BeforeValidator(_as_written)]
-
-
 class ListArgs(_Args):
     stage: list[applications.Stage] | None = Field(
         default=None, max_length=7, description="Only these stages. Leave out for all."
@@ -208,7 +198,7 @@ class AddArgs(_Args):
         description="The day they applied, YYYY-MM-DD, today or earlier. Left out, a role added "
         "as applied gets today.",
     )
-    deadline: date | None = Field(default=None, description="YYYY-MM-DD")
+    deadline: Day | None = Field(default=None, description="YYYY-MM-DD")
     salary_note: str | None = Field(default=None, max_length=200)
     notes: str = Field(default="", max_length=NOTES_MAX, description="About this role. Never a CV.")
 
@@ -229,7 +219,7 @@ class UpdateArgs(_Args):
         max_length=2048,
         description="The job ad's link, or null to clear. Left out, it stays.",
     )
-    deadline: date | None = Field(default=None, description="YYYY-MM-DD, or null to clear.")
+    deadline: Day | None = Field(default=None, description="YYYY-MM-DD, or null to clear.")
     salary_note: str | None = Field(default=None, max_length=200)
     notes: str | None = Field(
         default=None,
@@ -265,7 +255,7 @@ class ShareArgs(_Args):
     job_url: str = Field(min_length=1, max_length=2048)
     location: str | None = Field(default=None, max_length=100)
     remote: bool = False
-    deadline: date | None = Field(default=None, description="YYYY-MM-DD, today or later.")
+    deadline: Day | None = Field(default=None, description="YYYY-MM-DD, today or later.")
     ad_text: str = Field(
         default="",
         max_length=board.AD_TEXT_MAX,
@@ -287,7 +277,7 @@ class EntriesArgs(_Args):
 class AddEntryArgs(_Args):
     kind: dira.Kind
     text: str = Field(min_length=1, max_length=1000, description="In the person's own words.")
-    happened_on: date | None = Field(default=None, description="YYYY-MM-DD. Today if left out.")
+    happened_on: Day | None = Field(default=None, description="YYYY-MM-DD. Today if left out.")
     application_id: uuid.UUID | None = Field(
         default=None, description="The tracked role it is about, if any."
     )

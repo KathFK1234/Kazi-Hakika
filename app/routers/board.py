@@ -26,6 +26,7 @@ from app.deps import (
     get_limiter,
     optional_auth,
 )
+from app.fields import Day
 from app.models import VISIBLE_STATUSES, Application, BoardRole, CompanyReport, Report, User
 from app.routers.applications import ApplicationDetail, add_application, detail, one_at_a_time
 from app.services import metrics
@@ -72,7 +73,7 @@ class RoleFields(BaseModel):
     job_url: str = Field(min_length=1, max_length=2048)
     location: str | None = Field(default=None, max_length=100)
     remote: bool = False
-    deadline: date | None = None
+    deadline: Day | None = None
 
     _strip_text = field_validator("title", "company_name", "job_url", mode="before")(_strip)
     _no_location = field_validator("location", mode="before")(_blank_to_none)

@@ -8,8 +8,8 @@ export const orNull = (v: string) => (v.trim() === '' ? null : v)
 /** A date somebody only half typed reads as no date at all: the browser alone
  *  knows. Asked before sending, so it isn't dropped without a word. */
 export function halfTypedDate(form: HTMLFormElement): Problem | null {
-  const field = form.elements.namedItem('deadline')
-  return field instanceof HTMLInputElement && field.validity.badInput
-    ? { field: 'deadline', message: 'Finish the date or clear it.' }
-    : null
+  const half = Array.from(form.elements).find(
+    (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'date' && el.validity.badInput,
+  )
+  return half ? { field: half.name, message: 'Finish the date or clear it.' } : null
 }

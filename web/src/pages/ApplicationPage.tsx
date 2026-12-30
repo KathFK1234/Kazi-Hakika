@@ -11,6 +11,7 @@ import { StageMark } from '../components/StageMark'
 import { LearningPrompt } from '../components/LearningPrompt'
 import { formatDate, todayInKenya } from '../dates'
 import { useFeatures } from '../features'
+import { halfTypedDate, orNull } from '../roleFields'
 import { parseTags } from '../tags'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
 import { Loading } from '../components/Loading'
@@ -53,8 +54,6 @@ function toInput(a: ApplicationDetail): ApplicationInput {
     tags: a.tags,
   }
 }
-
-const orNull = (v: string) => (v.trim() === '' ? null : v)
 
 // Fields that show their own save errors; others go in the form-level alert.
 const FIELD_NAMES = ['role_title', 'company_name', 'job_url', 'deadline', 'applied_on', 'salary_note', 'tags'] as const
@@ -109,8 +108,10 @@ export function ApplicationPage() {
     setForm((f) => ({ ...f, [key]: value }))
   }
 
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const half = halfTypedDate(event.currentTarget)
+    if (half) return setProblem(half)
     setBusy(true)
     setError(null)
     setProblem(null)

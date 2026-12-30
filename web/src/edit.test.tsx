@@ -54,3 +54,20 @@ it('offers no day after today in Kenya as the date applied, and says why one is 
   expect(applied).toHaveFocus()
   expect(applied).toHaveAccessibleDescription(message)
 })
+
+it.each([
+  ['Deadline', '/applications/a1', 'Save changes'],
+  ['Applied on', '/applications/a1', 'Save changes'],
+  ['Applied on', '/applications/new', 'Add role'],
+])('does not send a date that is only half typed (%s, %s)', async (label, path, button) => {
+  const calls = mockApi(page)
+  renderAt(path)
+  const date = await screen.findByLabelText(label)
+  // jsdom has no half-typed dates. A browser gives the page '' for one, so
+  // without this a date that was saved before would be cleared.
+  Object.defineProperty(date, 'validity', { value: { badInput: true } })
+  await userEvent.click(screen.getByRole('button', { name: button }))
+  expect(await screen.findByText('Finish the date or clear it.')).toBeInTheDocument()
+  expect(date).toHaveFocus()
+  expect(calls.some((c) => c.method !== 'GET')).toBe(false)
+})

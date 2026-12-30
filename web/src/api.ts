@@ -384,6 +384,8 @@ export async function request<T>(
   }
 }
 
+const found = (role: BoardRole, result: CheckResult) => role.checks.filter((c) => c.result === result).map((c) => c.id)
+
 export const getJson = <T>(path: string) => request<T>('GET', path)
 
 export const api = {
@@ -473,7 +475,8 @@ export const api = {
       reason,
       job_url: role.job_url,
       company_name: role.company_name,
-      flags: role.checks.filter((c) => c.result === 'flag').map((c) => c.id),
+      flags: found(role, 'flag'),
+      warnings: found(role, 'warn'),
     }),
   takeBackConfirmation: (id: string) => request<AdminRole>('DELETE', `/api/admin/board/${encodeURIComponent(id)}/confirm`),
   companyDone: (company_key: string, seen_until: string) =>

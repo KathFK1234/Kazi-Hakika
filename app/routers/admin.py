@@ -115,10 +115,11 @@ class ConfirmIn(BaseModel):
 
     reason: str = Field(min_length=10, max_length=300)
     # What the moderator looked at. "flags" are the red flags they were asked
-    # about by name, and said yes to.
+    # about by name, and said yes to; "warnings" the ones on their page.
     job_url: str = Field(max_length=2048)
     company_name: str = Field(max_length=200)
     flags: list[Annotated[str, Field(max_length=40)]] = Field(max_length=20)
+    warnings: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
 
     _reason = field_validator("reason", mode="before")(one_line)
 
@@ -377,9 +378,9 @@ def confirm(role_id: uuid.UUID, body: ConfirmIn, auth: AdminDep, db: UserDb) -> 
         )
     if role.status == "verified":
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Every check passed already.")
-    flags = {c["id"] for c in role.checks if c.get("result") == "flag"}
-    seen = (body.job_url, body.company_name, set(body.flags))
-    if seen != (role.job_url, role.company_name, flags):
+    found = {r: {c["id"] for c in role.checks if c.get("result") == r} for r in ("flag", "warn")}
+    seen = (body.job_url, body.company_name, set(body.flags), set(body.warnings))
+    if seen != (role.job_url, role.company_name, found["flag"], found["warn"]):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail="This role changed after you opened it. Look at it again.",

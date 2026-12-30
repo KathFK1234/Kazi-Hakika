@@ -38,6 +38,7 @@ def _confirm(c: TestClient, role: dict[str, Any], **changes: object) -> httpx2.R
         "job_url": role["job_url"],
         "company_name": role["company_name"],
         "flags": [k["id"] for k in role["checks"] if k["result"] == "flag"],
+        "warnings": [k["id"] for k in role["checks"] if k["result"] == "warn"],
     }
     return c.post(f"/api/admin/board/{role['id']}/confirm", json={**body, **changes})
 
@@ -260,6 +261,21 @@ def test_a_link_that_dies_later_ends_it(
     # And a link that opens again doesn't bring it back.
     _night(owner_engine, app_sessions, lambda: httpx.Response(200))
     assert [r["status"] for r in _public(admin)] == ([] if scam else ["unverified"])
+
+
+def test_a_warning_since_the_page_was_opened_is_looked_at_first(
+    admin: TestClient, owner_engine: Engine, app_sessions: sessionmaker[Session]
+) -> None:
+    _asked(admin)
+    role = _posted(admin, job_url=DOUBTFUL)
+    _night(owner_engine, app_sessions, lambda: httpx.Response(404))
+    r = _confirm(admin, role)
+    assert r.status_code == 409 and "Look at it again" in r.json()["detail"]
+    now = _shown(admin)
+    assert (now["status"], now["confirmed_by_moderator"]) == ("unverified", None)
+    # A page from before this rule says nothing about warnings.
+    assert _confirm(admin, now, warnings=[]).status_code == 409
+    assert _confirm(admin, now).json()["status"] == "verified"
 
 
 def test_a_dead_link_the_moderator_saw_or_a_failed_lookup_does_not_end_it(

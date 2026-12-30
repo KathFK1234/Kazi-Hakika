@@ -12,7 +12,7 @@ const ROLE = {
   location: 'Nairobi', remote: false, deadline: null, status: 'unverified',
   checks: [
     { id: 'link_present', label: 'Link to the job', result: 'pass', detail: 'A link was given.' },
-    { id: 'domain_match', label: 'Matches the company', result: 'unknown', detail: 'Open it to check.' },
+    { id: 'domain_match', label: 'Matches the company', result: 'warn', detail: 'Open it to check.' },
   ],
   confirmed_by_moderator: null as { reason: string } | null,
   posted_by: 'amina', created_at: '2026-11-27T06:00:00Z', checked_at: '2026-11-27T06:00:00Z',
@@ -53,7 +53,7 @@ describe('a moderator confirms a role', () => {
     await userEvent.click(confirm)
     expect(await screen.findByText(/on the board as Verified, with your reason/)).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
-      reason: REASON, job_url: ROLE.job_url, company_name: 'Tausi', flags: [],
+      reason: REASON, job_url: ROLE.job_url, company_name: 'Tausi', flags: [], warnings: ['domain_match'],
     })
     expect(within(part).getByText(/Confirmed by kazimod/)).toBeInTheDocument()
     expect(within(part).getByText("Couldn't be verified automatically")).toBeInTheDocument()

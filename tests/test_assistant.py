@@ -204,10 +204,27 @@ def test_a_found_role_holds_what_an_answer_needs_and_no_more(
     found = page.call("search_board")
     assert set(found) == {"notice", "today", "roles", "total", "next_offset"}
     kept = {"title", "company_name", "job_url", "location", "remote", "deadline", "status"}
-    kept |= {"notes", "confirmed_by_moderator", "checks"}
+    kept |= {"notes", "confirmed_by_moderator", "checks", "posted_on"}
     assert set(found["roles"][0]) == kept
     # The chat on the tracker still gets all of it.
     assert assistant.PRIVATE_TOOLS["search_board"].run is assistant._search
+
+
+def test_what_is_new_can_be_answered(page: Page, owner_engine: Engine) -> None:
+    """The newest first, each with the day it was posted, in Kenya."""
+    for title, at in (("Older", "2026-12-28 20:59"), ("Newer", "2026-12-28 21:00")):
+        make_board_role(owner_engine, None, title=title, url=f"https://acme.co.ke/{title}")
+        with owner_engine.begin() as c:
+            c.execute(
+                text("UPDATE board_roles SET created_at = :at WHERE title = :t"),
+                {"at": f"{at}+00", "t": title},
+            )
+    found = page.call("search_board")
+    assert [(r["title"], r["posted_on"]) for r in found["roles"]] == [
+        ("Newer", "2026-12-29"),
+        ("Older", "2026-12-28"),
+    ]
+    assert "newest first" in assistant.PUBLIC_TOOLS["search_board"].description
 
 
 def test_every_answer_says_which_day_it_is_in_kenya(

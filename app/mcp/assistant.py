@@ -17,6 +17,7 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from functools import partial
 from typing import Any
 
@@ -79,7 +80,7 @@ from app.mcp.tools import (
 from app.models import AssistantWrite
 from app.routers.board import BOARD_READ_PER_IP
 from app.services import metrics
-from app.services.digest import today_eat
+from app.services.digest import eat_date, today_eat
 from app.services.ratelimit import Limit
 from app.services.verify import parse_link
 
@@ -147,7 +148,8 @@ def fitted(result: dict[str, Any], rows: str, offset: int) -> dict[str, Any]:
 
 # Of a role found, what no answer needs. The visitor's AI reads all of a result
 # before it writes a word, and these were 4 of every 10 characters. The checks
-# that didn't pass stay, and so does all that the page itself reads.
+# that didn't pass stay, and so does all that the page itself reads. When it was
+# posted goes as a day: "what is new this week?" needs no more.
 NOT_FOR_ANSWERS = frozenset({"id", "posted_by", "created_at", "checked_at", "passed"})
 
 
@@ -156,7 +158,11 @@ def _search(
 ) -> dict[str, Any]:
     ctx.limit(BOARD_READ_PER_IP)
     found = plain(search_board(ctx, args))
-    found["roles"] = [{k: v for k, v in r.items() if k not in without} for r in found["roles"]]
+    if without:
+        for role in found["roles"]:
+            role["posted_on"] = eat_date(datetime.fromisoformat(role["created_at"])).isoformat()
+            for field in without:
+                del role[field]
     if not found["total"]:
         filtered = args.model_dump(exclude_defaults=True, exclude={"offset", "limit"})
         found["message"] = (

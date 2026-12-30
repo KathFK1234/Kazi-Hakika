@@ -215,6 +215,8 @@ Variables:
 | `RESEND_API_KEY` or `BREVO_API_KEY`, and `EMAIL_FROM` | one key only (both set stops the start) | same |
 | `ADMIN_EMAILS` | comma-separated, at most 5 (yours) | not set |
 | `DIRA_ENABLED` | `true` once `/support` lists real contacts | same as web |
+| `ASSISTANT_ENABLED` | `true` to open the chat at `/ask` (the owner's decision; unset means off) | not needed |
+| `ASSISTANT_TRACKER_ENABLED` | `true` to open the chat on people's own trackers too; counts only while the one above is on | not needed |
 | `CONNECTOR_ENABLED` | `true` to let people connect AI apps (the owner's decision; unset means off) | not needed |
 | `MCP_ALLOWED_ORIGINS` | not needed (defaults to claude.ai and chatgpt.com) | not needed |
 | `INVITE_ONLY` | `true` to let only people with an invite code sign up (codes are made on `/admin`) | not needed |

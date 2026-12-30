@@ -66,7 +66,7 @@ The instructions and the board's results changed again later that day, to make a
 - Words are checked by pattern. An answer can pass and still read badly, and a good one can fail.
 - The same AI wrote the questions, the scoring and much of the code they test.
 
-- After the run, what the chat is told "verified" means changed: the automatic checks passed, or a moderator checked it and said why. The tracker tools can also set the date applied and the link since then. No real model has been run with either.
+- After the run, what the chat is told "verified" means changed: the automatic checks passed, or a moderator checked it and said why. The tracker tools can also set the date applied and the link since then, and since 30 December the board's results say on which day each role was posted. No real model has been run with any of these.
 
 ## Next step
 

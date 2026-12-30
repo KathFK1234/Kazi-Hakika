@@ -238,8 +238,11 @@ describe.concurrent('the chat on /ask', () => {
   })
 
   it("keeps the rest of the page when the tools can't be reached", async () => {
-    await visit({}, async ({ page }) => {
-      await page.route(`${SITE}${TOOLS}`, (route) => route.abort())
+    // Before the page opens: it gets the tools ready by itself once it's idle.
+    const before = async (tab: BrowserContext) => {
+      await tab.route(`${SITE}${TOOLS}`, (route) => route.abort())
+    }
+    await visit({ before }, async ({ page }) => {
       await page.getByRole('textbox').fill('Which roles are open now?')
       await page.getByRole('textbox').press('Enter')
       await page.getByRole('alert').filter({ hasText: /\w/ }).waitFor()

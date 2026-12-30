@@ -18,6 +18,8 @@ from datetime import date
 from typing import Literal
 from urllib.parse import unquote, urlsplit
 
+from app.fields import in_one_piece
+
 # "note" says something worth knowing and never counts towards the verdict.
 Result = Literal["pass", "warn", "flag", "unknown", "skip", "note"]
 Verdict = Literal["verified", "unverified", "flagged"]
@@ -186,8 +188,11 @@ def registrable_domain(host: str) -> str:
 
 def parse_link(url: str) -> Link | None:
     """None if it isn't an http(s) link with a host."""
+    url = url.strip()
+    if not in_one_piece(url):  # urlsplit drops tabs and line breaks unseen
+        return None
     try:
-        parts = urlsplit(url.strip())
+        parts = urlsplit(url)
         host = (parts.hostname or "").lower().rstrip(".")
     except ValueError:
         return None

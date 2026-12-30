@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_sessionmaker
 from app.deps import FetcherDep, SystemDb, client_ip, enforce, get_limiter
+from app.fields import whole_link
 from app.routers.board import CheckOut, split_notes
 from app.services import metrics
 from app.services.checking import run_checks
@@ -48,9 +49,12 @@ class CheckIn(BaseModel):
     @field_validator("url")
     @classmethod
     def _web_link(cls, v: str | None) -> str | None:
-        if v is not None and parse_link(v) is None:
+        if v is None:
+            return None
+        v = whole_link(v)
+        if parse_link(v) is None:
             raise ValueError("Use a full link starting with https://")
-        return v.strip() if v else v
+        return v
 
 
 class CheckResult(BaseModel):

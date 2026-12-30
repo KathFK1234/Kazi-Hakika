@@ -1,5 +1,5 @@
-"""The rule for a date, the same wherever someone sends one: on the site's
-forms, through its API and through the connector's tools."""
+"""Rules for a date and for a link, the same wherever someone sends one: on
+the site's forms, through its API and through the connector's tools."""
 
 import re
 from datetime import date
@@ -18,3 +18,18 @@ def _as_written(value: object) -> object:
 
 
 Day = Annotated[date, BeforeValidator(_as_written)]
+
+
+def in_one_piece(url: str) -> bool:
+    """No space, line break or character that can't be seen. Each program that
+    opens such a link cuts or mends it in its own way, so what we checked need
+    not be what opens."""
+    return url.isprintable() and " " not in url
+
+
+def whole_link(value: str) -> str:
+    """Trimmed. What else it must be is up to the form it's on."""
+    value = value.strip()
+    if not in_one_piece(value):
+        raise ValueError("That has a space or a hidden character in it. Paste only the link.")
+    return value

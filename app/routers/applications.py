@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_sessionmaker
 from app.deps import AuthDep, UserDb
-from app.fields import Day
+from app.fields import Day, whole_link
 from app.models import NOTES_MAX, TAG_PATTERN, TAGS_MAX, Application, StageEvent
 from app.services import metrics
 from app.services.digest import today_eat
@@ -33,11 +33,15 @@ TAG_RE = re.compile(TAG_PATTERN)
 def _clean_url(value: str | None) -> str | None:
     if value is None:
         return None
-    value = value.strip()
+    value = whole_link(value)
     if not value:
         return None
-    parts = urlsplit(value)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
+    try:
+        parts = urlsplit(value)
+        web = parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:  # such as https://[
+        web = False
+    if not web:
         raise ValueError("Use a full link starting with https://")
     return value
 

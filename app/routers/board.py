@@ -26,7 +26,7 @@ from app.deps import (
     get_limiter,
     optional_auth,
 )
-from app.fields import Day
+from app.fields import Day, whole_link
 from app.models import VISIBLE_STATUSES, Application, BoardRole, CompanyReport, Report, User
 from app.routers.applications import ApplicationDetail, add_application, detail, one_at_a_time
 from app.services import metrics
@@ -88,6 +88,7 @@ class RoleFields(BaseModel):
     @field_validator("job_url")
     @classmethod
     def _link(cls, v: str) -> str:
+        v = whole_link(v)
         if parse_link(v) is None:
             raise ValueError("Add the link to the job ad, starting with https://")
         return v.split("#", 1)[0]

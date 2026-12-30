@@ -147,6 +147,7 @@ def test_the_link_is_changed_and_cleared(ai: Caller, me: TestClient) -> None:
         {"job_url": "javascript:alert(1)"},
         {"job_url": "jobs.acme.example/1"},
         {"job_url": "data:text/html,SECRET"},
+        {"job_url": "https://jobs.acme.example/1 SECRET"},
         {"job_url": "https://a.example/" + "x" * 2048},
     ],
 )

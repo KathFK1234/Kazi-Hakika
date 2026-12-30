@@ -974,6 +974,15 @@ input[type='radio'] {
   margin-inline: auto;
 }
 
+/* What comes after a form, such as a moderator's confirmation, is a part of its own. */
+.after-form {
+  margin-top: 2.5rem;
+}
+
+.form-page .hint + .form-actions {
+  margin-top: 1rem;
+}
+
 .auth-card {
   margin: clamp(0rem, 5vh, 4rem) auto;
   /* Its sides give way to very large text on a phone. */

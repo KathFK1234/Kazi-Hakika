@@ -26,7 +26,7 @@ const FIELDS = [...ROLE_FIELDS, 'agency_name'] as const
 function Confirming({ role, found = false, onDone }: { role: BoardRole; found?: boolean; onDone: (role: AdminRole, message: string) => void }) {
   if (!role.confirmed_by_moderator && role.status !== 'unverified' && role.status !== 'flagged') return null
   return (
-    <section aria-labelledby="confirm-h">
+    <section className="after-form" aria-labelledby="confirm-h">
       <h2 id="confirm-h">Confirm this role yourself</h2>
       <p className="hint">
         This is about the role as it is saved now, not about changes above. It ends if the link or the company changes, or

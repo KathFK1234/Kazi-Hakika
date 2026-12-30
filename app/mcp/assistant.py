@@ -113,7 +113,15 @@ DESCRIPTIONS = {
 }
 # The answer guard in the visitor's browser lets an answer link to any web
 # address, and name any email address, that is a whole field of a result.
-_ADDRESS = re.compile(r"\s*(?:https?://.*|\S+@\S+)\s*", re.IGNORECASE | re.DOTALL)
+_WEB = re.compile(r"https?://", re.IGNORECASE)
+
+
+def _is_address(value: str) -> bool:
+    """In one pass: one pattern for both took ever longer over a long note full of @."""
+    value = value.strip()
+    if _WEB.match(value):
+        return True
+    return "@" in value[1:-1] and len(value.split(maxsplit=1)) == 1
 
 
 def plain(value: Any, *, links: frozenset[str] = frozenset({"job_url"}), key: str = "") -> Any:
@@ -123,7 +131,7 @@ def plain(value: Any, *, links: frozenset[str] = frozenset({"job_url"}), key: st
         return {k: plain(v, links=links, key=k) for k, v in value.items()}
     if isinstance(value, list):
         return [plain(v, links=links, key=key) for v in value]
-    if isinstance(value, str) and key not in links and _ADDRESS.fullmatch(value):
+    if isinstance(value, str) and key not in links and _is_address(value):
         return f'"{value.strip()}"'
     return value
 

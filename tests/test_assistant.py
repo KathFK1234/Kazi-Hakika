@@ -273,8 +273,23 @@ def test_an_address_planted_as_a_title_cannot_become_a_link(title: str) -> None:
     assert shown["job_url"] == "https://acme.co.ke/1"
 
 
+def test_a_long_text_full_of_signs_is_read_at_once() -> None:
+    """Someone's own notes may hold it, and everyone shares the processor."""
+    text_ = "x@" * 100_000 + " x"
+    start = time.process_time()
+    assert assistant.plain(text_) == text_
+    assert time.process_time() - start < 1
+
+
 def test_ordinary_words_are_left_alone() -> None:
-    for words in ("Data Analyst", "Apply at https://acme.co.ke today", "R&D @ Acme", ""):
+    for words in (
+        "Data Analyst",
+        "Apply at https://acme.co.ke today",
+        "R&D @ Acme",
+        "@acme",
+        "me@",
+        "",
+    ):
         assert assistant.plain(words) == words
 
 

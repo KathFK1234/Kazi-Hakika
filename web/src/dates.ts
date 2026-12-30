@@ -6,6 +6,12 @@ export function todayIso(now: Date = new Date()): string {
   return `${y}-${m}-${d}`
 }
 
+/** Today as the server counts it: a role added as applied gets this date, and
+ *  no later one is taken as the date somebody applied. */
+export function todayInKenya(now: Date = new Date()): string {
+  return new Date(now.getTime() + 3 * 3_600_000).toISOString().slice(0, 10)
+}
+
 export function daysUntil(iso: string, now: Date = new Date()): number {
   const [y, m, d] = iso.split('-').map(Number)
   const target = Date.UTC(y, m - 1, d)

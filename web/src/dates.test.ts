@@ -1,4 +1,4 @@
-import { daysUntil, dueLabel, dueSoon, todayIso } from './dates'
+import { daysUntil, dueLabel, dueSoon, todayInKenya, todayIso } from './dates'
 
 const NOW = new Date(2026, 10, 20, 9, 0) // 20 Nov 2026, local time
 
@@ -12,6 +12,11 @@ describe('dates', () => {
     const early = new Date('2026-11-20T22:30:00Z')
     expect(todayIso(early)).toBe('2026-11-21')
     expect(dueLabel('2026-11-21', early)).toBe('Due today')
+  })
+
+  it("knows Kenya's date wherever the phone is", () => {
+    expect(todayInKenya(new Date('2026-12-29T20:59:59Z'))).toBe('2026-12-29')
+    expect(todayInKenya(new Date('2026-12-29T21:00:00Z'))).toBe('2026-12-30')
   })
 
   it('counts calendar days', () => {

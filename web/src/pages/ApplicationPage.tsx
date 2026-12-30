@@ -9,7 +9,7 @@ import { Field, FormError } from '../components/Field'
 import { JobLink } from '../components/JobLink'
 import { StageMark } from '../components/StageMark'
 import { LearningPrompt } from '../components/LearningPrompt'
-import { formatDate } from '../dates'
+import { formatDate, todayInKenya } from '../dates'
 import { useFeatures } from '../features'
 import { parseTags } from '../tags'
 import { errorMessage, fieldError, formError, toProblem, type Problem } from '../errors'
@@ -241,7 +241,7 @@ export function ApplicationPage() {
           )}
           <details className="more-fields" open={moreOpen || moreWrong} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
             <summary>Applied date, salary and tags</summary>
-            <Field label="Applied on" name="applied_on" error={fieldError(problem, 'applied_on')} type="date" value={form.applied_on ?? ''} onChange={(e) => set('applied_on', orNull(e.target.value))} />
+            <Field label="Applied on" name="applied_on" error={fieldError(problem, 'applied_on')} type="date" max={todayInKenya()} value={form.applied_on ?? ''} onChange={(e) => set('applied_on', orNull(e.target.value))} />
             <Field
               label="Salary note"
               name="salary_note"

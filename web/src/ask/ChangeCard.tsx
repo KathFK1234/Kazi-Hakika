@@ -1,7 +1,7 @@
 import type { ToolCall } from '@tensorpass/aiconnect'
 import { useEffect, useState } from 'react'
 import { api, STAGE_LABELS, type ApplicationDetail, type Stage } from '../api'
-import { formatDate } from '../dates'
+import { formatDate, todayInKenya } from '../dates'
 import { Loading } from '../components/Loading'
 
 // In the order the card shows them. Anything else a call holds is shown by its
@@ -158,7 +158,7 @@ function Update({ args }: { args: Record<string, unknown> }) {
 
 /** The server refuses it, by Kenya's date; better known before Approve. */
 function Future({ on }: { on: unknown }) {
-  const [today] = useState(() => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10))
+  const [today] = useState(() => todayInKenya())
   if (typeof on !== 'string' || on <= today) return null
   return <p role="alert">The date applied is in the future, so this change will be refused.</p>
 }

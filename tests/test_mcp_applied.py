@@ -76,7 +76,8 @@ def test_today_itself_is_fine(ai: Caller) -> None:
 
 def test_a_future_date_adds_nothing(ai: Caller) -> None:
     said = ai.fails("add_application", **JOB, stage="applied", applied_on=_tomorrow())
-    assert "can't be in the future" in said and "Nothing was changed" in said
+    assert said.startswith("Check these and try again.")
+    assert f"can't be in the future: today is {_today()} in Kenya" in said
     assert ai.call("list_applications")["total"] == 0
 
 

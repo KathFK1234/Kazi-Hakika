@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AppRoutes } from './App'
 import { MemoryRouter } from 'react-router'
 import { AuthProvider } from './auth'
+import { todayInKenya } from './dates'
 import { app, ME, META, mockApi } from './test/mockApi'
 
 function renderAt(path: string) {
@@ -29,4 +30,27 @@ it('saves only what was changed, so a change made elsewhere meanwhile stays', as
   await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
   // Not applied_on either: sending it would stop the server filling it in.
   expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ stage: 'applied' })
+})
+
+const HELD = { ...app({ stage: 'applied', applied_on: '2026-01-05', deadline: '2030-01-01' }), events: [] }
+const page = { 'GET /api/meta': META, 'GET /api/auth/me': ME, 'GET /api/applications/a1': HELD }
+
+it('offers no day after today in Kenya as the date applied, and says why one is refused', async () => {
+  const message = "The date you applied can't be in the future: today is 2026-12-30 in Kenya."
+  mockApi({
+    ...page,
+    'PATCH /api/applications/a1': () => ({
+      status: 422,
+      body: { detail: [{ type: 'value_error', loc: ['body', 'applied_on'], msg: `Value error, ${message}` }] },
+    }),
+  })
+  renderAt('/applications/a1')
+  const applied = await screen.findByLabelText('Applied on')
+  expect(applied).toHaveAttribute('max', todayInKenya())
+  expect(screen.getByLabelText('Deadline')).not.toHaveAttribute('max')
+  await userEvent.type(screen.getByLabelText('Notes'), 'x')
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText(message)).toBeInTheDocument()
+  expect(applied).toHaveFocus()
+  expect(applied).toHaveAccessibleDescription(message)
 })

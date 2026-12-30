@@ -52,6 +52,15 @@ def _check_date(value: date | None) -> date | None:
     return value
 
 
+def _check_applied(value: date | None) -> date | None:
+    """By the same today as the date filled in by default."""
+    if value is not None and value > (today := _today()):
+        raise ValueError(
+            f"The date you applied can't be in the future: today is {today.isoformat()} in Kenya."
+        )
+    return value
+
+
 def _strip(value: str | None) -> str | None:
     return value.strip() if isinstance(value, str) else value
 
@@ -94,6 +103,7 @@ class ApplicationIn(BaseModel):
     )
     _url = field_validator("job_url")(_clean_url)
     _dates = field_validator("deadline", "applied_on")(_check_date)
+    _applied = field_validator("applied_on")(_check_applied)
     _tags = field_validator("tags")(_clean_tags)
 
     @field_validator("role_title", "company_name")
@@ -124,6 +134,7 @@ class ApplicationPatch(BaseModel):
     )
     _url = field_validator("job_url")(_clean_url)
     _dates = field_validator("deadline", "applied_on")(_check_date)
+    _applied = field_validator("applied_on")(_check_applied)
     _tags = field_validator("tags")(_clean_tags)
 
 

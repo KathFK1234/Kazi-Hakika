@@ -1,7 +1,7 @@
 """One rule for a date and one for a link, wherever they are sent."""
 
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -10,6 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Engine
 
 from app.fields import Day, whole_link
+from app.services.digest import today_eat
 from app.services.verify import parse_link
 from tests.test_board_edit import _edit, _posted
 from tests.test_board_edit import admin as admin
@@ -115,3 +116,25 @@ def test_every_form_with_a_date_refuses_what_is_none(admin: TestClient, value: o
         assert {e["loc"][-1] for e in r.json()["detail"]} == {field}
     listed = admin.get("/api/applications").json()
     assert [a["deadline"] for a in listed["items"]] == ["2030-01-01"]
+
+
+def test_the_applied_date_is_never_ahead(admin: TestClient) -> None:
+    today = today_eat()
+    ahead, says = (today + timedelta(days=1)).isoformat(), f"today is {today.isoformat()} in Kenya"
+    body = {**ROLE, "stage": "applied", "applied_on": ahead}
+    _refused(admin.post("/api/applications", json=body), "applied_on", says)
+    app = admin.post("/api/applications", json={**body, "applied_on": today.isoformat()}).json()
+    assert app["applied_on"] == today.isoformat()
+    change = {"applied_on": ahead, "notes": "x"}
+    _refused(admin.patch(f"/api/applications/{app['id']}", json=change), "applied_on", says)
+    assert admin.get(f"/api/applications/{app['id']}").json() == app
+
+
+def test_a_date_ahead_from_before_the_rule_stops_no_other_change(
+    admin: TestClient, owner_engine: Engine
+) -> None:
+    app = admin.post("/api/applications", json=ROLE).json()
+    with owner_engine.begin() as c:
+        c.exec_driver_sql("UPDATE applications SET applied_on = '2099-01-01'")
+    r = admin.patch(f"/api/applications/{app['id']}", json={"notes": "Called"})
+    assert (r.status_code, r.json()["applied_on"]) == (200, "2099-01-01")

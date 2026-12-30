@@ -10,7 +10,6 @@ import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
 from typing import Annotated, Any, ClassVar, Literal
 
 from fastapi import HTTPException, status
@@ -368,19 +367,7 @@ def upcoming_deadlines(ctx: ToolContext, args: UpcomingArgs) -> dict[str, Any]:
 Write = Callable[[Session], uuid.UUID]
 
 
-def _refuse_future(applied_on: date | None) -> None:
-    """Before anything is written. The same today as the date filled in by default."""
-    today = applications._today()
-    if applied_on is not None and applied_on > today:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"applied_on can't be in the future: today is {today.isoformat()} in Kenya. "
-            "Nothing was changed.",
-        )
-
-
 def adding(ctx: ToolContext, args: AddArgs) -> Write:
-    _refuse_future(args.applied_on)
     # The same model the web form posts: same trimming, link and date rules.
     fields = applications.ApplicationIn(**args.model_dump()).model_dump()
     return lambda db: applications.add_application(db, ctx.user_id, fields).id
@@ -394,7 +381,6 @@ def updating(ctx: ToolContext, args: UpdateArgs) -> Write:
             detail="Send at least one of stage, applied_on, job_url, deadline, salary_note "
             "or notes.",
         )
-    _refuse_future(args.applied_on)
     changes = applications.ApplicationPatch(**changes).model_dump(exclude_unset=True)
 
     def write(db: Session) -> uuid.UUID:

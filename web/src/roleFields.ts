@@ -11,5 +11,7 @@ export function halfTypedDate(form: HTMLFormElement): Problem | null {
   const half = Array.from(form.elements).find(
     (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'date' && el.validity.badInput,
   )
+  // Pressed again with nothing changed, the same message moves no focus by itself.
+  half?.focus()
   return half ? { field: half.name, message: 'Finish the date or clear it.' } : null
 }

@@ -69,5 +69,8 @@ it.each([
   await userEvent.click(screen.getByRole('button', { name: button }))
   expect(await screen.findByText('Finish the date or clear it.')).toBeInTheDocument()
   expect(date).toHaveFocus()
+  // Pressed again: the same message, and back to the field once more.
+  await userEvent.click(screen.getByRole('button', { name: button }))
+  expect(date).toHaveFocus()
   expect(calls.some((c) => c.method !== 'GET')).toBe(false)
 })
